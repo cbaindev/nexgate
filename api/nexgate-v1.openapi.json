@@ -264,7 +264,7 @@
           "AccessPolicy"
         ],
         "summary": "Obtener la política compilada de un punto de acceso",
-        "description": "Formato v1: zona horaria, desplazamientos UTC, ventanas, credenciales (HMAC con la clave de la propiedad), entradas y hash del contenido.",
+        "description": "Formato v2: zona horaria, desplazamientos UTC, ventanas, credenciales (HMAC con la clave de la propiedad, si es un documento y los PIN de su sujeto), entradas y hash del contenido. Las credenciales suspendidas no se incluyen.",
         "operationId": "getAccessPointPolicy",
         "parameters": [
           {
@@ -342,7 +342,7 @@
           "AccessPolicy"
         ],
         "summary": "Simular una pasada por un punto de acceso",
-        "description": "Compila la política vigente y decide con la credencial presentada en el instante indicado (ahora, si no se indica). Motivos: allowed, credential_invalid, explicit_deny o no_permission.",
+        "description": "Compila la política vigente y decide con la credencial presentada en el instante indicado (ahora, si no se indica). Un documento tipeado (DNI argentino) necesita el PIN de su persona. Motivos: allowed, credential_invalid, explicit_deny, no_permission o pin_required.",
         "operationId": "simulateAccess",
         "parameters": [
           {
@@ -714,6 +714,7 @@
           "Credentials"
         ],
         "summary": "Modificar la vigencia de una credencial",
+        "description": "El documento se toma de la ficha de la persona y no se modifica a mano (400).",
         "operationId": "updateCredential",
         "parameters": [
           {
@@ -809,6 +810,7 @@
           "Credentials"
         ],
         "summary": "Eliminar una credencial",
+        "description": "El documento se elimina solo al desvincular o eliminar a la persona (400 si se intenta a mano).",
         "operationId": "deleteCredential",
         "parameters": [
           {
@@ -824,6 +826,104 @@
         "responses": {
           "204": {
             "description": "Operación correcta, sin contenido."
+          },
+          "401": {
+            "description": "Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe o no es visible para el usuario.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperado; el identificador de correlación sirve para buscarlo en los logs.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/credentials/{id}/suspension": {
+      "put": {
+        "tags": [
+          "Credentials"
+        ],
+        "summary": "Suspender o habilitar una credencial",
+        "description": "Una credencial suspendida no entra en ninguna política. Vale también para el documento (por ejemplo, si se perdió); la suspensión sigue aunque cambie el documento de la ficha.",
+        "operationId": "setCredentialSuspension",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialSuspensionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Solicitud inválida: el detalle de cada campo viene en errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           },
           "401": {
             "description": "Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas.",
@@ -6461,7 +6561,9 @@
           "subjectId",
           "type",
           "validFrom",
-          "validUntil"
+          "validUntil",
+          "origin",
+          "suspended"
         ],
         "type": "object",
         "properties": {
@@ -6493,6 +6595,26 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "suspended": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CredentialSuspensionRequest": {
+        "required": [
+          "suspended"
+        ],
+        "type": "object",
+        "properties": {
+          "suspended": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -7359,6 +7481,20 @@
               "integer"
             ],
             "format": "int64"
+          },
+          "document": {
+            "type": "boolean",
+            "default": false
+          },
+          "pins": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         }
       },
@@ -7744,7 +7880,8 @@
             "enum": [
               "rf",
               "card",
-              "pin"
+              "pin",
+              "document"
             ],
             "type": [
               "null",
@@ -7765,6 +7902,45 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "presentation": {
+            "enum": [
+              null,
+              "scanned",
+              "typed"
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pin": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentType": {
+            "enum": [
+              null,
+              "dni",
+              "passport",
+              "foreign_id"
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issuingCountry": {
+            "maxLength": 2,
+            "minLength": 2,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

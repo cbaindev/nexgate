@@ -383,11 +383,12 @@ public class AccessApiTests
         var afterUnrelated = await PolicyAsync(b.UnitDoor);
         var hallBAfter = await PolicyAsync(b.HallB);
 
-        Assert.Equal(1, first.GetProperty("format").GetInt32());
+        Assert.Equal(2, first.GetProperty("format").GetInt32());
         Assert.Equal("America/Argentina/Cordoba", first.GetProperty("timeZone").GetString());
         Assert.Equal(-10800, first.GetProperty("offsets")[0].GetProperty("seconds").GetInt32());
         Assert.Equal(31, first.GetProperty("windows")[0][0].GetProperty("days").GetInt32());
-        Assert.Single(first.GetProperty("credentials").EnumerateArray());
+        // La tarjeta y el documento automático de la persona (D-40).
+        Assert.Equal(2, first.GetProperty("credentials").GetArrayLength());
         Assert.DoesNotContain("00A1B2C3", first.ToString());
         Assert.Empty(hallB.GetProperty("entries").EnumerateArray());
         Assert.Equal(first.GetProperty("hash").GetString(), second.GetProperty("hash").GetString());
@@ -470,7 +471,7 @@ public class AccessApiTests
         await CardAsync(admin, b.Site, subject, "C0FFEE99");
         await GrantAsync(admin, b.Site, subject, "access_point", b.Gate);
         var policy = await Json(await admin.GetAsync($"/api/v1/access-points/{b.Gate}/policy"));
-        var hash = policy.GetProperty("credentials")[0].GetProperty("hash").GetString()!;
+        var hash = policy.GetProperty("credentials").EnumerateArray().First(c => !c.GetProperty("document").GetBoolean()).GetProperty("hash").GetString()!;
         await SimulateAsync(admin, b.Gate, "C0FFEE99");
         await SimulateAsync(admin, b.Gate, "BADBAD77");
 

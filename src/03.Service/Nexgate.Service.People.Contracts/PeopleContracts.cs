@@ -107,6 +107,23 @@ public sealed record PeopleResult<T>(T? Value, PeopleError? Error)
     public static PeopleResult<T> NotFound() => new(default, new PeopleError(PeopleErrorKind.NotFound));
 }
 
+/// <summary>Documento (ya normalizado por el padrón) de la persona vinculada a un sujeto.</summary>
+public sealed record SubjectDocument(Guid SubjectId, Guid SiteId, string DocumentType, string IssuingCountry, string DocumentNumber);
+
+/// <summary>
+/// Quien necesita saber qué documento tiene cada sujeto (Access mantiene con él el método de ingreso "documento", D-40).
+/// El padrón llama a todas las implementaciones registradas con la organización activa, después de guardar. El documento
+/// viaja solo en memoria y nunca se registra en logs.
+/// </summary>
+public interface ISubjectDocumentListener
+{
+    /// <summary>El sujeto quedó vinculado a una persona, o el documento de su persona cambió.</summary>
+    Task DocumentSetAsync(SubjectDocument document, CancellationToken cancellationToken);
+
+    /// <summary>El sujeto dejó de estar vinculado (se desvinculó o se eliminó).</summary>
+    Task DocumentRemovedAsync(Guid subjectId, CancellationToken cancellationToken);
+}
+
 /// <summary>
 /// Padrón global de personas (D-36). La ficha es una sola para toda la plataforma; una organización la ve solo a través
 /// de los sujetos que vinculó a ella (el vínculo pasa por RLS). Cada lectura completa, búsqueda, alta y corrección se
@@ -135,4 +152,10 @@ public interface IPersonRegistry
 
     /// <summary>Borra el vínculo del sujeto. La persona queda en el padrón.</summary>
     Task UnlinkAsync(Guid subjectId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Documentos de todos los sujetos vinculados de la organización activa, para reparar lo que mantienen otros módulos
+    /// (tareas del host). No se audita como lectura de fichas: no devuelve la ficha.
+    /// </summary>
+    Task<IReadOnlyList<SubjectDocument>> DocumentsAsync(CancellationToken cancellationToken);
 }

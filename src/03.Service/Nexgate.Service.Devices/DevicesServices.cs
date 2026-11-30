@@ -277,7 +277,8 @@ internal sealed class DevicePolicyService(
     IOptions<DevicesOptions> options,
     TimeProvider clock) : IDevicePolicyService
 {
-    public const int Format = 1;
+    /// <summary>Paquete v2: sus puntos llevan la política v2 (add-entry-methods). Un firmware v1 lo rechaza por formato.</summary>
+    public const int Format = 2;
 
     internal static readonly JsonSerializerOptions Canonical = new(JsonSerializerDefaults.Web);
 

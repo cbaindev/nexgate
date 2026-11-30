@@ -1,4 +1,4 @@
-import { CreditCard, Hash, KeyRound, type LucideIcon } from 'lucide-react'
+import { CreditCard, Hash, IdCard, KeyRound, type LucideIcon } from 'lucide-react'
 import type { components } from '@/api/schema'
 
 export type Subject = components['schemas']['SubjectDto']
@@ -8,8 +8,13 @@ export type Credential = components['schemas']['CredentialDto']
 export type Grant = components['schemas']['GrantDto']
 export type SimulationResult = components['schemas']['SimulationResultDto']
 
+/** Métodos de ingreso que se cargan a mano; el documento lo mantiene el sistema desde la ficha (D-40). */
 export const credentialTypes = ['card', 'rf', 'pin'] as const
 export type CredentialType = (typeof credentialTypes)[number]
+
+/** Cómo se prueba un método en una puerta: los manuales y el documento escaneado o tipeado (este con PIN). */
+export const testMethods = ['card', 'rf', 'pin', 'document_scanned', 'document_typed'] as const
+export type TestMethod = (typeof testMethods)[number]
 
 export const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const
 export type Day = (typeof days)[number]
@@ -17,7 +22,7 @@ export type Day = (typeof days)[number]
 /** Máximo de ventanas por horario que admite la API. */
 export const MaxWindows = 20
 
-export const credentialIcons: Record<string, LucideIcon> = { card: CreditCard, rf: KeyRound, pin: Hash }
+export const credentialIcons: Record<string, LucideIcon> = { card: CreditCard, rf: KeyRound, pin: Hash, document: IdCard }
 
 /** Claves de consulta por sitio: cuelgan de la del sitio, así invalidarlo refresca todo lo suyo. */
 const siteKey = (organizationId: string | null, siteId: string) => ['org', organizationId, 'sites', siteId] as const

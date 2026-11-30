@@ -13,7 +13,14 @@ public enum CredentialType
 {
     Rf,
     Card,
-    Pin
+    Pin,
+    Document
+}
+
+public enum CredentialOrigin
+{
+    Manual,
+    Registry
 }
 
 public enum GrantEffect
@@ -151,8 +158,9 @@ public static class Validity
 }
 
 /// <summary>
-/// Credencial de un sujeto (control RF, tarjeta o PIN). Solo se guarda el HMAC del valor con la clave del sitio
-/// (<see cref="CredentialHash"/>); el valor nunca se guarda ni se devuelve.
+/// Credencial de un sujeto (control RF, tarjeta, PIN o documento). Solo se guarda el HMAC del valor con la clave del
+/// sitio (<see cref="CredentialHash"/>); el valor nunca se guarda ni se devuelve. El documento lo mantiene el sistema a
+/// partir del padrón (origen <see cref="CredentialOrigin.Registry"/>, D-40).
 /// </summary>
 public sealed class Credential
 {
@@ -177,7 +185,40 @@ public sealed class Credential
 
     public DateTimeOffset? ValidUntil { get; private set; }
 
+    public CredentialOrigin Origin { get; private set; }
+
+    /// <summary>Suspendida: no entra en ninguna política (por ejemplo, un documento perdido).</summary>
+    public bool Suspended { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
+
+    public bool ManagedBySystem => Origin == CredentialOrigin.Registry;
+
+    /// <summary>El documento de la persona del sujeto, sin vigencia propia.</summary>
+    public static Credential CreateDocument(Guid siteId, Guid subjectId, byte[] valueHash, DateTimeOffset now) =>
+        new()
+        {
+            Id = Guid.CreateVersion7(now),
+            SiteId = siteId,
+            SubjectId = subjectId,
+            Type = CredentialType.Document,
+            Origin = CredentialOrigin.Registry,
+            ValueHash = valueHash,
+            CreatedAt = now
+        };
+
+    /// <summary>El documento cambió en la ficha: la credencial pasa a ser la del documento nuevo (la suspensión sigue).</summary>
+    public void ReplaceDocument(byte[] valueHash)
+    {
+        if (Type != CredentialType.Document)
+        {
+            throw new InvalidOperationException("Solo el documento se recalcula desde el padrón.");
+        }
+
+        ValueHash = valueHash;
+    }
+
+    public void SetSuspended(bool suspended) => Suspended = suspended;
 
     public static Credential Create(Guid siteId, Guid subjectId, CredentialType type, byte[] valueHash,
         DateTimeOffset? validFrom, DateTimeOffset? validUntil, DateTimeOffset now)
@@ -289,6 +330,7 @@ public static class AccessNames
             CredentialTypeNames.Rf => (true, CredentialType.Rf),
             CredentialTypeNames.Card => (true, CredentialType.Card),
             CredentialTypeNames.Pin => (true, CredentialType.Pin),
+            CredentialTypeNames.Document => (true, CredentialType.Document),
             _ => (false, default)
         };
         return ok;
@@ -299,8 +341,12 @@ public static class AccessNames
         CredentialType.Rf => CredentialTypeNames.Rf,
         CredentialType.Card => CredentialTypeNames.Card,
         CredentialType.Pin => CredentialTypeNames.Pin,
+        CredentialType.Document => CredentialTypeNames.Document,
         _ => throw new ArgumentOutOfRangeException(nameof(type))
     };
+
+    public static string ToName(CredentialOrigin origin) =>
+        origin == CredentialOrigin.Registry ? CredentialOriginNames.Registry : CredentialOriginNames.Manual;
 
     public static bool TryParseEffect(string? value, out GrantEffect effect)
     {

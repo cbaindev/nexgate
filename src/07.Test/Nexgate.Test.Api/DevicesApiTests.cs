@@ -366,7 +366,7 @@ public class DevicesApiTests
         var (idlePackage, idleBytes, idleSignature) = await PackageAsync(idleClient);
         var tampered = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(bytes).Replace("\"version\":1", "\"version\":2"));
 
-        Assert.Equal(1, package.GetProperty("format").GetInt32());
+        Assert.Equal(2, package.GetProperty("format").GetInt32());
         Assert.Equal((device.Id, s.Id, 1), (package.GetProperty("deviceId").GetGuid(), package.GetProperty("siteId").GetGuid(), package.GetProperty("version").GetInt32()));
         Assert.Equal(new[] { s.Gate, s.Hall }.Order(), package.GetProperty("points").EnumerateArray().Select(p => p.GetProperty("accessPointId").GetGuid()));
         Assert.All(package.GetProperty("points").EnumerateArray(), p => Assert.Equal(64, p.GetProperty("hash").GetString()!.Length));
@@ -406,7 +406,8 @@ public class DevicesApiTests
 
         Assert.Equal(first.Bytes, again.Bytes);
         Assert.Equal([1, 2, 3, 4, 4], new[] { first, afterCredential, afterGrant, afterAssign, afterReclaim }.Select(p => p.Package.GetProperty("version").GetInt32()));
-        Assert.Single(afterGrant.Package.GetProperty("points")[0].GetProperty("entries").EnumerateArray());
+        // La tarjeta y el documento automático de Ana (D-40): una entrada cada uno.
+        Assert.Equal(2, afterGrant.Package.GetProperty("points")[0].GetProperty("entries").GetArrayLength());
         Assert.Equal(HttpStatusCode.NotModified, notModified.StatusCode);
         Assert.Empty(await notModified.Content.ReadAsByteArrayAsync());
         Assert.Equal(HttpStatusCode.OK, older.StatusCode);

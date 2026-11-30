@@ -34,7 +34,7 @@ public sealed record CreateCredentialRequest(
     Guid? SubjectId,
     [Required(ErrorMessage = "El tipo es obligatorio")]
     [AllowedValues(CredentialTypeNames.Rf, CredentialTypeNames.Card, CredentialTypeNames.Pin,
-        ErrorMessage = "Tipo de credencial inválido: rf, card o pin")]
+        ErrorMessage = "Tipo de credencial inválido: rf, card o pin (el documento se toma de la ficha de la persona)")]
     string? Type,
     [Required(ErrorMessage = "El valor es obligatorio")]
     [StringLength(AccessLimits.CredentialValueMaxLength, ErrorMessage = "El valor no puede superar 64 caracteres")]
@@ -43,6 +43,11 @@ public sealed record CreateCredentialRequest(
     DateTimeOffset? ValidUntil);
 
 public sealed record UpdateCredentialRequest(DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil);
+
+/// <summary>Suspender o volver a habilitar una credencial.</summary>
+public sealed record CredentialSuspensionRequest(
+    [Required(ErrorMessage = "Falta indicar si queda suspendida")]
+    bool? Suspended);
 
 public sealed record CreateGrantRequest(
     [Required(ErrorMessage = "El sujeto es obligatorio")]
@@ -60,13 +65,24 @@ public sealed record CreateGrantRequest(
     string? Effect,
     int? MaxUses);
 
-/// <summary>Simulación de una pasada. El valor de la credencial solo se usa para calcular su HMAC en esta solicitud.</summary>
+/// <summary>
+/// Simulación de una pasada. Los valores (credencial y PIN) solo se usan para calcular su HMAC en esta solicitud. Un
+/// documento se presenta escaneado (con su tipo y país) o tipeado (un DNI argentino, que pide el PIN de la persona).
+/// </summary>
 public sealed record SimulationRequest(
     [Required(ErrorMessage = "El tipo de credencial es obligatorio")]
-    [AllowedValues(CredentialTypeNames.Rf, CredentialTypeNames.Card, CredentialTypeNames.Pin,
-        ErrorMessage = "Tipo de credencial inválido: rf, card o pin")]
+    [AllowedValues(CredentialTypeNames.Rf, CredentialTypeNames.Card, CredentialTypeNames.Pin, CredentialTypeNames.Document,
+        ErrorMessage = "Tipo de credencial inválido: rf, card, pin o document")]
     string? CredentialType,
     [Required(ErrorMessage = "El valor de la credencial es obligatorio")]
     [StringLength(AccessLimits.CredentialValueMaxLength, ErrorMessage = "El valor no puede superar 64 caracteres")]
     string? CredentialValue,
-    DateTimeOffset? At);
+    DateTimeOffset? At,
+    [AllowedValues(null, PresentationNames.Scanned, PresentationNames.Typed, ErrorMessage = "Presentación inválida: scanned o typed")]
+    string? Presentation = null,
+    [StringLength(AccessLimits.CredentialValueMaxLength, ErrorMessage = "El PIN no puede superar 64 caracteres")]
+    string? Pin = null,
+    [AllowedValues(null, "dni", "passport", "foreign_id", ErrorMessage = "Tipo de documento inválido: dni, passport o foreign_id")]
+    string? DocumentType = null,
+    [StringLength(2, MinimumLength = 2, ErrorMessage = "El país emisor es un código de dos letras")]
+    string? IssuingCountry = null);

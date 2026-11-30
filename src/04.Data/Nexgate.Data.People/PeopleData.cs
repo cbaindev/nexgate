@@ -83,6 +83,12 @@ public interface IPeopleStore
 
     Task<bool> HasLinkInSiteAsync(Guid siteId, Guid personId, CancellationToken cancellationToken);
 
+    /// <summary>Vínculos de la persona en la organización activa.</summary>
+    Task<IReadOnlyList<SubjectLink>> LinksOfPersonAsync(Guid personId, CancellationToken cancellationToken);
+
+    /// <summary>Todos los vínculos de la organización activa con su persona.</summary>
+    Task<IReadOnlyList<(SubjectLink Link, Person Person)>> AllLinksWithPeopleAsync(CancellationToken cancellationToken);
+
     /// <summary>Vínculos de la organización activa con su persona.</summary>
     Task<IReadOnlyList<(SubjectLink Link, Person Person)>> LinksWithPeopleAsync(IReadOnlyCollection<Guid> subjectIds, CancellationToken cancellationToken);
 
@@ -110,6 +116,17 @@ internal sealed class PeopleStore(PeopleDbContext db) : IPeopleStore
 
     public Task<bool> HasLinkInSiteAsync(Guid siteId, Guid personId, CancellationToken cancellationToken) =>
         db.SubjectLinks.AnyAsync(l => l.SiteId == siteId && l.PersonId == personId, cancellationToken);
+
+    public async Task<IReadOnlyList<SubjectLink>> LinksOfPersonAsync(Guid personId, CancellationToken cancellationToken) =>
+        await db.SubjectLinks.AsNoTracking().Where(l => l.PersonId == personId).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<(SubjectLink Link, Person Person)>> AllLinksWithPeopleAsync(CancellationToken cancellationToken)
+    {
+        var rows = await (from link in db.SubjectLinks.AsNoTracking()
+                          join person in db.People.AsNoTracking() on link.PersonId equals person.Id
+                          select new { link, person }).ToListAsync(cancellationToken);
+        return rows.Select(r => (r.link, r.person)).ToList();
+    }
 
     public async Task<IReadOnlyList<(SubjectLink Link, Person Person)>> LinksWithPeopleAsync(
         IReadOnlyCollection<Guid> subjectIds, CancellationToken cancellationToken)

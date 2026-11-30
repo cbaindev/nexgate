@@ -2,6 +2,7 @@ using NodaTime;
 using Nexgate.Data.Access;
 using Nexgate.Domain.Access;
 using Nexgate.Service.Access.Contracts;
+using Nexgate.Service.People.Contracts;
 using Nexgate.Service.Occupancy.Contracts;
 using Nexgate.Service.Spaces.Contracts;
 using Nexgate.Service.Tenancy.Contracts;
@@ -16,7 +17,8 @@ internal static class AccessMapping
                 .ToList());
 
     public static CredentialDto ToDto(Credential credential) =>
-        new(credential.Id, credential.SiteId, credential.SubjectId, AccessNames.ToName(credential.Type), credential.ValidFrom, credential.ValidUntil);
+        new(credential.Id, credential.SiteId, credential.SubjectId, AccessNames.ToName(credential.Type), credential.ValidFrom, credential.ValidUntil,
+            AccessNames.ToName(credential.Origin), credential.Suspended);
 
     public static GrantDto ToDto(Grant grant) =>
         new(grant.Id, grant.SiteId, grant.SubjectId, AccessNames.ToName(grant.TargetType), grant.TargetId, grant.ScheduleId,
@@ -125,6 +127,9 @@ internal sealed class CredentialService(
     private static readonly AccessError Duplicate =
         AccessMapping.Conflict(AccessErrorCodes.CredentialConflict, "Ya existe una credencial igual en la propiedad.");
 
+    /// <summary>El documento lo mantiene el sistema a partir del padrón (D-40): no se carga, cambia ni elimina a mano.</summary>
+    internal const string DocumentIsAutomatic = "El documento se toma de la ficha de la persona: no se carga ni se cambia a mano.";
+
     public async Task<AccessResult<IReadOnlyList<CredentialDto>>> ListAsync(Guid siteId, Guid? subjectId, CancellationToken cancellationToken) =>
         await sites.ExistsAsync(siteId, cancellationToken)
             ? AccessResult<IReadOnlyList<CredentialDto>>.Ok((await store.ListBySiteAsync(siteId, subjectId, cancellationToken))
@@ -146,6 +151,11 @@ internal sealed class CredentialService(
         if (!AccessNames.TryParseCredentialType(input.Type, out var type))
         {
             return AccessResult<CredentialDto>.Invalid(nameof(CredentialInput.Type), "Tipo de credencial inválido: rf, card o pin.");
+        }
+
+        if (type == CredentialType.Document)
+        {
+            return AccessResult<CredentialDto>.Invalid(nameof(CredentialInput.Type), DocumentIsAutomatic);
         }
 
         if (await subjects.GetSubjectAsync(input.SubjectId, cancellationToken) is not { } subject || subject.SiteId != siteId)
@@ -182,6 +192,11 @@ internal sealed class CredentialService(
             return AccessResult<CredentialDto>.NotFound();
         }
 
+        if (credential.ManagedBySystem)
+        {
+            return AccessResult<CredentialDto>.Invalid(nameof(CredentialInput.Type), DocumentIsAutomatic);
+        }
+
         try
         {
             credential.SetValidity(update.ValidFrom, update.ValidUntil);
@@ -202,9 +217,66 @@ internal sealed class CredentialService(
             return AccessResult<Guid>.NotFound();
         }
 
+        if (credential.ManagedBySystem)
+        {
+            return AccessResult<Guid>.Invalid(nameof(CredentialInput.Type), DocumentIsAutomatic);
+        }
+
         store.Remove(credential);
         await store.SaveChangesAsync(cancellationToken);
         return AccessResult<Guid>.Ok(id);
+    }
+
+    public async Task<AccessResult<CredentialDto>> SetSuspendedAsync(Guid id, bool suspended, CancellationToken cancellationToken)
+    {
+        if (await store.FindAsync(id, cancellationToken) is not { } credential)
+        {
+            return AccessResult<CredentialDto>.NotFound();
+        }
+
+        credential.SetSuspended(suspended);
+        await store.SaveChangesAsync(cancellationToken);
+        return AccessResult<CredentialDto>.Ok(AccessMapping.ToDto(credential));
+    }
+}
+
+/// <summary>
+/// El método de ingreso "documento" de cada sujeto vinculado a una persona (D-40): lo crea, lo recalcula y lo elimina el
+/// padrón a través de este gancho. Solo guarda el HMAC con la clave del sitio; el documento no se registra en logs.
+/// </summary>
+internal sealed class DocumentCredentials(ICredentialStore store, CredentialKey key, TimeProvider clock) : ISubjectDocumentListener
+{
+    public async Task DocumentSetAsync(SubjectDocument document, CancellationToken cancellationToken)
+    {
+        var hash = CredentialHash.Compute(key.Master, document.SiteId, CredentialType.Document,
+            CredentialHash.DocumentValue(document.DocumentType, document.IssuingCountry, document.DocumentNumber));
+        if (await store.FindDocumentAsync(document.SubjectId, cancellationToken) is { } existing)
+        {
+            if (existing.ValueHash.AsSpan().SequenceEqual(hash))
+            {
+                return;
+            }
+
+            existing.ReplaceDocument(hash);
+        }
+        else
+        {
+            store.Add(Credential.CreateDocument(document.SiteId, document.SubjectId, hash, clock.GetUtcNow()));
+        }
+
+        if (!await store.SaveChangesAsync(cancellationToken))
+        {
+            throw new InvalidOperationException("No se pudo guardar el documento del sujeto: ya hay uno igual en la propiedad.");
+        }
+    }
+
+    public async Task DocumentRemovedAsync(Guid subjectId, CancellationToken cancellationToken)
+    {
+        if (await store.FindDocumentAsync(subjectId, cancellationToken) is { } existing)
+        {
+            store.Remove(existing);
+            await store.SaveChangesAsync(cancellationToken);
+        }
     }
 }
 
@@ -330,7 +402,8 @@ internal sealed class AccessPolicyService(
             timeZone,
             Offsets(timeZone, now),
             siteCredentials
-                .Select(c => new CompilableCredential(c.SubjectId, CredentialHash.ToPolicy(c.ValueHash), c.ValidFrom, c.ValidUntil))
+                .Where(c => !c.Suspended)
+                .Select(c => new CompilableCredential(c.SubjectId, CredentialHash.ToPolicy(c.ValueHash), c.ValidFrom, c.ValidUntil, c.Type))
                 .ToList(),
             covering.Select(g => new CompilableGrant(g.SubjectId, g.ScheduleId is { } s ? windows.GetValueOrDefault(s, []) : null,
                     g.ValidFrom, g.ValidUntil, g.Effect == GrantEffect.Deny, g.RemainingUses))
@@ -339,12 +412,26 @@ internal sealed class AccessPolicyService(
         return AccessResult<CompiledPolicy>.Ok(policy);
     }
 
-    public async Task<AccessResult<SimulationResultDto>> SimulateAsync(Guid accessPointId, string credentialType, string credentialValue,
-        DateTimeOffset? at, CancellationToken cancellationToken)
+    public async Task<AccessResult<SimulationResultDto>> SimulateAsync(Guid accessPointId, SimulationInput input, CancellationToken cancellationToken)
     {
-        if (!AccessNames.TryParseCredentialType(credentialType, out var type))
+        if (!AccessNames.TryParseCredentialType(input.CredentialType, out var type))
         {
-            return AccessResult<SimulationResultDto>.Invalid("CredentialType", "Tipo de credencial inválido: rf, card o pin.");
+            return AccessResult<SimulationResultDto>.Invalid("CredentialType", "Tipo de credencial inválido: rf, card, pin o document.");
+        }
+
+        var presentation = input.Presentation ?? PresentationNames.Scanned;
+        if (!PresentationNames.All.Contains(presentation))
+        {
+            return AccessResult<SimulationResultDto>.Invalid("Presentation", "Presentación inválida: scanned o typed.");
+        }
+
+        // El documento se presenta como en la puerta: escaneado trae tipo y país; tipeado es un DNI argentino.
+        var credentialValue = input.CredentialValue;
+        if (type == CredentialType.Document)
+        {
+            var documentType = presentation == PresentationNames.Typed ? "dni" : input.DocumentType ?? "dni";
+            var country = presentation == PresentationNames.Typed ? "AR" : input.IssuingCountry ?? "AR";
+            credentialValue = CredentialHash.DocumentValue(documentType, country, input.CredentialValue);
         }
 
         var compiled = await CompileAsync(accessPointId, cancellationToken);
@@ -354,16 +441,21 @@ internal sealed class AccessPolicyService(
         }
 
         string hash;
+        string? pinHash = null;
         try
         {
             hash = CredentialHash.ToPolicy(CredentialHash.Compute(key.Master, policy.SiteId, type, credentialValue));
+            if (!string.IsNullOrEmpty(input.Pin))
+            {
+                pinHash = CredentialHash.ToPolicy(CredentialHash.Compute(key.Master, policy.SiteId, CredentialType.Pin, input.Pin));
+            }
         }
         catch (DomainValidationException e)
         {
             return AccessResult<SimulationResultDto>.Invalid("CredentialValue", e.Message);
         }
 
-        var decision = AccessDecision.Evaluate(policy, hash, at ?? clock.GetUtcNow());
+        var decision = AccessDecision.Evaluate(policy, hash, input.At ?? clock.GetUtcNow(), presentation, pinHash);
         return AccessResult<SimulationResultDto>.Ok(new SimulationResultDto(decision.Decision, decision.Reason, policy.Hash!));
     }
 

@@ -13,7 +13,12 @@ namespace Nexgate.Service.People;
 /// Padrón global (D-36). Nunca registra en logs datos de la ficha: los errores de validación llevan solo el nombre del
 /// campo y la auditoría solo los nombres de los campos cambiados.
 /// </summary>
-internal sealed class PersonRegistry(IPeopleStore store, PersonCipher cipher, RequestContext context, TimeProvider clock) : IPersonRegistry
+internal sealed class PersonRegistry(
+    IPeopleStore store,
+    PersonCipher cipher,
+    RequestContext context,
+    IEnumerable<ISubjectDocumentListener> listeners,
+    TimeProvider clock) : IPersonRegistry
 {
     public PeopleResult<bool> Validate(PersonRecordDto record) =>
         PersonRecords.Normalize(record, Today, out var errors) is null ? Invalid<bool>(errors) : PeopleResult<bool>.Ok(true);
@@ -44,6 +49,16 @@ internal sealed class PersonRegistry(IPeopleStore store, PersonCipher cipher, Re
             person.Store(normalized.Document, keyHash, cipher.Encrypt(person.Id, normalized), PersonCipher.CurrentKeyVersion, now);
             Audit(person.Id, AuditOperations.Correct, previous.ChangedFields(normalized), now);
             await store.SaveChangesAsync(cancellationToken);
+
+            // El documento puede haber cambiado: todos los sujetos de esta persona en la organización activa.
+            if (previous.Document != normalized.Document)
+            {
+                foreach (var personLink in await store.LinksOfPersonAsync(person.Id, cancellationToken))
+                {
+                    await NotifySetAsync(personLink.SubjectId, personLink.SiteId, normalized.Document, cancellationToken);
+                }
+            }
+
             return PeopleResult<PersonSummaryDto>.Ok(normalized.ToSummary());
         }
 
@@ -69,7 +84,8 @@ internal sealed class PersonRegistry(IPeopleStore store, PersonCipher cipher, Re
             Audit(target.Id, AuditOperations.Create, null, now);
         }
 
-        store.Add(SubjectLink.Create(subjectId, target.Id, siteId, now));
+        var newLink = SubjectLink.Create(subjectId, target.Id, siteId, now);
+        store.Add(newLink);
         try
         {
             await store.SaveChangesAsync(cancellationToken);
@@ -79,6 +95,18 @@ internal sealed class PersonRegistry(IPeopleStore store, PersonCipher cipher, Re
             // Carrera con otra alta del mismo documento o de la misma persona en el sitio: el índice único decide.
             return Conflict("Esta persona ya tiene un sujeto en la propiedad o se registró al mismo tiempo. Probá de nuevo.",
                 PeopleErrorCodes.PersonAlreadyInSite);
+        }
+
+        try
+        {
+            await NotifySetAsync(subjectId, siteId, normalized.Document, cancellationToken);
+        }
+        catch
+        {
+            // Sin el documento en los demás módulos, el vínculo no queda (no hay transacción compartida).
+            store.Remove(newLink);
+            await store.SaveChangesAsync(CancellationToken.None);
+            throw;
         }
 
         return PeopleResult<PersonSummaryDto>.Ok(normalized.ToSummary());
@@ -127,6 +155,25 @@ internal sealed class PersonRegistry(IPeopleStore store, PersonCipher cipher, Re
         {
             store.Remove(link);
             await store.SaveChangesAsync(cancellationToken);
+            foreach (var listener in listeners)
+            {
+                await listener.DocumentRemovedAsync(subjectId, cancellationToken);
+            }
+        }
+    }
+
+    public async Task<IReadOnlyList<SubjectDocument>> DocumentsAsync(CancellationToken cancellationToken) =>
+        (await store.AllLinksWithPeopleAsync(cancellationToken))
+        .Select(r => (r.Link, Document: cipher.Decrypt(r.Person.Id, r.Person.Record).Document))
+        .Select(r => new SubjectDocument(r.Link.SubjectId, r.Link.SiteId, r.Document.DocumentType, r.Document.IssuingCountry, r.Document.Number))
+        .ToList();
+
+    private async Task NotifySetAsync(Guid subjectId, Guid siteId, DocumentKey document, CancellationToken cancellationToken)
+    {
+        var value = new SubjectDocument(subjectId, siteId, document.DocumentType, document.IssuingCountry, document.Number);
+        foreach (var listener in listeners)
+        {
+            await listener.DocumentSetAsync(value, cancellationToken);
         }
     }
 

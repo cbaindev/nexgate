@@ -5,7 +5,9 @@ public sealed record ScheduleWindowDto(IReadOnlyList<string> Days, string From, 
 public sealed record ScheduleDto(Guid Id, Guid SiteId, string Name, IReadOnlyList<ScheduleWindowDto> Windows);
 
 /// <summary>Credencial sin su valor ni su hash: nunca se devuelven.</summary>
-public sealed record CredentialDto(Guid Id, Guid SiteId, Guid SubjectId, string Type, DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil);
+/// <summary>Una credencial (método de ingreso), sin su valor ni su hash. <c>Origin</c> es manual o registry (el documento, D-40).</summary>
+public sealed record CredentialDto(Guid Id, Guid SiteId, Guid SubjectId, string Type, DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil,
+    string Origin, bool Suspended);
 
 public sealed record GrantDto(
     Guid Id,
@@ -82,6 +84,9 @@ public interface ICredentialService
 
     Task<AccessResult<CredentialDto>> UpdateAsync(Guid id, CredentialUpdate update, CancellationToken cancellationToken);
 
+    /// <summary>Suspende o vuelve a habilitar una credencial, también el documento (por ejemplo, si se perdió).</summary>
+    Task<AccessResult<CredentialDto>> SetSuspendedAsync(Guid id, bool suspended, CancellationToken cancellationToken);
+
     Task<AccessResult<Guid>> DeleteAsync(Guid id, CancellationToken cancellationToken);
 }
 
@@ -101,9 +106,21 @@ public interface IAccessPolicyService
 {
     Task<AccessResult<CompiledPolicy>> CompileAsync(Guid accessPointId, CancellationToken cancellationToken);
 
-    Task<AccessResult<SimulationResultDto>> SimulateAsync(Guid accessPointId, string credentialType, string credentialValue,
-        DateTimeOffset? at, CancellationToken cancellationToken);
+    Task<AccessResult<SimulationResultDto>> SimulateAsync(Guid accessPointId, SimulationInput input, CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// Una pasada a simular. <see cref="Presentation"/> es scanned (por omisión) o typed; un documento tipeado es un DNI
+/// argentino y se confirma con <see cref="Pin"/>. Los valores solo se usan para calcular su HMAC en esta solicitud.
+/// </summary>
+public sealed record SimulationInput(
+    string CredentialType,
+    string CredentialValue,
+    DateTimeOffset? At,
+    string? Presentation = null,
+    string? Pin = null,
+    string? DocumentType = null,
+    string? IssuingCountry = null);
 
 /// <summary>
 /// Clave HMAC de credenciales de un sitio (derivada de la clave maestra). La recibe el dispositivo del sitio al

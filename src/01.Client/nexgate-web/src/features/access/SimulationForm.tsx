@@ -12,35 +12,45 @@ import type { AccessPoint } from '@/features/spaces/model'
 import { useSiteStructure } from '@/features/spaces/queries'
 import { cn } from '@/lib/utils'
 import { formatSiteDateTime, toSiteInstant } from '@/lib/zoned-time'
-import { type CredentialType, credentialTypes, type SimulationResult } from './model'
+import { type SimulationResult, type TestMethod, testMethods } from './model'
 
 type Tested = SimulationResult & { point: string; at: string | null }
 
 /**
- * Prueba de acceso: ¿pasaría esta credencial por esta puerta en este momento? (design de add-access-screens,
- * decisión 7). El valor probado no se guarda: se limpia apenas responde la API.
+ * Prueba de acceso: ¿pasaría este método de ingreso por esta puerta en este momento? (design de add-access-screens,
+ * decisión 7, y de add-entry-methods, decisión 7). El documento se prueba escaneado o tipeado (un DNI argentino, con el
+ * PIN de la persona). Los valores probados no se guardan: se limpian apenas responde la API.
  */
 export function SimulationForm({ site, point: fixed }: { site: Site; point?: AccessPoint }) {
   const { t } = useTranslation()
   const { points, tree } = useSiteStructure(site.id, !fixed)
   const [pointId, setPointId] = useState(fixed?.id ?? '')
-  const [type, setType] = useState<CredentialType>('card')
+  const [method, setMethod] = useState<TestMethod>('card')
   const [value, setValue] = useState('')
+  const [pin, setPin] = useState('')
+  const isDocument = method === 'document_scanned' || method === 'document_typed'
   const [moment, setMoment] = useState<'now' | 'at'>('now')
   const [at, setAt] = useState('')
   const [checked, setChecked] = useState(false)
   const [result, setResult] = useState<Tested | null>(null)
 
   const test = useMutation({
-    mutationFn: async (secret: string) =>
+    mutationFn: async ({ secret, typedPin }: { secret: string; typedPin: string }) =>
       unwrap(
         await api.POST('/api/v1/access-points/{id}/simulations', {
           params: { path: { id: pointId } },
-          body: { credentialType: type, credentialValue: secret, at: moment === 'at' ? toSiteInstant(at, site.timeZone) : null },
+          body: {
+            credentialType: isDocument ? 'document' : method,
+            credentialValue: secret,
+            at: moment === 'at' ? toSiteInstant(at, site.timeZone) : null,
+            presentation: method === 'document_typed' ? 'typed' : 'scanned',
+            pin: method === 'document_typed' && typedPin ? typedPin : null,
+          },
         }),
       ),
     onSuccess: (data) => {
       setValue('')
+      setPin('')
       const name = fixed?.name ?? points.data?.find((p) => p.id === pointId)?.name ?? ''
       setResult({ ...data, point: name, at: moment === 'at' ? toSiteInstant(at, site.timeZone) : null })
     },
@@ -56,7 +66,7 @@ export function SimulationForm({ site, point: fixed }: { site: Site; point?: Acc
     setChecked(true)
     if (!pointId || !value || (moment === 'at' && !at)) return
     setResult(null)
-    test.mutate(value)
+    test.mutate({ secret: value, typedPin: pin })
   }
 
   function again() {
@@ -107,22 +117,24 @@ export function SimulationForm({ site, point: fixed }: { site: Site; point?: Acc
             <FieldError id="test-point-error" message={pointError} />
           </div>
         )}
-        <div className="grid gap-4 sm:grid-cols-[10rem_1fr]">
+        <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
           <div className="space-y-2">
-            <Label htmlFor="test-type">{t('access.credentials.type')}</Label>
-            <Select id="test-type" value={type} onChange={(e) => setType(e.target.value as CredentialType)}>
-              {credentialTypes.map((value) => (
+            <Label htmlFor="test-type">{t('access.test.method')}</Label>
+            <Select id="test-type" value={method} onChange={(e) => setMethod(e.target.value as TestMethod)}>
+              {testMethods.map((value) => (
                 <option key={value} value={value}>
-                  {t(`access.credentials.types.${value}`)}
+                  {t(`access.test.methods.${value}`)}
                 </option>
               ))}
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="test-value">{t(type === 'pin' ? 'access.credentials.pin' : 'access.credentials.value')}</Label>
+            <Label htmlFor="test-value">
+              {t(method === 'pin' ? 'access.credentials.pin' : isDocument ? 'access.test.documentNumber' : 'access.credentials.value')}
+            </Label>
             <Input
               id="test-value"
-              type={type === 'pin' ? 'password' : 'text'}
+              type={method === 'pin' ? 'password' : 'text'}
               value={value}
               maxLength={64}
               autoComplete="off"
@@ -134,6 +146,22 @@ export function SimulationForm({ site, point: fixed }: { site: Site; point?: Acc
             <FieldError id="test-value-error" message={valueError} />
           </div>
         </div>
+        {method === 'document_typed' && (
+          <div className="space-y-2">
+            <Label htmlFor="test-pin">{t('access.test.typedPin')}</Label>
+            <Input
+              id="test-pin"
+              type="password"
+              className="w-48"
+              value={pin}
+              maxLength={64}
+              autoComplete="off"
+              aria-describedby="test-pin-hint"
+              onChange={(e) => setPin(e.target.value)}
+            />
+            <FieldHint id="test-pin-hint">{t('access.test.typedHint')}</FieldHint>
+          </div>
+        )}
         <fieldset className="space-y-2">
           <legend className="mb-2 text-sm font-medium">{t('access.test.moment')}</legend>
           <div className="flex flex-wrap gap-4">

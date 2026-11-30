@@ -11,7 +11,10 @@ public static class CredentialHash
 {
     private const string SiteKeyLabel = "nexgate/credential-site/v1/";
 
-    /// <summary>Normaliza el valor: sin espacios alrededor; rf y tarjeta en mayúsculas; el PIN tal cual.</summary>
+    /// <summary>
+    /// Normaliza el valor: sin espacios alrededor; rf, tarjeta y documento en mayúsculas; el PIN tal cual. El documento
+    /// es <c>TIPO:PAÍS:NÚMERO</c> (<see cref="DocumentValue"/>).
+    /// </summary>
     public static string Normalize(CredentialType type, string? value)
     {
         var trimmed = value?.Trim() ?? string.Empty;
@@ -22,6 +25,17 @@ public static class CredentialHash
 
         return type == CredentialType.Pin ? trimmed : trimmed.ToUpperInvariant();
     }
+
+    /// <summary>
+    /// Valor del documento que se hashea, el mismo que arma el dispositivo: tipo, país emisor y número ya normalizados
+    /// por el padrón (sin puntos ni espacios). Con el teclado el dispositivo arma <c>DNI:AR:&lt;dígitos&gt;</c>.
+    /// </summary>
+    public static string DocumentValue(string documentType, string issuingCountry, string documentNumber) =>
+        $"{documentType}:{issuingCountry}:{NormalizeDocumentNumber(documentNumber)}".ToUpperInvariant();
+
+    /// <summary>Sin los separadores habituales (".", "-", espacio), como el padrón: "30.123.456" es "30123456".</summary>
+    public static string NormalizeDocumentNumber(string number) =>
+        new string(number.Trim().Where(c => c is not ('.' or '-' or ' ')).ToArray()).ToUpperInvariant();
 
     public static byte[] SiteKey(byte[] masterKey, Guid siteId) =>
         HMACSHA256.HashData(masterKey, Encoding.UTF8.GetBytes(SiteKeyLabel + siteId.ToString("D")));

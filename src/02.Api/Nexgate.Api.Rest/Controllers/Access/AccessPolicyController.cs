@@ -25,8 +25,8 @@ public sealed class AccessPolicyController(
     [RequirePermission(Permissions.AccessRead)]
     [EndpointName("getAccessPointPolicy")]
     [EndpointSummary("Obtener la política compilada de un punto de acceso")]
-    [EndpointDescription("Formato v1: zona horaria, desplazamientos UTC, ventanas, credenciales (HMAC con la clave de la propiedad), " +
-        "entradas y hash del contenido.")]
+    [EndpointDescription("Formato v2: zona horaria, desplazamientos UTC, ventanas, credenciales (HMAC con la clave de la propiedad, " +
+        "si es un documento y los PIN de su sujeto), entradas y hash del contenido. Las credenciales suspendidas no se incluyen.")]
     [ProducesResponseType<CompiledPolicy>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<IResult> Policy(Guid id, CancellationToken ct) =>
@@ -39,12 +39,14 @@ public sealed class AccessPolicyController(
     [EndpointName("simulateAccess")]
     [EndpointSummary("Simular una pasada por un punto de acceso")]
     [EndpointDescription("Compila la política vigente y decide con la credencial presentada en el instante indicado (ahora, si " +
-        "no se indica). Motivos: allowed, credential_invalid, explicit_deny o no_permission.")]
+        "no se indica). Un documento tipeado (DNI argentino) necesita el PIN de su persona. Motivos: allowed, credential_invalid, " +
+        "explicit_deny, no_permission o pin_required.")]
     [ProducesResponseType<SimulationResultDto>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<IResult> Simulate(Guid id, SimulationRequest request, CancellationToken ct) =>
         await VisibleAsync(id, ct)
-            ? AccessResults.ToHttp(await policies.SimulateAsync(id, request.CredentialType!, request.CredentialValue!, request.At, ct), Results.Ok)
+            ? AccessResults.ToHttp(await policies.SimulateAsync(id, new SimulationInput(request.CredentialType!, request.CredentialValue!,
+                request.At, request.Presentation, request.Pin, request.DocumentType, request.IssuingCountry), ct), Results.Ok)
             : NotFoundProblem();
 
     private async Task<bool> VisibleAsync(Guid accessPointId, CancellationToken ct) =>

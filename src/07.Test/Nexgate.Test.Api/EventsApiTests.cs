@@ -31,7 +31,7 @@ public class EventsApiTests
         var subject = await IdOf(await admin.PostAsJsonAsync($"/api/v1/sites/{site}/subjects", PersonData.Subject("Ana")));
         var credential = await IdOf(await admin.PostAsJsonAsync($"/api/v1/sites/{site}/credentials", new { subjectId = subject, type = "card", value = "00A1B2C3" }));
         var policy = await Json(await admin.GetAsync($"/api/v1/access-points/{gate}/policy"));
-        var hash = policy.GetProperty("credentials")[0].GetProperty("hash").GetString()!;
+        var hash = policy.GetProperty("credentials").EnumerateArray().First(c => !c.GetProperty("document").GetBoolean()).GetProperty("hash").GetString()!;
         var device = await CreateAndClaimAsync(factory, admin, site);
         await AssignAsync(admin, device.Id, gate, hall);
         return new Setup(site, gate, hall, subject, credential, hash, device);

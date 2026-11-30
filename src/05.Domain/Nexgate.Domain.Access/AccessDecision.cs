@@ -3,12 +3,17 @@ using Nexgate.Service.Access.Contracts;
 namespace Nexgate.Domain.Access;
 
 /// <summary>
-/// Decisión de acceso sobre la política compilada (design de add-access-evaluator, decisión 7). Es el algoritmo que
-/// comparten el backend y el firmware: usa solo la política, el hash de la credencial presentada y el instante.
+/// Decisión de acceso sobre la política compilada (design de add-access-evaluator, decisión 7, y de add-entry-methods,
+/// decisión 4). Es el algoritmo que comparten el backend y el firmware: usa solo la política, el hash de la credencial
+/// presentada, cómo se presentó (escaneada o tipeada), el hash del PIN si lo hay y el instante.
 /// </summary>
 public static class AccessDecision
 {
-    public static AccessDecisionResult Evaluate(CompiledPolicy policy, string credentialHash, DateTimeOffset at)
+    public static AccessDecisionResult Evaluate(CompiledPolicy policy, string credentialHash, DateTimeOffset at) =>
+        Evaluate(policy, credentialHash, at, PresentationNames.Scanned, null);
+
+    public static AccessDecisionResult Evaluate(CompiledPolicy policy, string credentialHash, DateTimeOffset at, string presentation,
+        string? pinHash)
     {
         var instant = at.ToUnixTimeSeconds();
 
@@ -26,6 +31,12 @@ public static class AccessDecision
         if (index < 0 || !Within(instant, policy.Credentials[index].From, policy.Credentials[index].To))
         {
             return Deny(AccessReasonNames.CredentialInvalid);
+        }
+
+        // 1b. Un documento tipeado no alcanza solo: necesita un PIN vigente de su mismo sujeto.
+        if (policy.Credentials[index].Document && presentation == PresentationNames.Typed && !ValidPin(policy, index, pinHash, instant))
+        {
+            return Deny(AccessReasonNames.PinRequired);
         }
 
         // 2. Hora local con la tabla de desplazamientos (sin base de zonas horarias).
@@ -73,6 +84,26 @@ public static class AccessDecision
 
         var local = DateTimeOffset.FromUnixTimeSeconds(instant + seconds).UtcDateTime;
         return (((int)local.DayOfWeek + 6) % 7, local.Hour * 60 + local.Minute);
+    }
+
+    private static bool ValidPin(CompiledPolicy policy, int document, string? pinHash, long instant)
+    {
+        if (string.IsNullOrEmpty(pinHash))
+        {
+            return false;
+        }
+
+        foreach (var pin in policy.Credentials[document].Pins)
+        {
+            if (pin >= 0 && pin < policy.Credentials.Count
+                && string.Equals(policy.Credentials[pin].Hash, pinHash, StringComparison.Ordinal)
+                && Within(instant, policy.Credentials[pin].From, policy.Credentials[pin].To))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool Within(long instant, long? from, long? to) => (from is null || instant >= from) && (to is null || instant < to);

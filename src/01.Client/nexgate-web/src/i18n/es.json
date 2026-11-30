@@ -281,27 +281,38 @@
       "endBeforeStart": "Tiene que terminar después de empezar."
     },
     "credentials": {
-      "title": "Credenciales",
-      "listLabel": "Credenciales de {{name}}",
-      "empty": "No tiene credenciales.",
+      "title": "Métodos de ingreso",
+      "listLabel": "Métodos de ingreso de {{name}}",
+      "empty": "No tiene métodos de ingreso.",
       "create": "Agregar",
-      "createTitle": "Nueva credencial",
+      "createTitle": "Nuevo método de ingreso",
       "editTitle": "Cambiar vigencia",
       "editNamed": "Cambiar la vigencia de {{type}}",
       "deleteNamed": "Eliminar {{type}}",
-      "deleteTitle": "¿Eliminar la credencial?",
+      "deleteTitle": "¿Eliminar el método de ingreso?",
       "deleteDescription": "Deja de abrir cualquier puerta en cuanto los dispositivos reciban la política nueva. No se puede deshacer.",
       "formDescription": "Para {{name}}.",
       "type": "Tipo",
       "types": {
         "card": "Tarjeta",
         "rf": "Llavero o tag",
-        "pin": "PIN"
+        "pin": "PIN",
+        "document": "Documento"
       },
       "value": "Número",
       "pin": "PIN",
       "valueHint": "Se guarda cifrado y no se vuelve a mostrar.",
-      "valueRequired": "Escribí el valor de la credencial."
+      "valueRequired": "Escribí el valor del método de ingreso.",
+      "automatic": "Automático",
+      "suspended": "Suspendido",
+      "documentNoPerson": "Se toma de la ficha de la persona.",
+      "documentHint": "Escaneado abre solo; tipeado pide además el PIN de la persona.",
+      "suspend": "Suspender",
+      "suspendNamed": "Suspender {{type}}",
+      "enable": "Habilitar",
+      "enableNamed": "Habilitar {{type}}",
+      "suspendTitle": "¿Suspender el documento?",
+      "suspendDescription": "Deja de abrir cualquier puerta en cuanto los dispositivos reciban la política nueva, hasta que se vuelva a habilitar. Sirve, por ejemplo, si la persona perdió el documento."
     },
     "grants": {
       "title": "Permisos",
@@ -368,7 +379,7 @@
     },
     "test": {
       "title": "Probar acceso",
-      "description": "¿Pasaría esta credencial por esta puerta?",
+      "description": "¿Pasaría este método de ingreso por esta puerta?",
       "formLabel": "Probar acceso",
       "onPoint": "Probar acceso en {{name}}",
       "fixedPoint": "Puerta:",
@@ -391,11 +402,23 @@
         "allowed": "Un permiso lo habilita en ese momento.",
         "no_permission": "Ningún permiso vigente lo habilita a esa hora en esta puerta.",
         "explicit_deny": "Una denegación gana sobre cualquier permiso.",
-        "credential_invalid": "La credencial no existe en la propiedad, venció o todavía no empieza."
+        "credential_invalid": "El método de ingreso no existe en la propiedad, está suspendido, venció o todavía no empieza.",
+        "pin_required": "Un documento tipeado necesita además el PIN de la persona."
       },
       "contextNow": "En {{point}}, ahora.",
       "contextAt": "En {{point}}, el {{at}}.",
-      "notAnEvent": "La prueba no abre la puerta, no queda registrada y no consume usos."
+      "notAnEvent": "La prueba no abre la puerta, no queda registrada y no consume usos.",
+      "method": "Método",
+      "methods": {
+        "card": "Tarjeta",
+        "rf": "Llavero o tag",
+        "pin": "PIN",
+        "document_scanned": "Documento escaneado",
+        "document_typed": "Documento tipeado"
+      },
+      "documentNumber": "Número de DNI",
+      "typedPin": "PIN de la persona",
+      "typedHint": "Tipeado solo sirve para DNI argentinos y pide el PIN de la persona."
     },
     "person": {
       "title": "Ficha",

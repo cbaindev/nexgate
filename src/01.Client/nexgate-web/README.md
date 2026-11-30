@@ -45,6 +45,11 @@ SPA progresiva (PWA) de Nexgate (D-29): una sola aplicación web, instalable, co
   - Lo que se elige dentro de una sección sigue en la consulta: `?espacio=`, `?vista=`, `?sujeto=`, `?dispositivo=` y los filtros de eventos.
   - Las direcciones viejas (`/espacios?propiedad=X`) redirigen.
 - **Hora de la propiedad** (`src/lib/zoned-time.ts`): las fechas y horas se cargan y se muestran en la zona horaria de la propiedad, no en la del navegador (`toSiteInstant`, `toSiteLocal` y `formatSiteDateTime`, solo con `Intl`). Las pruebas corren con `TZ=Asia/Tokyo` para que nada dependa de la zona del proceso.
+- **Métodos de ingreso** (cambio `add-entry-methods`, D-40):
+  - En la interfaz, las credenciales se llaman "métodos de ingreso".
+  - El documento es automático: sale de la ficha, va primero en la lista y solo se puede suspender o habilitar. Se muestra abreviado ("DNI ···456") solo con `people.read`.
+  - El alta manual ofrece tarjeta, llavero y PIN.
+  - La prueba de acceso elige el método: tarjeta, llavero, PIN, documento escaneado o documento tipeado. El tipeado pide el PIN, que no queda en la dirección ni en el navegador.
 - **Valor de las credenciales**: se escribe una sola vez, vive solo en el estado del formulario y se descarta al guardar. Nunca va a la dirección, al navegador, a una clave de consulta ni a la consola. Lo mismo vale para el valor de la prueba de acceso.
 - **Ficha de la persona** (cambio `add-people-registry`, `src/features/access/PersonForm.tsx` y `person.ts`):
   - Un solo formulario en cuatro secciones (documento, persona, contacto y domicilio) para el alta, para completar la ficha de un sujeto viejo y para corregirla. Valida con las mismas reglas que la API.

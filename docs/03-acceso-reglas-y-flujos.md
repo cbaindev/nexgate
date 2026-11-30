@@ -44,16 +44,26 @@ Formato v1 de la política de un punto de acceso (detalle en `vectors/access-eva
 
 ```json
 {
-  "format": 1, "siteId": "…", "accessPointId": "…", "timeZone": "America/Argentina/Cordoba",
+  "format": 2, "siteId": "…", "accessPointId": "…", "timeZone": "America/Argentina/Cordoba",
   "offsets": [ { "from": null, "seconds": -10800 } ],
   "windows": [ [ { "days": 31, "from": 480, "to": 1020 } ] ],
-  "credentials": [ { "hash": "<hmac base64url>", "from": null, "to": null } ],
+  "credentials": [ { "hash": "<hmac base64url>", "from": null, "to": null, "document": false, "pins": [] } ],
   "entries": [ { "credential": 0, "window": 0, "from": null, "to": null, "uses": null, "deny": false } ],
   "hash": "<sha256>"
 }
 ```
 
 `offsets` permite calcular la hora local sin base de zonas horarias; `windows` son horarios (máscara de días, bit 0 = lunes, y minutos locales `[from, to)`); `credentials` son todas las credenciales activas de la propiedad, así una credencial válida sin permiso en esa puerta se distingue de una desconocida; cada entrada une una credencial con un otorgamiento que cubre el punto, con la intersección de vigencias y los usos restantes.
+
+**Formato v2 y métodos de ingreso** (`add-entry-methods`, D-40):
+
+- Cada credencial dice si es un documento (`document`) y, si lo es, los índices de los PIN de su mismo sujeto (`pins`).
+- El documento lo mantiene el sistema desde el padrón. Se hashea como `document:<TIPO>:<PAÍS>:<NÚMERO>`, con la misma clave de la propiedad.
+- **Decisión**:
+  - Escaneado, el documento abre como cualquier credencial.
+  - Tipeado, necesita además el hash de un PIN vigente de su lista. Si no, se deniega con `pin_required`, antes que cualquier entrada.
+- Las credenciales suspendidas no entran en la política.
+- Los vectores compartidos están en `vectors/access-evaluation/v2`.
 
 **Descuento de usos.** Al recibir un evento permitido de una credencial conocida, el backend descuenta un uso del otorgamiento limitado que vence antes, salvo que también aplique uno sin límite; un reenvío del mismo evento no descuenta de nuevo. Con varios dispositivos sin conexión, cada uno decide con su política: el límite es **eventual** (pueden pasar más veces que los usos disponibles) y nunca baja de cero. Es una decisión de diseño documentada.
 

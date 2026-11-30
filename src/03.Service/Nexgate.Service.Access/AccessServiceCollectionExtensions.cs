@@ -6,6 +6,7 @@ using Nexgate.Domain.Access;
 using Nexgate.Service.Access.Contracts;
 using Nexgate.Service.Occupancy.Contracts;
 using Nexgate.Service.Spaces.Contracts;
+using Nexgate.Service.People.Contracts;
 using Nexgate.Service.Tenancy.Contracts;
 
 namespace Nexgate.Service.Access;
@@ -81,6 +82,7 @@ public static class AccessServiceCollectionExtensions
         services.AddScoped<IAccessPointUsage, GrantAccessPointUsage>();
         services.AddScoped<ISubjectUsage, AccessSubjectUsage>();
         services.AddScoped<ISiteUsage, AccessSiteUsage>();
+        services.AddScoped<ISubjectDocumentListener, DocumentCredentials>();
         return services;
     }
 }

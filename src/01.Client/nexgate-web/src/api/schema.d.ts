@@ -35,7 +35,7 @@ export interface paths {
         };
         /**
          * Obtener la política compilada de un punto de acceso
-         * @description Formato v1: zona horaria, desplazamientos UTC, ventanas, credenciales (HMAC con la clave de la propiedad), entradas y hash del contenido.
+         * @description Formato v2: zona horaria, desplazamientos UTC, ventanas, credenciales (HMAC con la clave de la propiedad, si es un documento y los PIN de su sujeto), entradas y hash del contenido. Las credenciales suspendidas no se incluyen.
          */
         get: operations["getAccessPointPolicy"];
         put?: never;
@@ -57,7 +57,7 @@ export interface paths {
         put?: never;
         /**
          * Simular una pasada por un punto de acceso
-         * @description Compila la política vigente y decide con la credencial presentada en el instante indicado (ahora, si no se indica). Motivos: allowed, credential_invalid, explicit_deny o no_permission.
+         * @description Compila la política vigente y decide con la credencial presentada en el instante indicado (ahora, si no se indica). Un documento tipeado (DNI argentino) necesita el PIN de su persona. Motivos: allowed, credential_invalid, explicit_deny, no_permission o pin_required.
          */
         post: operations["simulateAccess"];
         delete?: never;
@@ -135,11 +135,37 @@ export interface paths {
         };
         /** Obtener una credencial */
         get: operations["getCredential"];
-        /** Modificar la vigencia de una credencial */
+        /**
+         * Modificar la vigencia de una credencial
+         * @description El documento se toma de la ficha de la persona y no se modifica a mano (400).
+         */
         put: operations["updateCredential"];
         post?: never;
-        /** Eliminar una credencial */
+        /**
+         * Eliminar una credencial
+         * @description El documento se elimina solo al desvincular o eliminar a la persona (400 si se intenta a mano).
+         */
         delete: operations["deleteCredential"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credentials/{id}/suspension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Suspender o habilitar una credencial
+         * @description Una credencial suspendida no entra en ninguna política. Vale también para el documento (por ejemplo, si se perdió); la suspensión sigue aunque cambie el documento de la ficha.
+         */
+        put: operations["setCredentialSuspension"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1105,15 +1131,20 @@ export interface components {
         CredentialDto: {
             /** Format: uuid */
             id: string;
+            origin: string;
             /** Format: uuid */
             siteId: string;
             /** Format: uuid */
             subjectId: string;
+            suspended: boolean;
             type: string;
             /** Format: date-time */
             validFrom: null | string;
             /** Format: date-time */
             validUntil: null | string;
+        };
+        CredentialSuspensionRequest: {
+            suspended: null | boolean;
         };
         CurrentUserInfo: {
             /** Format: uuid */
@@ -1327,9 +1358,12 @@ export interface components {
             sex: null | string;
         };
         PolicyCredential: {
+            /** @default false */
+            document: boolean;
             /** Format: int64 */
             from: null | number;
             hash: string;
+            pins?: null | number[];
             /** Format: int64 */
             to: null | number;
         };
@@ -1427,8 +1461,14 @@ export interface components {
             /** Format: date-time */
             at: null | string;
             /** @enum {null|string} */
-            credentialType: "rf" | "card" | "pin" | null;
+            credentialType: "rf" | "card" | "pin" | "document" | null;
             credentialValue: null | string;
+            /** @enum {null|string} */
+            documentType?: null | "dni" | "passport" | "foreign_id";
+            issuingCountry?: null | string;
+            pin?: null | string;
+            /** @enum {null|string} */
+            presentation?: null | "scanned" | "typed";
         };
         SimulationResultDto: {
             decision: string;
@@ -2157,6 +2197,77 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description El recurso no existe o no es visible para el usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Error inesperado; el identificador de correlación sirve para buscarlo en los logs. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    setCredentialSuspension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CredentialSuspensionRequest"];
+            };
+        };
+        responses: {
+            /** @description Operación correcta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialDto"];
+                };
+            };
+            /** @description Solicitud inválida: el detalle de cada campo viene en errors. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
             /** @description Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas. */
             401: {

@@ -28,6 +28,12 @@ Un controlador de puerta barato, que **decide solo** (offline), se **actualiza s
 - **Decisión:** el mismo algoritmo de evaluación del documento 03, con la lista de credenciales hasheadas.
 - **Tiempo:** NTP al conectar, RTC como respaldo. Se registra la deriva y se alerta si el reloj es poco confiable.
 
+### Lectores de documento (add-entry-methods)
+
+- **Escáner**: lee el PDF417 del DNI o la zona MRZ de un pasaporte, y arma `document:<TIPO>:<PAÍS>:<NÚMERO>` con el número sin puntos, guiones ni espacios. El documento escaneado abre solo.
+- **Teclado**: no tiene letras ni sabe el país, así que solo sirve para DNI argentinos. El dispositivo arma `document:DNI:AR:<dígitos>` y pide a continuación el PIN de la persona; manda a la decisión los dos hashes, con la presentación `typed`.
+- **Firmware**: rechaza un paquete de política con un formato que no conoce y sigue con la última política que verificó. El formato vigente es el 2.
+
 ## Comunicación
 
 **Prototipo (implementado en `add-device-sync-protocol`): HTTPS con sondeo**, en un endpoint de Kestrel aparte que acepta certificados de cliente (`Kestrel:Endpoints:Devices`, puerto 7443 en desarrollo):

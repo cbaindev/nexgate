@@ -68,6 +68,11 @@ public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options, I
             credential.Property(c => c.ValueHash).HasColumnName("value_hash").IsRequired();
             credential.Property(c => c.ValidFrom).HasColumnName("valid_from");
             credential.Property(c => c.ValidUntil).HasColumnName("valid_until");
+            credential.Property(c => c.Origin).HasColumnName("origin")
+                .HasConversion(o => AccessNames.ToName(o), o => o == CredentialOriginNames.Registry ? CredentialOrigin.Registry : CredentialOrigin.Manual)
+                .HasMaxLength(20).IsRequired();
+            credential.Property(c => c.Suspended).HasColumnName("suspended").IsRequired();
+            credential.Ignore(c => c.ManagedBySystem);
             credential.Property(c => c.CreatedAt).HasColumnName("created_at");
             credential.HasIndex(c => c.OrganizationId).HasDatabaseName("ix_credential_organization_id");
             credential.HasIndex(c => new { c.SiteId, c.Type, c.ValueHash }).IsUnique().HasDatabaseName(CredentialValueIndex);

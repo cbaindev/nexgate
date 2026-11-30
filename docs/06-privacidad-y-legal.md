@@ -45,6 +45,16 @@ La relación con cada organización cliente se formaliza con un **contrato de en
 - **Fusión de duplicados** (por ejemplo, DNI y pasaporte de la misma persona): acción manual de la plataforma, nunca automática.
 - **Un tenant nunca ve** en qué otras organizaciones está una persona.
 
+### Documento como método de ingreso (add-entry-methods, D-40)
+
+- El número de documento de cada persona de una propiedad llega a sus dispositivos como HMAC con la clave de esa propiedad, nunca en claro.
+- **Riesgo**: un DNI tiene 8 dígitos. Quien obtenga la clave de la propiedad, que está en sus dispositivos, puede recuperar por fuerza bruta los documentos de esa propiedad.
+- **Mitigación**:
+  - una clave por propiedad, para que el daño quede acotado a ella;
+  - almacenamiento cifrado del ESP32 en el firmware;
+  - nada del padrón en claro en la política ni en los logs.
+- **Revisión legal**: queda para antes del piloto. Hay que confirmar que esta exposición es proporcional a la finalidad y si hace falta informarla en el consentimiento.
+
 ## Derechos de los titulares
 
 - **Acceso:** la persona puede pedir qué datos se tienen y a quién se mostraron.

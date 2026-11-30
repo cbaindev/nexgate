@@ -25,7 +25,11 @@ Las pruebas del backend (`DevicePolicyVectorsTests`) recorren todos los archivos
 }
 ```
 
-## Paquete de política v1
+## Paquete de política
+
+El paquete vigente es el **formato 2** (add-entry-methods): igual que el 1, pero sus `points` llevan la política v2, con el documento y sus PIN. Un firmware que solo conoce el formato 1 lo rechaza y sigue con la última política que verificó. Los vectores de `v1/` siguen sirviendo para la firma, que no cambió.
+
+### Formato 1 (historial)
 
 | Campo | Contenido |
 |---|---|

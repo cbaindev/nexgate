@@ -274,6 +274,9 @@ function Credentials({ site, subject, canManage }: { site: Site; subject: Subjec
   const [editing, setEditing] = useState<Credential | null>(null)
   const [open, setOpen] = useState(false)
   const [deleting, setDeleting] = useState<Credential | null>(null)
+  const [suspending, setSuspending] = useState<Credential | null>(null)
+  // El documento abreviado solo con permiso de leer personas (spec admin-shell, Entry methods of a subject).
+  const canReadPeople = hasPermissionOnSite(session, 'people.read', site.id)
   const credentials = useQuery({
     queryKey: credentialsKey(organizationId, site.id, subject.id),
     queryFn: async () =>
@@ -287,6 +290,17 @@ function Credentials({ site, subject, canManage }: { site: Site; subject: Subjec
       setDeleting(null)
     },
   })
+
+  const suspension = useMutation({
+    mutationFn: async ({ credential, suspended }: { credential: Credential; suspended: boolean }) =>
+      unwrap(await api.PUT('/api/v1/credentials/{id}/suspension', { params: { path: { id: credential.id } }, body: { suspended } })),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: credentialsKey(organizationId, site.id, subject.id) })
+      setSuspending(null)
+    },
+  })
+  // El documento automático va primero; después, los que se cargaron a mano.
+  const ordered = credentials.data ? [...credentials.data].sort((a, b) => Number(b.origin === 'registry') - Number(a.origin === 'registry')) : []
 
   function edit(credential: Credential | null) {
     setEditing(credential)
@@ -312,9 +326,56 @@ function Credentials({ site, subject, canManage }: { site: Site; subject: Subjec
       {credentials.data && credentials.data.length === 0 && <p className="text-sm text-muted-foreground">{t('access.credentials.empty')}</p>}
       {credentials.data && credentials.data.length > 0 && (
         <ul className="space-y-2" aria-label={t('access.credentials.listLabel', { name: subjectName(subject) })}>
-          {credentials.data.map((credential) => {
+          {ordered.map((credential) => {
             const Icon = credentialIcons[credential.type] ?? credentialIcons.card!
             const label = t(`access.credentials.types.${credential.type}`, { defaultValue: credential.type })
+            if (credential.origin === 'registry') {
+              const person = subject.person
+              return (
+                <li key={credential.id} className="flex items-center gap-3 rounded-lg border px-3 py-2 text-sm">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                    <Icon className="size-4" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2 font-medium">
+                      {label}
+                      <Badge variant="secondary">{t('access.credentials.automatic')}</Badge>
+                      {credential.suspended && <Badge variant="destructive">{t('access.credentials.suspended')}</Badge>}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {canReadPeople && person
+                        ? `${t(`access.person.documentShort.${person.documentType}`, { defaultValue: person.documentType })} ···${person.documentNumber.slice(-3)} · ${t('access.credentials.documentHint')}`
+                        : t('access.credentials.documentNoPerson')}
+                    </span>
+                  </span>
+                  {canManage &&
+                    (credential.suspended ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        aria-label={t('access.credentials.enableNamed', { type: label })}
+                        loading={suspension.isPending}
+                        onClick={() => suspension.mutate({ credential, suspended: false })}
+                      >
+                        {t('access.credentials.enable')}
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={t('access.credentials.suspendNamed', { type: label })}
+                        onClick={() => {
+                          suspension.reset()
+                          setSuspending(credential)
+                        }}
+                      >
+                        {t('access.credentials.suspend')}
+                      </Button>
+                    ))}
+                </li>
+              )
+            }
+
             return (
               <li key={credential.id} className="flex items-center gap-3 rounded-lg border px-3 py-2 text-sm">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
@@ -358,6 +419,17 @@ function Credentials({ site, subject, canManage }: { site: Site; subject: Subjec
           <CredentialForm key={editing?.id ?? 'new'} site={site} subject={subject} existing={editing} onDone={() => setOpen(false)} />
         </SheetContent>
       </Sheet>
+      <ConfirmDialog
+        open={suspending !== null}
+        onOpenChange={(value) => !value && setSuspending(null)}
+        title={t('access.credentials.suspendTitle')}
+        description={t('access.credentials.suspendDescription')}
+        confirmLabel={t('access.credentials.suspend')}
+        cancelLabel={t('spaces.cancel')}
+        pending={suspension.isPending}
+        error={suspension.error ? describeError(suspension.error, t) : null}
+        onConfirm={() => suspending && suspension.mutate({ credential: suspending, suspended: true })}
+      />
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(value) => !value && setDeleting(null)}

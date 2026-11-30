@@ -1,0 +1,40 @@
+{
+  "description": "Documento suspendido: no está en la política",
+  "policy": {
+    "format": 2,
+    "siteId": "0198a3d4-0000-7000-8000-000000000001",
+    "accessPointId": "0198a3d4-0000-7000-8000-000000000002",
+    "timeZone": "America/Argentina/Cordoba",
+    "offsets": [
+      {
+        "from": null,
+        "seconds": -10800
+      }
+    ],
+    "windows": [],
+    "credentials": [
+      {
+        "hash": "UElOLURFLU9UUk8taG1hYy1kZS1wcnVlYmE",
+        "from": null,
+        "to": null,
+        "document": false,
+        "pins": []
+      },
+      {
+        "hash": "UElOLURFLUFOQS1obWFjLWRlLXBydWViYQ",
+        "from": null,
+        "to": null,
+        "document": false,
+        "pins": []
+      }
+    ],
+    "entries": []
+  },
+  "credentialHash": "RE9DVU1FTlRPLWhtYWMtZGUtcHJ1ZWJh",
+  "presentation": "scanned",
+  "at": "2026-11-24T13:00:00Z",
+  "expected": {
+    "decision": "deny",
+    "reason": "credential_invalid"
+  }
+}

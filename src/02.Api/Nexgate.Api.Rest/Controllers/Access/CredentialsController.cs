@@ -54,6 +54,7 @@ public sealed class CredentialsController(ICredentialService credentials, ICurre
     [RequirePermission(Permissions.AccessManage)]
     [EndpointName("updateCredential")]
     [EndpointSummary("Modificar la vigencia de una credencial")]
+    [EndpointDescription("El documento se toma de la ficha de la persona y no se modifica a mano (400).")]
     [ProducesResponseType<CredentialDto>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<IResult> Update(Guid id, UpdateCredentialRequest request, CancellationToken ct) =>
@@ -62,10 +63,25 @@ public sealed class CredentialsController(ICredentialService credentials, ICurre
             : scope.DenyManage(credential.SiteId) ?? AccessResults.ToHttp(
                 await credentials.UpdateAsync(id, new CredentialUpdate(request.ValidFrom, request.ValidUntil), ct), Results.Ok);
 
+    [HttpPut("credentials/{id:guid}/suspension")]
+    [RequirePermission(Permissions.AccessManage)]
+    [EndpointName("setCredentialSuspension")]
+    [EndpointSummary("Suspender o habilitar una credencial")]
+    [EndpointDescription("Una credencial suspendida no entra en ninguna política. Vale también para el documento (por ejemplo, " +
+        "si se perdió); la suspensión sigue aunque cambie el documento de la ficha.")]
+    [ProducesResponseType<CredentialDto>(StatusCodes.Status200OK)]
+    [ProblemResponse(StatusCodes.Status404NotFound)]
+    public async Task<IResult> SetSuspension(Guid id, CredentialSuspensionRequest request, CancellationToken ct) =>
+        await VisibleAsync(id, ct) is not { } credential
+            ? NotFoundProblem()
+            : scope.DenyManage(credential.SiteId) ?? AccessResults.ToHttp(
+                await credentials.SetSuspendedAsync(id, request.Suspended!.Value, ct), Results.Ok);
+
     [HttpDelete("credentials/{id:guid}")]
     [RequirePermission(Permissions.AccessManage)]
     [EndpointName("deleteCredential")]
     [EndpointSummary("Eliminar una credencial")]
+    [EndpointDescription("El documento se elimina solo al desvincular o eliminar a la persona (400 si se intenta a mano).")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<IResult> Delete(Guid id, CancellationToken ct) =>

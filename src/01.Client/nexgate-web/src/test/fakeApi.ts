@@ -630,6 +630,8 @@ export class FakeApi {
           return problem(409, 'Esta persona ya tiene un sujeto en la propiedad.', 'person_already_in_site')
         }
         const subject = this.addSubject(params.siteId as string, body.alias ?? '', 'person', body.person)
+        // El documento es un método de ingreso automático (D-40).
+        this.addDocument(subject.id, body.person.documentNumber ?? '')
         return HttpResponse.json(subject, { status: 201 })
       }),
       http.put('*/api/v1/subjects/:id', async ({ request, params }) => {
@@ -646,9 +648,10 @@ export class FakeApi {
         const subject = this.subjects.find((s) => s.id === params.id)
         const denied = this.guard(request, subject?.siteId)
         if (denied || !subject) return denied ?? notFound()
-        if (this.credentials.some((c) => c.subjectId === subject.id) || this.grants.some((g) => g.subjectId === subject.id)) {
+        if (this.credentials.some((c) => c.subjectId === subject.id && c.origin === 'manual') || this.grants.some((g) => g.subjectId === subject.id)) {
           return problem(409, 'El sujeto tiene credenciales o permisos.', 'subject_in_use')
         }
+        this.credentials = this.credentials.filter((c) => c.subjectId !== subject.id)
         this.subjects = this.subjects.filter((s) => s.id !== subject.id)
         this.personLinks.delete(subject.id)
         return new HttpResponse(null, { status: 204 })
@@ -753,6 +756,7 @@ export class FakeApi {
         const credential = this.credentials.find((c) => c.id === params.id)
         const denied = this.guard(request, credential?.siteId)
         if (denied || !credential) return denied ?? notFound()
+        if (credential.origin === 'registry') return invalid({ Type: ['El documento se toma de la ficha de la persona.'] })
         const body = (await request.json()) as { validFrom: string | null; validUntil: string | null }
         if (body.validFrom && body.validUntil && body.validUntil <= body.validFrom) {
           return invalid({ ValidUntil: ['La vigencia termina antes de empezar.'] })
@@ -764,8 +768,17 @@ export class FakeApi {
         const credential = this.credentials.find((c) => c.id === params.id)
         const denied = this.guard(request, credential?.siteId)
         if (denied || !credential) return denied ?? notFound()
+        if (credential.origin === 'registry') return invalid({ Type: ['El documento se toma de la ficha de la persona.'] })
         this.credentials = this.credentials.filter((c) => c.id !== credential.id)
         return new HttpResponse(null, { status: 204 })
+      }),
+      http.put('*/api/v1/credentials/:id/suspension', async ({ request, params }) => {
+        const credential = this.credentials.find((c) => c.id === params.id)
+        const denied = this.guard(request, credential?.siteId)
+        if (denied || !credential) return denied ?? notFound()
+        const body = (await request.json()) as { suspended: boolean }
+        credential.suspended = body.suspended
+        return HttpResponse.json(publicCredential(credential))
       }),
 
       http.get('*/api/v1/sites/:siteId/grants', ({ request, params }) => {
@@ -817,15 +830,28 @@ export class FakeApi {
         const point = this.accessPoints.find((a) => a.id === params.id)
         const denied = this.guard(request, point?.siteId)
         if (denied || !point) return denied ?? notFound()
-        const body = (await request.json()) as { credentialType: string; credentialValue: string; at: string | null }
+        const body = (await request.json()) as {
+          credentialType: string
+          credentialValue: string
+          at: string | null
+          presentation?: string | null
+          pin?: string | null
+        }
         this.simulationBodies.push(body)
         const at = body.at ?? new Date().toISOString()
         const result = (decision: string, reason: string) => HttpResponse.json({ decision, reason, policyHash: 'hash-fake' })
         const within = (from: string | null, until: string | null) => (!from || from <= at) && (!until || at < until)
+        const value = body.credentialType === 'document' ? body.credentialValue.replace(/[.\s-]/g, '') : body.credentialValue
         const credential = this.credentials.find(
-          (c) => c.siteId === point.siteId && c.type === body.credentialType && c.value === body.credentialValue,
+          (c) => c.siteId === point.siteId && c.type === body.credentialType && c.value === value && !c.suspended,
         )
         if (!credential || !within(credential.validFrom, credential.validUntil)) return result('deny', 'credential_invalid')
+        if (credential.type === 'document' && body.presentation === 'typed') {
+          const pin = this.credentials.find(
+            (c) => c.subjectId === credential.subjectId && c.type === 'pin' && c.value === body.pin && !c.suspended && within(c.validFrom, c.validUntil),
+          )
+          if (!pin) return result('deny', 'pin_required')
+        }
 
         const { day, minute } = siteDayAndMinute(at, siteOf(point.siteId).timeZone)
         const applying = this.grants.filter((g) => {
@@ -928,8 +954,25 @@ export class FakeApi {
 
   addCredential(subjectId: string, type: string, value: string, validFrom: string | null = null, validUntil: string | null = null) {
     const subject = this.subjects.find((s) => s.id === subjectId)!
-    const credential: StoredCredential = { id: crypto.randomUUID(), siteId: subject.siteId, subjectId, type, value, validFrom, validUntil }
+    const credential: StoredCredential = {
+      id: crypto.randomUUID(),
+      siteId: subject.siteId,
+      subjectId,
+      type,
+      value,
+      validFrom,
+      validUntil,
+      origin: 'manual',
+      suspended: false,
+    }
     this.credentials.push(credential)
+    return credential
+  }
+
+  /** El método de ingreso "documento" que el sistema mantiene desde la ficha (D-40). */
+  addDocument(subjectId: string, documentNumber: string) {
+    const credential = this.addCredential(subjectId, 'document', documentNumber.replace(/[.\s-]/g, ''))
+    credential.origin = 'registry'
     return credential
   }
 

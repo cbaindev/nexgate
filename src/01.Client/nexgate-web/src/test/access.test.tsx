@@ -88,7 +88,7 @@ describe('Personas', () => {
     fake.addGrant(owner, hall, { remainingUses: 3, validUntil: '2099-12-31T03:00:00Z' })
     renderApp(`/propiedades/${site.id}/accesos?sujeto=${owner.id}`)
 
-    const credentials = await screen.findByRole('list', { name: 'Credenciales de Gómez, Laura' })
+    const credentials = await screen.findByRole('list', { name: 'Métodos de ingreso de Gómez, Laura' })
     const items = within(credentials).getAllByRole('listitem')
     expect(items.map((li) => li.querySelector('.font-medium')?.textContent)).toEqual(
       expect.arrayContaining(['TarjetaVigente', 'PINVencida', 'Llavero o tagPor empezar']),
@@ -145,15 +145,15 @@ describe('Credenciales', () => {
     signedInAs('administrator')
     const { site, owner } = building()
     const { user } = renderApp(`/propiedades/${site.id}/accesos?sujeto=${owner.id}`)
-    const credentials = await screen.findByRole('heading', { name: 'Credenciales' })
+    const credentials = await screen.findByRole('heading', { name: 'Métodos de ingreso' })
 
     await user.click(within(credentials.closest('section')!).getByRole('button', { name: 'Agregar' }))
-    const credential = form('Nueva credencial')
+    const credential = form('Nuevo método de ingreso')
     expect(within(credential).getByLabelText('Número')).toHaveAttribute('autocomplete', 'off')
     await user.type(within(credential).getByLabelText('Número'), 'TARJETA-77881')
     await user.click(within(credential).getByRole('button', { name: 'Guardar' }))
 
-    await waitFor(() => expect(screen.queryByRole('form', { name: 'Nueva credencial' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Nuevo método de ingreso' })).not.toBeInTheDocument())
     expect(await screen.findAllByText('Tarjeta')).toHaveLength(2)
     expect(fake.credentials.some((c) => c.value === 'TARJETA-77881' && c.subjectId === owner.id)).toBe(true)
     expect(document.body.innerHTML).not.toContain('TARJETA-77881')
@@ -166,10 +166,10 @@ describe('Credenciales', () => {
     signedInAs('administrator')
     const { site, owner } = building()
     const { user } = renderApp(`/propiedades/${site.id}/accesos?sujeto=${owner.id}`)
-    const credentials = await screen.findByRole('heading', { name: 'Credenciales' })
+    const credentials = await screen.findByRole('heading', { name: 'Métodos de ingreso' })
 
     await user.click(within(credentials.closest('section')!).getByRole('button', { name: 'Agregar' }))
-    const credential = form('Nueva credencial')
+    const credential = form('Nuevo método de ingreso')
     expect(within(credential).getByLabelText('Número')).toHaveAttribute('type', 'text')
     await user.selectOptions(within(credential).getByLabelText('Tipo'), 'pin')
 
@@ -180,10 +180,10 @@ describe('Credenciales', () => {
     signedInAs('administrator')
     const { site, owner } = building()
     const { user } = renderApp(`/propiedades/${site.id}/accesos?sujeto=${owner.id}`)
-    const credentials = await screen.findByRole('heading', { name: 'Credenciales' })
+    const credentials = await screen.findByRole('heading', { name: 'Métodos de ingreso' })
 
     await user.click(within(credentials.closest('section')!).getByRole('button', { name: 'Agregar' }))
-    const credential = form('Nueva credencial')
+    const credential = form('Nuevo método de ingreso')
     await user.type(within(credential).getByLabelText('Número'), '1234')
     await user.click(within(credential).getByRole('button', { name: 'Guardar' }))
 
@@ -405,7 +405,7 @@ describe('Probar acceso', () => {
     await user.click(within(simulation).getByRole('button', { name: 'Probar' }))
     const result = await screen.findByRole('status')
     await waitFor(() => expect(result).toHaveTextContent('No pasaría'))
-    expect(result).toHaveTextContent('La credencial no existe en la propiedad, venció o todavía no empieza.')
+    expect(result).toHaveTextContent('El método de ingreso no existe en la propiedad, está suspendido, venció o todavía no empieza.')
   })
 
   it('una denegación gana sobre el permiso', async () => {

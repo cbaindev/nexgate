@@ -36,7 +36,11 @@ public interface ICredentialStore
 
     Task<bool> ExistsAsync(Guid siteId, CredentialType type, byte[] valueHash, CancellationToken cancellationToken);
 
+    /// <summary>El sujeto tiene credenciales cargadas a mano (el documento lo mantiene el sistema y no cuenta).</summary>
     Task<bool> SubjectHasAnyAsync(Guid subjectId, CancellationToken cancellationToken);
+
+    /// <summary>El documento del sujeto, con seguimiento de cambios; null si no tiene.</summary>
+    Task<Credential?> FindDocumentAsync(Guid subjectId, CancellationToken cancellationToken);
 
     /// <summary>Credencial del sitio con ese HMAC (vencida o no).</summary>
     Task<Credential?> FindByHashAsync(Guid siteId, byte[] valueHash, CancellationToken cancellationToken);
@@ -140,7 +144,10 @@ internal sealed class CredentialStore(AccessDbContext db) : ICredentialStore
         db.Credentials.AnyAsync(c => c.SiteId == siteId && c.Type == type && c.ValueHash == valueHash, cancellationToken);
 
     public Task<bool> SubjectHasAnyAsync(Guid subjectId, CancellationToken cancellationToken) =>
-        db.Credentials.AnyAsync(c => c.SubjectId == subjectId, cancellationToken);
+        db.Credentials.AnyAsync(c => c.SubjectId == subjectId && c.Origin == CredentialOrigin.Manual, cancellationToken);
+
+    public Task<Credential?> FindDocumentAsync(Guid subjectId, CancellationToken cancellationToken) =>
+        db.Credentials.SingleOrDefaultAsync(c => c.SubjectId == subjectId && c.Type == CredentialType.Document, cancellationToken);
 
     public Task<Credential?> FindByHashAsync(Guid siteId, byte[] valueHash, CancellationToken cancellationToken) =>
         db.Credentials.AsNoTracking().FirstOrDefaultAsync(c => c.SiteId == siteId && c.ValueHash == valueHash, cancellationToken);

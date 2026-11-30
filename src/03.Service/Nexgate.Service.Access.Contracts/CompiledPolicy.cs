@@ -3,7 +3,8 @@ using System.Text.Json.Serialization;
 namespace Nexgate.Service.Access.Contracts;
 
 /// <summary>
-/// Política compilada de un punto de acceso, formato v1 (design de add-access-evaluator, decisión 6). Es lo único que
+/// Política compilada de un punto de acceso, formato v2 (design de add-access-evaluator, decisión 6, y de
+/// add-entry-methods, decisión 4: cada credencial dice si es un documento y qué PIN de su sujeto lo confirman). Es lo único que
 /// necesita la decisión de acceso, en el backend y en el firmware: no requiere red ni base de zonas horarias. Los
 /// instantes son segundos Unix; las ventanas, minutos del día locales con intervalo [from, to).
 /// </summary>
@@ -18,7 +19,7 @@ public sealed record CompiledPolicy(
     IReadOnlyList<PolicyEntry> Entries,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Hash)
 {
-    public const int CurrentFormat = 1;
+    public const int CurrentFormat = 2;
 }
 
 /// <summary>Desplazamiento UTC vigente desde <see cref="From"/> (nulo: desde antes de la compilación).</summary>
@@ -27,8 +28,14 @@ public sealed record PolicyOffset(long? From, int Seconds);
 /// <summary>Una ventana horaria: <see cref="Days"/> es una máscara (bit 0 = lunes … bit 6 = domingo).</summary>
 public sealed record PolicyWindow(int Days, int From, int To);
 
-/// <summary>Una credencial activa: HMAC con la clave del sitio (base64url) y su vigencia [from, to).</summary>
-public sealed record PolicyCredential(string Hash, long? From, long? To);
+/// <summary>
+/// Una credencial activa: HMAC con la clave del sitio (base64url) y su vigencia [from, to). En un documento,
+/// <see cref="Pins"/> son los índices de las credenciales PIN de su mismo sujeto: un documento tipeado necesita uno.
+/// </summary>
+public sealed record PolicyCredential(string Hash, long? From, long? To, bool Document = false, IReadOnlyList<int>? Pins = null)
+{
+    public IReadOnlyList<int> Pins { get; init; } = Pins ?? [];
+}
 
 /// <summary>
 /// Un permiso o una denegación de una credencial: <see cref="Window"/> es el índice de un horario en

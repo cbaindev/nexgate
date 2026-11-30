@@ -5,8 +5,16 @@ using Nexgate.Service.Access.Contracts;
 
 namespace Nexgate.Domain.Access;
 
-/// <summary>Una credencial a compilar: su hash para la política y su vigencia.</summary>
-public sealed record CompilableCredential(Guid SubjectId, string Hash, DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil);
+/// <summary>
+/// Una credencial a compilar: su hash para la política, su vigencia y su tipo (el documento lista los PIN de su sujeto).
+/// Las suspendidas no se compilan.
+/// </summary>
+public sealed record CompilableCredential(
+    Guid SubjectId,
+    string Hash,
+    DateTimeOffset? ValidFrom,
+    DateTimeOffset? ValidUntil,
+    CredentialType Type = CredentialType.Card);
 
 /// <summary>Un otorgamiento que cubre el punto de acceso, con las ventanas de su horario (nulo: siempre).</summary>
 public sealed record CompilableGrant(
@@ -18,7 +26,7 @@ public sealed record CompilableGrant(
     int? RemainingUses);
 
 /// <summary>
-/// Compila la política v1 de un punto de acceso (design de add-access-evaluator, decisión 6) a partir de los
+/// Compila la política v2 de un punto de acceso (design de add-access-evaluator, decisión 6) a partir de los
 /// otorgamientos que ya se sabe que lo cubren. Es determinista: el mismo contenido da el mismo hash.
 /// </summary>
 public static class PolicyCompiler
@@ -55,10 +63,15 @@ public static class PolicyCompiler
 
         // Todas las credenciales activas del sitio, ordenadas por hash (así una credencial válida sin permiso en este
         // punto da no_permission y no credential_invalid); los horarios, por su forma canónica.
-        var policyCredentials = activeCredentials
-            .OrderBy(c => c.Hash, StringComparer.Ordinal)
-            .Select(c => new PolicyCredential(c.Hash, c.ValidFrom?.ToUnixTimeSeconds(), c.ValidUntil?.ToUnixTimeSeconds()))
-            .Distinct()
+        var ordered = activeCredentials.DistinctBy(c => c.Hash).OrderBy(c => c.Hash, StringComparer.Ordinal).ToList();
+        var policyCredentials = ordered
+            .Select(c => new PolicyCredential(c.Hash, c.ValidFrom?.ToUnixTimeSeconds(), c.ValidUntil?.ToUnixTimeSeconds(),
+                c.Type == CredentialType.Document,
+                c.Type == CredentialType.Document
+                    ? ordered.Select((other, index) => (other, index))
+                        .Where(x => x.other.Type == CredentialType.Pin && x.other.SubjectId == c.SubjectId)
+                        .Select(x => x.index).ToList()
+                    : []))
             .ToList();
         var windows = raw.Where(r => r.Window is not null).Select(r => r.Window!)
             .DistinctBy(Key).OrderBy(Key, StringComparer.Ordinal).ToList();
