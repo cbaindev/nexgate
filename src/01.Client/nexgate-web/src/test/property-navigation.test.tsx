@@ -32,7 +32,7 @@ describe('Navegación por propiedad (D-39)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Espacios y puertas' })).toBeInTheDocument()
     expect(within(sidebar()).getByText('Torre Alvear')).toBeInTheDocument()
     const sections = within(within(sidebar()).getByRole('list', { name: 'Secciones de Torre Alvear' })).getAllByRole('link')
-    expect(sections.map((l) => l.textContent)).toEqual(['Espacios y puertas', 'Accesos', 'Dispositivos', 'Eventos'])
+    expect(sections.map((l) => l.textContent)).toEqual(['Espacios y puertas', 'Grupos', 'Accesos', 'Dispositivos', 'Eventos'])
   })
 
   it('moverse entre secciones mantiene la propiedad sin preguntar', async () => {

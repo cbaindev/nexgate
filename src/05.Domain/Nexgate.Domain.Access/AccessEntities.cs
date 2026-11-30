@@ -37,7 +37,8 @@ public enum GrantTargetType
 
 public enum GrantOrigin
 {
-    Manual
+    Manual,
+    Occupancy
 }
 
 /// <summary>Una franja horaria: máscara de días (bit 0 = lunes) y minutos locales [from, to).</summary>
@@ -318,6 +319,29 @@ public sealed class Grant
     }
 
     public bool HasEndedAt(DateTimeOffset now) => ValidUntil is { } until && until <= now;
+
+    public bool ManagedBySystem => Origin != GrantOrigin.Manual;
+
+    /// <summary>
+    /// Permiso de un integrante de un grupo al espacio que el grupo ocupa (add-occupancy-model): permite, sin horario ni
+    /// límite de usos, con la intersección de las vigencias. <see cref="OriginId"/> es el grupo.
+    /// </summary>
+    public static Grant FromOccupancy(Guid siteId, Guid unitId, Guid subjectId, Guid spaceId, DateTimeOffset? validFrom,
+        DateTimeOffset? validUntil, DateTimeOffset now) =>
+        new()
+        {
+            Id = Guid.CreateVersion7(now),
+            SiteId = siteId,
+            SubjectId = subjectId,
+            TargetType = GrantTargetType.Space,
+            TargetId = spaceId,
+            ValidFrom = validFrom,
+            ValidUntil = validUntil,
+            Effect = GrantEffect.Allow,
+            Origin = GrantOrigin.Occupancy,
+            OriginId = unitId,
+            CreatedAt = now
+        };
 }
 
 /// <summary>Conversión entre los valores del dominio y sus valores públicos.</summary>
@@ -375,5 +399,7 @@ public static class AccessNames
     public static string ToName(GrantTargetType type) =>
         type == GrantTargetType.Space ? GrantTargetTypeNames.Space : GrantTargetTypeNames.AccessPoint;
 
-    public static string ToName(GrantOrigin origin) => GrantOriginNames.Manual;
+    public static string ToName(GrantOrigin origin) => origin == GrantOrigin.Occupancy ? GrantOriginNames.Occupancy : GrantOriginNames.Manual;
+
+    public static GrantOrigin ParseOrigin(string? value) => value == GrantOriginNames.Occupancy ? GrantOrigin.Occupancy : GrantOrigin.Manual;
 }

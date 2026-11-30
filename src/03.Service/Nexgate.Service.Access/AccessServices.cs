@@ -358,9 +358,53 @@ internal sealed class GrantService(
             return AccessResult<Guid>.NotFound();
         }
 
+        if (grant.ManagedBySystem)
+        {
+            return AccessResult<Guid>.Invalid("Origin", "El permiso lo da el grupo: se quita sacando a la persona del grupo o liberando el espacio.");
+        }
+
         store.Remove(grant);
         await store.SaveChangesAsync(cancellationToken);
         return AccessResult<Guid>.Ok(id);
+    }
+}
+
+/// <summary>
+/// Otorgamientos de origen occupancy (add-occupancy-model, design decisión 2): recibe el conjunto completo de lo que da un
+/// grupo y deja los suyos iguales; es idempotente, así sirve también para reparar.
+/// </summary>
+internal sealed class OccupancyGrants(IGrantStore store, TimeProvider clock) : IGroupAccessListener
+{
+    public async Task GroupAccessChangedAsync(Guid siteId, Guid unitId, IReadOnlyList<GroupAccess> access, CancellationToken cancellationToken)
+    {
+        var existing = await store.ListFromUnitAsync(unitId, cancellationToken);
+        var wanted = access.ToDictionary(a => (a.SubjectId, a.SpaceId));
+        var changed = false;
+        foreach (var grant in existing)
+        {
+            if (!wanted.TryGetValue((grant.SubjectId, grant.TargetId), out var want)
+                || want.ValidFrom != grant.ValidFrom || want.ValidUntil != grant.ValidUntil)
+            {
+                store.Remove(grant);
+                changed = true;
+            }
+            else
+            {
+                wanted.Remove((grant.SubjectId, grant.TargetId));
+            }
+        }
+
+        var now = clock.GetUtcNow();
+        foreach (var want in wanted.Values)
+        {
+            store.Add(Grant.FromOccupancy(siteId, unitId, want.SubjectId, want.SpaceId, want.ValidFrom, want.ValidUntil, now));
+            changed = true;
+        }
+
+        if (changed)
+        {
+            await store.SaveChangesAsync(cancellationToken);
+        }
     }
 }
 

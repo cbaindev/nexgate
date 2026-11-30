@@ -123,3 +123,129 @@ public interface ISubjectUsage
 {
     Task<bool> IsUsedAsync(Guid subjectId, CancellationToken cancellationToken);
 }
+
+// --- Grupos (add-occupancy-model, D-41 y D-42). En el código es "Unit"; en la interfaz, "Grupo". ---
+
+/// <summary>Valores públicos del tipo de grupo: vivienda (la familia) u oficina (el equipo).</summary>
+public static class UnitKindNames
+{
+    public const string Household = "household";
+    public const string Office = "office";
+
+    public static readonly IReadOnlyList<string> All = [Household, Office];
+}
+
+/// <summary>Valores públicos del rol de un integrante.</summary>
+public static class MembershipRoleNames
+{
+    public const string Holder = "holder";
+    public const string CoHolder = "co_holder";
+    public const string Member = "member";
+
+    public static readonly IReadOnlyList<string> All = [Holder, CoHolder, Member];
+}
+
+public static class UnitLimits
+{
+    public const int NameMaxLength = 100;
+}
+
+/// <summary>Códigos de error estables de los grupos.</summary>
+public static class UnitErrorCodes
+{
+    public const string NameConflict = "unit_name_conflict";
+    public const string MembershipConflict = "membership_conflict";
+    public const string CoHolderTaken = "co_holder_taken";
+    public const string HolderRequired = "holder_required";
+    public const string OccupancyConflict = "occupancy_conflict";
+    public const string UnitInUse = "unit_in_use";
+}
+
+public sealed record UnitMemberDto(Guid Id, Guid SubjectId, string Role, DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil);
+
+public sealed record UnitOccupancyDto(Guid Id, Guid SpaceId, DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil);
+
+public sealed record UnitDelegationDto(Guid Id, Guid SubjectId, Guid GrantedBy, DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil,
+    DateTimeOffset? RevokedAt, bool InForce);
+
+/// <summary>Un grupo con todo lo suyo: integrantes, espacios ocupados y delegaciones.</summary>
+public sealed record UnitDto(
+    Guid Id,
+    Guid SiteId,
+    string Name,
+    string Kind,
+    Guid HolderSubjectId,
+    IReadOnlyList<UnitMemberDto> Members,
+    IReadOnlyList<UnitOccupancyDto> Occupancies,
+    IReadOnlyList<UnitDelegationDto> Delegations);
+
+/// <summary>
+/// Quién gestiona y quién ve todo el grupo en este momento (D-42): gestionan el titular, el co-titular y los delegados
+/// vigentes; ven los permisos de todo el grupo solo el titular y el co-titular.
+/// </summary>
+public sealed record UnitManagersDto(IReadOnlyList<Guid> Managers, IReadOnlyList<Guid> FullViewers);
+
+/// <summary>Un grupo de un sujeto, para su ficha.</summary>
+public sealed record SubjectUnitDto(Guid UnitId, string Name, string Kind, string Role);
+
+public sealed record UnitInput(string? Name, string? Kind, Guid HolderSubjectId);
+
+public sealed record UnitUpdate(string? Name, string? Kind);
+
+public sealed record MemberInput(Guid SubjectId, string? Role, DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil);
+
+public sealed record OccupancyInput(Guid SpaceId, DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil);
+
+public sealed record DelegationInput(Guid SubjectId, Guid GrantedBy, DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil);
+
+/// <summary>Grupos de las propiedades de la organización activa.</summary>
+public interface IUnitService
+{
+    Task<OccupancyResult<IReadOnlyList<UnitDto>>> ListAsync(Guid siteId, CancellationToken cancellationToken);
+
+    Task<OccupancyResult<UnitDto>> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<OccupancyResult<UnitDto>> CreateAsync(Guid siteId, UnitInput input, CancellationToken cancellationToken);
+
+    Task<OccupancyResult<UnitDto>> UpdateAsync(Guid id, UnitUpdate update, CancellationToken cancellationToken);
+
+    /// <summary>Solo sin integrantes aparte del titular, sin espacios ni delegaciones.</summary>
+    Task<OccupancyResult<Guid>> DeleteAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<OccupancyResult<UnitDto>> AddMemberAsync(Guid id, MemberInput input, CancellationToken cancellationToken);
+
+    Task<OccupancyResult<UnitDto>> ChangeRoleAsync(Guid id, Guid membershipId, string? role, CancellationToken cancellationToken);
+
+    Task<OccupancyResult<UnitDto>> TransferHolderAsync(Guid id, Guid membershipId, CancellationToken cancellationToken);
+
+    Task<OccupancyResult<UnitDto>> RemoveMemberAsync(Guid id, Guid membershipId, CancellationToken cancellationToken);
+
+    Task<OccupancyResult<UnitDto>> OccupyAsync(Guid id, OccupancyInput input, CancellationToken cancellationToken);
+
+    Task<OccupancyResult<UnitDto>> VacateAsync(Guid id, Guid occupancyId, CancellationToken cancellationToken);
+
+    Task<OccupancyResult<UnitDto>> DelegateAsync(Guid id, DelegationInput input, CancellationToken cancellationToken);
+
+    Task<OccupancyResult<UnitDto>> RevokeDelegationAsync(Guid id, Guid delegationId, CancellationToken cancellationToken);
+
+    Task<OccupancyResult<UnitManagersDto>> ManagersAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Grupos de un sujeto con su rol en cada uno.</summary>
+    Task<IReadOnlyList<SubjectUnitDto>> UnitsOfSubjectAsync(Guid subjectId, CancellationToken cancellationToken);
+
+    /// <summary>Vuelve a avisar a los demás módulos lo que da cada grupo de la organización activa (reparación, idempotente).</summary>
+    Task<int> RepublishAccessAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>Un integrante por un espacio ocupado, con la intersección de las vigencias.</summary>
+public sealed record GroupAccess(Guid SubjectId, Guid SpaceId, DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil);
+
+/// <summary>
+/// Quien reacciona a lo que da un grupo (Access mantiene con él los otorgamientos de origen <c>occupancy</c>). Occupancy
+/// llama a todas las implementaciones registradas después de cada cambio de integrantes u ocupaciones, con el conjunto
+/// completo: la implementación tiene que ser idempotente.
+/// </summary>
+public interface IGroupAccessListener
+{
+    Task GroupAccessChangedAsync(Guid siteId, Guid unitId, IReadOnlyList<GroupAccess> access, CancellationToken cancellationToken);
+}

@@ -32,6 +32,7 @@ const DesignPage = import.meta.env.DEV ? lazy(() => import('./DesignPage')) : nu
 // Las secciones por sitio se cargan al abrirlas: cada una baja su código aparte y el inicio no crece con cada pantalla
 // nueva (design de add-device-and-event-screens). El service worker igual las precarga para usarlas sin conexión.
 const SpacesPage = lazy(() => import('@/features/spaces/SpacesPage').then((m) => ({ default: m.SpacesPage })))
+const GroupsPage = lazy(() => import('@/features/groups/GroupsPage').then((m) => ({ default: m.GroupsPage })))
 const AccessPage = lazy(() => import('@/features/access/AccessPage').then((m) => ({ default: m.AccessPage })))
 const DevicesPage = lazy(() => import('@/features/devices/DevicesPage').then((m) => ({ default: m.DevicesPage })))
 const EventsPage = lazy(() => import('@/features/events/EventsPage').then((m) => ({ default: m.EventsPage })))
@@ -42,6 +43,7 @@ const screens: Record<string, () => ReactNode> = {
 
 const propertyScreens: Record<PropertySection['id'], () => ReactNode> = {
   spaces: () => <SpacesPage />,
+  groups: () => <GroupsPage />,
   access: () => <AccessPage />,
   devices: () => <DevicesPage />,
   events: () => <EventsPage />,

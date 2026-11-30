@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarClock, CheckCircle2, CircleAlert, IdCard, KeyRound, Pencil, Plus, ShieldCheck, Trash2, User } from 'lucide-react'
+import { Ban, CalendarClock, CheckCircle2, CircleAlert, House, IdCard, KeyRound, Pencil, Plus, ShieldCheck, Trash2, User } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { api } from '@/api/client'
 import { describeError, unwrap } from '@/api/errors'
 import { ErrorNotice } from '@/app/ErrorNotice'
@@ -71,6 +72,7 @@ export function SubjectDetail({
       </div>
       <PersonRecordSection site={site} subject={subject} />
       <Credentials site={site} subject={subject} canManage={canManage} />
+      <Groups site={site} subject={subject} />
       <Grants site={site} subject={subject} canManage={canManage} />
     </Card>
   )
@@ -263,6 +265,37 @@ function PersonRecordView({ record }: { record: PersonRecord }) {
         </div>
       ))}
     </dl>
+  )
+}
+
+/** Grupos que integra la persona, con su rol en cada uno (add-occupancy-model). */
+function Groups({ site, subject }: { site: Site; subject: Subject }) {
+  const { t } = useTranslation()
+  const session = useSession()
+  const organizationId = session.status === 'active' ? session.organizationId : null
+  const groups = useQuery({
+    queryKey: ['org', organizationId, 'sites', site.id, 'groups', 'of', subject.id],
+    queryFn: async () => unwrap(await api.GET('/api/v1/subjects/{subjectId}/groups', { params: { path: { subjectId: subject.id } } })),
+  })
+  return (
+    <Section id="subject-groups-title" icon={House} title={t('groups.ofPerson')}>
+      {groups.isPending && <Loading />}
+      {groups.isError && <ErrorNotice error={groups.error} onRetry={() => void groups.refetch()} />}
+      {groups.data && groups.data.length === 0 && <p className="text-sm text-muted-foreground">{t('groups.noGroups')}</p>}
+      {groups.data && groups.data.length > 0 && (
+        <ul className="space-y-2" aria-label={t('groups.ofPersonLabel', { name: subjectName(subject) })}>
+          {groups.data.map((group) => (
+            <li key={group.unitId} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+              <Link to={`/propiedades/${site.id}/grupos?grupo=${group.unitId}`} className="font-medium text-primary underline-offset-4 hover:underline">
+                {group.name}
+              </Link>
+              <Badge variant={group.role === 'member' ? 'secondary' : 'info'}>{t(`groups.roles.${group.role}`)}</Badge>
+              <span className="text-xs text-muted-foreground">{t(`groups.kinds.${group.kind}`)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
   )
 }
 

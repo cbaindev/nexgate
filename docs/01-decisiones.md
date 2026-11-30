@@ -18,10 +18,10 @@ Registro de decisiones tomadas durante la fase de definición (2026-11-06). Cada
 
 | ID | Decisión |
 |---|---|
-| D-06 | Tres conceptos separados: **Persona** (identidad), **Unidad** (familia, empresa, lote) y **Espacio** (nodo del árbol físico). Se relacionan con **Membresía** (Persona↔Unidad) y **Ocupación** (Unidad↔Espacio), ambas con rol y vigencia. |
+| D-06 | Tres conceptos separados: **Persona** (identidad), **Unidad** (familia, empresa, lote; en la interfaz se llama **Grupo**, D-41) y **Espacio** (nodo del árbol físico). Se relacionan con **Membresía** (Persona↔Unidad) y **Ocupación** (Unidad↔Espacio), ambas con rol y vigencia. |
 | D-07 | Los residentes y empleados los da de alta el **administrador**. Los invitados los da de alta el **owner** del espacio. |
 | D-08 | Una persona puede ser owner de más de un espacio y puede invitar a cada uno por separado. |
-| D-09 | Los espacios comunes son espacios como cualquier otro: tienen owners que pueden invitar. Sin cupo por ahora (el campo queda previsto). |
+| D-09 | Los espacios comunes son espacios como cualquier otro: tienen owners que pueden invitar. Sin cupo por ahora (el campo queda previsto). Algunos requieren reserva (D-43). |
 
 ### Alquiler y propietarios
 
@@ -73,6 +73,10 @@ Registro de decisiones tomadas durante la fase de definición (2026-11-06). Cada
 | D-38 | **El espacio raíz es la propiedad** (pedido del usuario, 29/11/2026): al crear una propiedad se crea sola su raíz, con el mismo nombre; al renombrarla se renombra la raíz y al eliminarla se elimina con ella. Nadie crea, renombra ni elimina la raíz a mano. |
 | D-39 | **Navegación centrada en la propiedad** (pedido del usuario, 29/11/2026): se entra a una propiedad desde la lista y adentro están sus secciones (espacios y puertas, accesos, dispositivos, eventos). Reemplaza el selector de sitio que pedía cada sección. Lo que es de la organización (propiedades, miembros) queda afuera. |
 | D-40 | **Métodos de ingreso** (pedido del usuario, 29/11/2026): las credenciales son un solo concepto con un tipo por método, pensado para cubrir todas las opciones de ingreso: tarjeta o llavero, control RF, PIN, número de documento, QR, celular (BLE), huella y rostro. El número de documento entra primero, ligado al padrón (D-36). Huella y rostro van en un cambio propio: son datos sensibles, necesitan consentimiento expreso, revisión legal y elegir los lectores, y la plantilla biométrica se guarda cifrada, no sale del ámbito de los lectores y nunca va a logs. **Definido en `add-entry-methods`:** el documento es **automático para toda persona con ficha**. Escaneado (PDF417 del DNI o MRZ del pasaporte) abre solo. Tipeado (solo DNI argentino) pide además un PIN de la misma persona; sin él, `pin_required`. Se puede **suspender** por persona, por ejemplo si perdió el documento. La política pasa al formato v2. |
+| D-41 | **La Unidad de D-06 se llama "Grupo"** en la interfaz y la documentación (pedido del usuario, 30/11/2026). En una vivienda es el grupo familiar y en una oficina, el equipo de la empresa; por eso no se habla de "grupo familiar". También evita confundirla con el tipo de espacio "unidad" (el departamento). En el código sigue siendo `Unit`. |
+| D-42 | **Titular y co-titular de un grupo** (pedido del usuario, 30/11/2026). Cada grupo tiene un titular y puede tener un co-titular. **Ver**: solo ellos dos ven los permisos de todo el grupo; los demás integrantes ven solo los suyos, y el administrador ve todo. **Gestionar**: el titular y el co-titular dan, cambian y quitan permisos de los integrantes y sus invitados (por ejemplo, la empleada doméstica) y pueden **delegar** esa gestión en otro integrante, con vigencia y revocable. |
+| D-43 | **Espacios comunes con reserva** (pedido del usuario, 30/11/2026). Un espacio común puede requerir reserva; los que no la requieren funcionan como hasta ahora (D-09). Cada espacio con reserva define si la reserva alcanza **solo a los invitados** (los integrantes entran como siempre y solo se autoriza a invitados dentro de una reserva propia) o **a todos** (nadie entra sin reserva). Las autorizaciones que dependen de una reserva valen solo en su horario y caen si se cancela. |
+| D-44 | **Las reservas las aprueba el administrador** (pedido del usuario, 30/11/2026). Un grupo pide un turno de un espacio con reserva y queda **pendiente** hasta que el administrador la aprueba o la rechaza; mientras está pendiente no da acceso. La morosidad (D-19) puede impedir pedir reservas en los espacios donde aplica. |
 
 ## Preguntas abiertas
 

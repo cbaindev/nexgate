@@ -45,6 +45,11 @@ SPA progresiva (PWA) de Nexgate (D-29): una sola aplicación web, instalable, co
   - Lo que se elige dentro de una sección sigue en la consulta: `?espacio=`, `?vista=`, `?sujeto=`, `?dispositivo=` y los filtros de eventos.
   - Las direcciones viejas (`/espacios?propiedad=X`) redirigen.
 - **Hora de la propiedad** (`src/lib/zoned-time.ts`): las fechas y horas se cargan y se muestran en la zona horaria de la propiedad, no en la del navegador (`toSiteInstant`, `toSiteLocal` y `formatSiteDateTime`, solo con `Intl`). Las pruebas corren con `TZ=Asia/Tokyo` para que nada dependa de la zona del proceso.
+- **Grupos** (cambio `add-occupancy-model`, D-41 y D-42; `src/features/groups`):
+  - Es una sección de la propiedad en `/propiedades/{id}/grupos?grupo=`, visible con `access.read` sobre la propiedad entera.
+  - Lista los grupos y muestra el detalle en pestañas: integrantes (con roles, pasar la titularidad y quitar), espacios ocupados, delegaciones y permisos de todo el grupo, con su origen.
+  - Los textos dicen "hogar" o "equipo" según el tipo.
+  - La ficha de la persona lista sus grupos con el rol.
 - **Métodos de ingreso** (cambio `add-entry-methods`, D-40):
   - En la interfaz, las credenciales se llaman "métodos de ingreso".
   - El documento es automático: sale de la ficha, va primero en la lista y solo se puede suspender o habilitar. Se muestra abreviado ("DNI ···456") solo con `people.read`.

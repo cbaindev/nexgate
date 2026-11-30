@@ -68,6 +68,9 @@ public interface IGrantStore
 
     Task<bool> SubjectHasAnyAsync(Guid subjectId, CancellationToken cancellationToken);
 
+    /// <summary>Los otorgamientos que da un grupo (origen occupancy), con seguimiento de cambios.</summary>
+    Task<IReadOnlyList<Grant>> ListFromUnitAsync(Guid unitId, CancellationToken cancellationToken);
+
     /// <summary>Descuenta un uso si le queda alguno; false si ya no le quedaban (nunca baja de cero).</summary>
     Task<bool> ConsumeUseAsync(Guid grantId, CancellationToken cancellationToken);
 
@@ -207,6 +210,9 @@ internal sealed class GrantStore(AccessDbContext db) : IGrantStore
 
     public Task<bool> SubjectHasAnyAsync(Guid subjectId, CancellationToken cancellationToken) =>
         db.Grants.AnyAsync(g => g.SubjectId == subjectId, cancellationToken);
+
+    public async Task<IReadOnlyList<Grant>> ListFromUnitAsync(Guid unitId, CancellationToken cancellationToken) =>
+        await db.Grants.Where(g => g.Origin == GrantOrigin.Occupancy && g.OriginId == unitId).ToListAsync(cancellationToken);
 
     public async Task<bool> ConsumeUseAsync(Guid grantId, CancellationToken cancellationToken) =>
         await db.Grants.Where(g => g.Id == grantId && g.RemainingUses > 0)

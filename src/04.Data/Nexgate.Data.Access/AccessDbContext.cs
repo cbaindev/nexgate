@@ -97,7 +97,7 @@ public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options, I
                 .HasConversion(e => AccessNames.ToName(e), e => e == GrantEffectNames.Deny ? GrantEffect.Deny : GrantEffect.Allow)
                 .HasMaxLength(10).IsRequired();
             grant.Property(g => g.Origin).HasColumnName("origin_type")
-                .HasConversion(o => AccessNames.ToName(o), _ => GrantOrigin.Manual).HasMaxLength(20).IsRequired();
+                .HasConversion(o => AccessNames.ToName(o), o => AccessNames.ParseOrigin(o)).HasMaxLength(20).IsRequired();
             grant.Property(g => g.OriginId).HasColumnName("origin_id");
             grant.Property(g => g.RemainingUses).HasColumnName("remaining_uses");
             grant.Property(g => g.CreatedBy).HasColumnName("created_by");

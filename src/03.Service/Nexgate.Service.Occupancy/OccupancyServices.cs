@@ -4,6 +4,7 @@ using Nexgate.Data.Occupancy;
 using Nexgate.Domain.Occupancy;
 using Nexgate.Service.Occupancy.Contracts;
 using Nexgate.Service.People.Contracts;
+using Nexgate.Service.Spaces.Contracts;
 using Nexgate.Service.Tenancy.Contracts;
 
 namespace Nexgate.Service.Occupancy;
@@ -14,7 +15,8 @@ internal sealed class SiteReferences(ISiteDirectory sites) : ISiteReferences
 }
 
 internal sealed class SubjectService(
-    ISubjectStore store, ISiteReferences sites, IEnumerable<ISubjectUsage> usages, IPersonRegistry people, TimeProvider clock)
+    ISubjectStore store, ISiteReferences sites, IEnumerable<ISubjectUsage> usages, IPersonRegistry people, TimeProvider clock,
+    IUnitStore units)
     : ISubjectService
 {
     /// <summary>Texto que se muestra para un sujeto sin alias ni persona (anterior al padrón).</summary>
@@ -129,6 +131,13 @@ internal sealed class SubjectService(
             return OccupancyResult<Guid>.NotFound();
         }
 
+        // Un integrante de un grupo se quita del grupo antes (add-occupancy-model).
+        if (await units.SubjectIsMemberAsync(id, cancellationToken))
+        {
+            return OccupancyResult<Guid>.Fail(new OccupancyError(OccupancyErrorKind.Conflict, null,
+                "La persona integra un grupo: quitala del grupo antes de eliminarla.", OccupancyErrorCodes.SubjectInUse));
+        }
+
         foreach (var usage in usages)
         {
             if (await usage.IsUsedAsync(id, cancellationToken))
@@ -218,13 +227,27 @@ internal sealed class SubjectDirectory(ISubjectStore store) : ISubjectDirectory
         await store.FindAsync(subjectId, cancellationToken) is { } subject ? new SubjectReference(subject.Id, subject.SiteId) : null;
 }
 
-/// <summary>Módulo Occupancy: por ahora, los sujetos de los sitios. Requiere Tenancy y People.</summary>
 /// <summary>Lo que Occupancy tiene en una propiedad, para no eliminar una que no está vacía (D-38).</summary>
-internal sealed class OccupancySiteUsage(ISubjectStore subjects) : ISiteUsage
+internal sealed class OccupancySiteUsage(ISubjectStore subjects, IUnitStore units) : ISiteUsage
 {
-    public async Task<IReadOnlyList<string>> GetUsageAsync(Guid siteId, CancellationToken cancellationToken) =>
-        (await subjects.ListBySiteAsync(siteId, cancellationToken)).Count > 0 ? ["personas"] : [];
+    public async Task<IReadOnlyList<string>> GetUsageAsync(Guid siteId, CancellationToken cancellationToken)
+    {
+        var found = new List<string>();
+        if ((await subjects.ListBySiteAsync(siteId, cancellationToken)).Count > 0)
+        {
+            found.Add("personas");
+        }
+
+        if (await units.SiteHasUnitsAsync(siteId, cancellationToken))
+        {
+            found.Add("grupos");
+        }
+
+        return found;
+    }
 }
+
+/// <summary>Módulo Occupancy: los sujetos y los grupos de cada propiedad. Requiere Tenancy, Spaces y People.</summary>
 
 public static class OccupancyServiceCollectionExtensions
 {
@@ -235,6 +258,8 @@ public static class OccupancyServiceCollectionExtensions
         services.AddScoped<ISubjectService, SubjectService>();
         services.AddScoped<ISubjectDirectory, SubjectDirectory>();
         services.AddScoped<ISiteUsage, OccupancySiteUsage>();
+        services.AddScoped<IUnitService, UnitService>();
+        services.AddScoped<ISpaceUsage, OccupiedSpaceUsage>();
         services.TryAddSingleton(TimeProvider.System);
         return services;
     }

@@ -33,7 +33,7 @@ erDiagram
 | **Propiedad** | Lo que administra una organización: un edificio, un country, una empresa o una casa. Es la raíz de su árbol de espacios. En el código y la API se llama `Site` (D-37). | Torre Alvear |
 | **Persona** | Identidad única en toda la plataforma (padrón), con su ficha completa cifrada. La ven las organizaciones que tienen un sujeto vinculado (D-36). | Ana Pérez, DNI 30.123.456 |
 | **Sujeto** | Representación local de alguien en una propiedad. Es lo que usan todas las tablas operativas. Todo sujeto nuevo apunta a una Persona; los anteriores al padrón quedan con la ficha incompleta. | La residente del 5B |
-| **Unidad** | Entidad que ocupa un espacio y agrupa personas. | Familia, empresa, lote, departamento |
+| **Unidad** (en la interfaz, **Grupo**, D-41) | Entidad que ocupa un espacio y agrupa personas. Tiene un titular y puede tener un co-titular, que ven y gestionan los permisos de todo el grupo y pueden delegar la gestión (D-42). | Familia, empresa, lote, departamento |
 | **Espacio** | Nodo del árbol físico. | Propiedad → Torre A → Piso 5 → Depto 5B |
 | **Membresía** | Sujeto ↔ Unidad, con rol y vigencia. | Titular, cónyuge, hijo, empleado |
 | **Ocupación** | Unidad ↔ Espacio, con rol y vigencia. | Propietario, inquilino, residente |
@@ -158,6 +158,20 @@ Schema `events`. Ver `openspec/specs/event-ingestion`.
 | `access_event` (implementado) | id, organization_id, site_id, device_id, device_event_id (único por dispositivo: idempotencia), access_point_id, occurred_at (instante del dispositivo), received_at, decision, reason, credential_id, subject_id, policy_version, uses_settled. Sin el hash de la credencial. Se particionará por mes con `add-privacy-and-retention` |
 | `presencia` | sujeto_id, espacio_id, desde, expira_en, evento_id |
 | `novedad` | id, sitio_id, tipo (invitado_vencido_sin_salir, puerta_forzada, dispositivo_offline, ...), estado (abierta, revisada, cerrada), referencias, creado_en, revisado_por |
+
+## Grupos (add-occupancy-model)
+
+- **Tablas** (esquema `occupancy`, con RLS):
+  - `unit`: nombre único en la propiedad y tipo, `household` u `office`.
+  - `membership`: rol `holder`, `co_holder` o `member`, con vigencia.
+  - `occupancy`: espacio ocupado, con vigencia.
+  - `delegation`: a quién se delega, quién delegó, vigencia y revocación.
+- **Roles**: un titular siempre y, como mucho, un co-titular. El titular se cambia pasándolo en una sola operación.
+- **Acceso**: cada integrante recibe un otorgamiento de origen `occupancy` a cada espacio que ocupa el grupo, con la intersección de las vigencias. Lo mantiene Access a través del gancho `IGroupAccessListener`, y no se toca a mano.
+- **Quién ve y quién gestiona** (D-42):
+  - gestionan el titular, el co-titular y los delegados vigentes;
+  - ven los permisos de todo el grupo solo el titular y el co-titular.
+  - Lo responde `GET /groups/{id}/managers`. Las cuentas de residentes (cambios 10 y 19) lo van a usar para autorizar.
 
 ## Cómo se resuelve "propietario con inquilino"
 

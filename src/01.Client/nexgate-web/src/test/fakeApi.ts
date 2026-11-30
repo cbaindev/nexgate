@@ -15,6 +15,7 @@ type Schedule = components['schemas']['ScheduleDto']
 type Credential = components['schemas']['CredentialDto']
 type Grant = components['schemas']['GrantDto']
 type Device = components['schemas']['DeviceDto']
+export type Group = components['schemas']['UnitDto']
 type AccessEvent = components['schemas']['AccessEventDto']
 /** La API guarda solo un hash; la simulada guarda el valor para detectar duplicados y simular, y nunca lo devuelve. */
 type StoredCredential = Credential & { value: string }
@@ -130,6 +131,8 @@ export class FakeApi {
   schedules: Schedule[] = []
   credentials: StoredCredential[] = []
   grants: Grant[] = []
+  /** Grupos (add-occupancy-model). */
+  groups: Group[] = []
   devices: Device[] = []
   events: AccessEvent[] = []
   /** Códigos de reclamo emitidos (la API real solo los devuelve una vez; acá quedan para verificar). */
@@ -458,6 +461,7 @@ export class FakeApi {
         return new HttpResponse(null, { status: 204 })
       }),
       ...this.accessHandlers(),
+      ...this.groupHandlers(),
       ...this.deviceAndEventHandlers(),
     ]
   }
@@ -996,6 +1000,178 @@ export class FakeApi {
   }
 
   /** 401 sin sesión y 404 si la propiedad no es de la organización activa o no existe. */
+  /** Un grupo con su titular (para armar escenarios). */
+  addGroup(siteId: string, name: string, holder: Subject, kind: 'household' | 'office' = 'household'): Group {
+    const group: Group = {
+      id: crypto.randomUUID(),
+      siteId,
+      name,
+      kind,
+      holderSubjectId: holder.id,
+      members: [{ id: crypto.randomUUID(), subjectId: holder.id, role: 'holder', validFrom: null, validUntil: null }],
+      occupancies: [],
+      delegations: [],
+    }
+    this.groups.push(group)
+    return group
+  }
+
+  addMember(group: Group, subject: Subject, role: 'member' | 'co_holder' = 'member') {
+    group.members.push({ id: crypto.randomUUID(), subjectId: subject.id, role, validFrom: null, validUntil: null })
+    this.syncGroupGrants(group)
+  }
+
+  occupy(group: Group, space: { id: string }) {
+    group.occupancies.push({ id: crypto.randomUUID(), spaceId: space.id, validFrom: null, validUntil: null })
+    this.syncGroupGrants(group)
+  }
+
+  /** Como Access: un permiso de origen occupancy por integrante y espacio ocupado. */
+  private syncGroupGrants(group: Group) {
+    this.grants = this.grants.filter((g) => !(g.origin === 'occupancy' && (g as Grant & { originId?: string }).originId === group.id))
+    for (const member of group.members) {
+      for (const occupancy of group.occupancies) {
+        const grant = {
+          id: crypto.randomUUID(),
+          siteId: group.siteId,
+          subjectId: member.subjectId,
+          targetType: 'space',
+          targetId: occupancy.spaceId,
+          scheduleId: null,
+          validFrom: null,
+          validUntil: null,
+          effect: 'allow',
+          origin: 'occupancy',
+          remainingUses: null,
+          originId: group.id,
+        } as unknown as Grant
+        this.grants.push(grant)
+      }
+    }
+  }
+
+  /** Grupos (add-occupancy-model). */
+  private groupHandlers() {
+    const notFound = () => problem(404, 'No encontrado', 'not_found')
+    const find = (id: unknown) => this.groups.find((g) => g.id === id)
+    return [
+      http.get('*/api/v1/sites/:siteId/groups', ({ request, params }) => {
+        this.requests.push(`GET /sites/${params.siteId as string}/groups`)
+        return this.guard(request, params.siteId as string) ?? HttpResponse.json(this.groups.filter((g) => g.siteId === params.siteId))
+      }),
+      http.post('*/api/v1/sites/:siteId/groups', async ({ request, params }) => {
+        const denied = this.guard(request, params.siteId as string)
+        if (denied) return denied
+        const body = (await request.json()) as { name: string; kind: 'household' | 'office'; holderSubjectId: string }
+        if (this.groups.some((g) => g.siteId === params.siteId && g.name.toLowerCase() === body.name.trim().toLowerCase())) {
+          return problem(409, 'Ya hay un grupo con ese nombre en la propiedad.', 'unit_name_conflict')
+        }
+        const holder = this.subjects.find((s) => s.id === body.holderSubjectId)!
+        return HttpResponse.json(this.addGroup(params.siteId as string, body.name.trim(), holder, body.kind), { status: 201 })
+      }),
+      http.get('*/api/v1/groups/:id/grants', ({ request, params }) => {
+        const group = find(params.id)
+        const denied = this.guard(request, group?.siteId)
+        if (denied || !group) return denied ?? notFound()
+        const members = new Set(group.members.map((m) => m.subjectId))
+        return HttpResponse.json(this.grants.filter((g) => members.has(g.subjectId)).map((grant) => ({ subjectId: grant.subjectId, grant })))
+      }),
+      http.post('*/api/v1/groups/:id/members', async ({ request, params }) => {
+        const group = find(params.id)
+        const denied = this.guard(request, group?.siteId)
+        if (denied || !group) return denied ?? notFound()
+        const body = (await request.json()) as { subjectId: string; role: 'member' | 'co_holder' | null }
+        if (body.role === 'co_holder' && group.members.some((m) => m.role === 'co_holder')) {
+          return problem(409, 'El grupo ya tiene co-titular.', 'co_holder_taken')
+        }
+        this.addMember(group, this.subjects.find((s) => s.id === body.subjectId)!, body.role ?? 'member')
+        return HttpResponse.json(group)
+      }),
+      http.put('*/api/v1/groups/:id/members/:membershipId/role', async ({ request, params }) => {
+        const group = find(params.id)
+        const denied = this.guard(request, group?.siteId)
+        if (denied || !group) return denied ?? notFound()
+        const body = (await request.json()) as { role: 'member' | 'co_holder' }
+        const member = group.members.find((m) => m.id === params.membershipId)!
+        if (body.role === 'co_holder' && group.members.some((m) => m.role === 'co_holder' && m.id !== member.id)) {
+          return problem(409, 'El grupo ya tiene co-titular.', 'co_holder_taken')
+        }
+        member.role = body.role
+        return HttpResponse.json(group)
+      }),
+      http.put('*/api/v1/groups/:id/holder', ({ request, params }) => {
+        const group = find(params.id)
+        const denied = this.guard(request, group?.siteId)
+        if (denied || !group) return denied ?? notFound()
+        const target = group.members.find((m) => m.id === new URL(request.url).searchParams.get('membershipId'))!
+        group.members.find((m) => m.role === 'holder')!.role = 'member'
+        target.role = 'holder'
+        group.holderSubjectId = target.subjectId
+        return HttpResponse.json(group)
+      }),
+      http.delete('*/api/v1/groups/:id/members/:membershipId', ({ request, params }) => {
+        const group = find(params.id)
+        const denied = this.guard(request, group?.siteId)
+        if (denied || !group) return denied ?? notFound()
+        const member = group.members.find((m) => m.id === params.membershipId)!
+        if (member.role === 'holder') return problem(409, 'Pasá la titularidad antes de quitar al titular.', 'holder_required')
+        group.members = group.members.filter((m) => m.id !== member.id)
+        this.syncGroupGrants(group)
+        return HttpResponse.json(group)
+      }),
+      http.post('*/api/v1/groups/:id/occupancies', async ({ request, params }) => {
+        const group = find(params.id)
+        const denied = this.guard(request, group?.siteId)
+        if (denied || !group) return denied ?? notFound()
+        const body = (await request.json()) as { spaceId: string }
+        this.occupy(group, { id: body.spaceId })
+        return HttpResponse.json(group)
+      }),
+      http.delete('*/api/v1/groups/:id/occupancies/:occupancyId', ({ request, params }) => {
+        const group = find(params.id)
+        const denied = this.guard(request, group?.siteId)
+        if (denied || !group) return denied ?? notFound()
+        group.occupancies = group.occupancies.filter((o) => o.id !== params.occupancyId)
+        this.syncGroupGrants(group)
+        return HttpResponse.json(group)
+      }),
+      http.post('*/api/v1/groups/:id/delegations', async ({ request, params }) => {
+        const group = find(params.id)
+        const denied = this.guard(request, group?.siteId)
+        if (denied || !group) return denied ?? notFound()
+        const body = (await request.json()) as { subjectId: string; grantedBy: string; validUntil: string | null }
+        group.delegations.push({
+          id: crypto.randomUUID(),
+          subjectId: body.subjectId,
+          grantedBy: body.grantedBy,
+          validFrom: null,
+          validUntil: body.validUntil,
+          revokedAt: null,
+          inForce: true,
+        })
+        return HttpResponse.json(group)
+      }),
+      http.delete('*/api/v1/groups/:id/delegations/:delegationId', ({ request, params }) => {
+        const group = find(params.id)
+        const denied = this.guard(request, group?.siteId)
+        if (denied || !group) return denied ?? notFound()
+        const delegation = group.delegations.find((d) => d.id === params.delegationId)!
+        Object.assign(delegation, { revokedAt: new Date().toISOString(), inForce: false })
+        return HttpResponse.json(group)
+      }),
+      http.get('*/api/v1/subjects/:subjectId/groups', ({ request, params }) => {
+        const subject = this.subjects.find((s) => s.id === params.subjectId)
+        const denied = this.guard(request, subject?.siteId)
+        if (denied || !subject) return denied ?? notFound()
+        return HttpResponse.json(
+          this.groups
+            .filter((g) => g.members.some((m) => m.subjectId === subject.id))
+            .map((g) => ({ unitId: g.id, name: g.name, kind: g.kind, role: g.members.find((m) => m.subjectId === subject.id)!.role })),
+        )
+      }),
+    ]
+  }
+
   private guard(request: Request, siteId: string | undefined) {
     if (!this.authorized(request)) {
       return problem(401, 'Se requiere autenticación', 'authentication_required')

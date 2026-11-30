@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Nexgate.Service.Occupancy.Contracts\Nexgate.Service.Occupancy.Contracts.csproj" />
     <ProjectReference Include="..\Nexgate.Service.People.Contracts\Nexgate.Service.People.Contracts.csproj" />
+    <ProjectReference Include="..\Nexgate.Service.Spaces.Contracts\Nexgate.Service.Spaces.Contracts.csproj" />
     <ProjectReference Include="..\Nexgate.Service.Tenancy.Contracts\Nexgate.Service.Tenancy.Contracts.csproj" />
     <ProjectReference Include="..\..\04.Data\Nexgate.Data.Occupancy\Nexgate.Data.Occupancy.csproj" />
     <ProjectReference Include="..\..\05.Domain\Nexgate.Domain.Occupancy\Nexgate.Domain.Occupancy.csproj" />

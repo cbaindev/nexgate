@@ -1,0 +1,296 @@
+using Nexgate.Data.Occupancy;
+using Nexgate.Domain.Occupancy;
+using Nexgate.Service.Occupancy.Contracts;
+using Nexgate.Service.Spaces.Contracts;
+using Nexgate.Service.Tenancy.Contracts;
+
+namespace Nexgate.Service.Occupancy;
+
+/// <summary>
+/// Grupos (add-occupancy-model, D-41 y D-42). Después de cada cambio de integrantes u ocupaciones avisa a los
+/// <see cref="IGroupAccessListener"/> con el conjunto completo de lo que da el grupo; no hay transacción compartida, y un
+/// paso de <c>migrate</c> lo vuelve a aplicar (design, decisión 2).
+/// </summary>
+internal sealed class UnitService(
+    IUnitStore store,
+    ISubjectStore subjects,
+    ISiteReferences sites,
+    ISpaceDirectory spaces,
+    IEnumerable<IGroupAccessListener> listeners,
+    TimeProvider clock) : IUnitService
+{
+    public async Task<OccupancyResult<IReadOnlyList<UnitDto>>> ListAsync(Guid siteId, CancellationToken cancellationToken) =>
+        await sites.SiteExistsAsync(siteId, cancellationToken)
+            ? OccupancyResult<IReadOnlyList<UnitDto>>.Ok((await store.ListBySiteAsync(siteId, cancellationToken)).Select(ToDto).ToList())
+            : OccupancyResult<IReadOnlyList<UnitDto>>.NotFound();
+
+    public async Task<OccupancyResult<UnitDto>> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        await store.FindAsync(id, cancellationToken) is { } unit ? OccupancyResult<UnitDto>.Ok(ToDto(unit)) : OccupancyResult<UnitDto>.NotFound();
+
+    public async Task<OccupancyResult<UnitDto>> CreateAsync(Guid siteId, UnitInput input, CancellationToken cancellationToken)
+    {
+        if (!await sites.SiteExistsAsync(siteId, cancellationToken))
+        {
+            return OccupancyResult<UnitDto>.NotFound();
+        }
+
+        if (!UnitNames.TryParseKind(input.Kind, out var kind))
+        {
+            return Invalid<UnitDto>("Kind", "Tipo de grupo inválido: household u office.");
+        }
+
+        if (!await SubjectOfSiteAsync(input.HolderSubjectId, siteId, cancellationToken))
+        {
+            return Invalid<UnitDto>(nameof(UnitInput.HolderSubjectId), "La persona no existe en la propiedad.");
+        }
+
+        Unit unit;
+        try
+        {
+            unit = Unit.Create(siteId, input.Name!, kind, input.HolderSubjectId, clock.GetUtcNow());
+        }
+        catch (DomainValidationException e)
+        {
+            return Invalid<UnitDto>(e.Field, e.Message);
+        }
+
+        if (await store.NameInUseAsync(siteId, unit.Name, null, cancellationToken))
+        {
+            return NameConflict();
+        }
+
+        store.Add(unit);
+        return await SaveAsync(unit, cancellationToken);
+    }
+
+    public async Task<OccupancyResult<UnitDto>> UpdateAsync(Guid id, UnitUpdate update, CancellationToken cancellationToken)
+    {
+        if (await store.FindAsync(id, cancellationToken) is not { } unit)
+        {
+            return OccupancyResult<UnitDto>.NotFound();
+        }
+
+        if (!UnitNames.TryParseKind(update.Kind, out var kind))
+        {
+            return Invalid<UnitDto>("Kind", "Tipo de grupo inválido: household u office.");
+        }
+
+        try
+        {
+            unit.Rename(update.Name, kind);
+        }
+        catch (DomainValidationException e)
+        {
+            return Invalid<UnitDto>(e.Field, e.Message);
+        }
+
+        if (await store.NameInUseAsync(unit.SiteId, unit.Name, unit.Id, cancellationToken))
+        {
+            return NameConflict();
+        }
+
+        return await SaveAsync(unit, cancellationToken, notify: false);
+    }
+
+    public async Task<OccupancyResult<Guid>> DeleteAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (await store.FindAsync(id, cancellationToken) is not { } unit)
+        {
+            return OccupancyResult<Guid>.NotFound();
+        }
+
+        if (unit.Members.Count > 1 || unit.Occupancies.Count > 0 || unit.Delegations.Count > 0)
+        {
+            return OccupancyResult<Guid>.Fail(new OccupancyError(OccupancyErrorKind.Conflict, null,
+                "El grupo tiene integrantes, espacios o delegaciones: quitalos antes de eliminarlo.", UnitErrorCodes.UnitInUse));
+        }
+
+        var siteId = unit.SiteId;
+        store.Remove(unit);
+        await store.SaveChangesAsync(cancellationToken);
+        await NotifyAsync(siteId, id, [], cancellationToken);
+        return OccupancyResult<Guid>.Ok(id);
+    }
+
+    public async Task<OccupancyResult<UnitDto>> AddMemberAsync(Guid id, MemberInput input, CancellationToken cancellationToken) =>
+        await ChangeAsync(id, async unit =>
+        {
+            if (!await SubjectOfSiteAsync(input.SubjectId, unit.SiteId, cancellationToken))
+            {
+                throw new DomainValidationException(nameof(MemberInput.SubjectId), "La persona no existe en la propiedad.");
+            }
+
+            if (!UnitNames.TryParseRole(input.Role ?? MembershipRoleNames.Member, out var role))
+            {
+                throw new DomainValidationException(nameof(MemberInput.Role), "Rol inválido: co_holder o member.");
+            }
+
+            unit.AddMember(input.SubjectId, role, input.ValidFrom, input.ValidUntil, clock.GetUtcNow());
+        }, cancellationToken);
+
+    public async Task<OccupancyResult<UnitDto>> ChangeRoleAsync(Guid id, Guid membershipId, string? role, CancellationToken cancellationToken) =>
+        await ChangeAsync(id, unit =>
+        {
+            if (!UnitNames.TryParseRole(role, out var parsed))
+            {
+                throw new DomainValidationException("Role", "Rol inválido: co_holder o member.");
+            }
+
+            unit.ChangeRole(membershipId, parsed, clock.GetUtcNow());
+            return Task.CompletedTask;
+        }, cancellationToken, notify: false);
+
+    public async Task<OccupancyResult<UnitDto>> TransferHolderAsync(Guid id, Guid membershipId, CancellationToken cancellationToken) =>
+        await ChangeAsync(id, unit =>
+        {
+            unit.TransferHolder(membershipId, clock.GetUtcNow());
+            return Task.CompletedTask;
+        }, cancellationToken, notify: false);
+
+    public async Task<OccupancyResult<UnitDto>> RemoveMemberAsync(Guid id, Guid membershipId, CancellationToken cancellationToken) =>
+        await ChangeAsync(id, unit =>
+        {
+            unit.RemoveMember(membershipId, clock.GetUtcNow());
+            return Task.CompletedTask;
+        }, cancellationToken);
+
+    public async Task<OccupancyResult<UnitDto>> OccupyAsync(Guid id, OccupancyInput input, CancellationToken cancellationToken) =>
+        await ChangeAsync(id, async unit =>
+        {
+            if (await spaces.GetSpaceAsync(input.SpaceId, cancellationToken) is not { } space || space.SiteId != unit.SiteId)
+            {
+                throw new DomainValidationException(nameof(OccupancyInput.SpaceId), "El espacio no existe en la propiedad.");
+            }
+
+            unit.Occupy(input.SpaceId, input.ValidFrom, input.ValidUntil, clock.GetUtcNow());
+        }, cancellationToken);
+
+    public async Task<OccupancyResult<UnitDto>> VacateAsync(Guid id, Guid occupancyId, CancellationToken cancellationToken) =>
+        await ChangeAsync(id, unit =>
+        {
+            unit.Vacate(occupancyId);
+            return Task.CompletedTask;
+        }, cancellationToken);
+
+    public async Task<OccupancyResult<UnitDto>> DelegateAsync(Guid id, DelegationInput input, CancellationToken cancellationToken) =>
+        await ChangeAsync(id, unit =>
+        {
+            unit.Delegate(input.SubjectId, input.GrantedBy, input.ValidFrom, input.ValidUntil, clock.GetUtcNow());
+            return Task.CompletedTask;
+        }, cancellationToken, notify: false);
+
+    public async Task<OccupancyResult<UnitDto>> RevokeDelegationAsync(Guid id, Guid delegationId, CancellationToken cancellationToken) =>
+        await ChangeAsync(id, unit =>
+        {
+            unit.RevokeDelegation(delegationId, clock.GetUtcNow());
+            return Task.CompletedTask;
+        }, cancellationToken, notify: false);
+
+    public async Task<OccupancyResult<UnitManagersDto>> ManagersAsync(Guid id, CancellationToken cancellationToken) =>
+        await store.FindAsync(id, cancellationToken) is { } unit
+            ? OccupancyResult<UnitManagersDto>.Ok(new UnitManagersDto(unit.Managers(clock.GetUtcNow()), unit.FullViewers()))
+            : OccupancyResult<UnitManagersDto>.NotFound();
+
+    public async Task<IReadOnlyList<SubjectUnitDto>> UnitsOfSubjectAsync(Guid subjectId, CancellationToken cancellationToken) =>
+        (await store.UnitsOfSubjectAsync(subjectId, cancellationToken))
+        .Select(u => new SubjectUnitDto(u.Id, u.Name, UnitNames.ToName(u.Kind),
+            UnitNames.ToName(u.Members.Single(m => m.SubjectId == subjectId).Role)))
+        .ToList();
+
+    public async Task<int> RepublishAccessAsync(CancellationToken cancellationToken)
+    {
+        var units = await store.ListAllAsync(cancellationToken);
+        foreach (var unit in units)
+        {
+            await NotifyAsync(unit.SiteId, unit.Id, unit.Access(), cancellationToken);
+        }
+
+        return units.Count;
+    }
+
+    private async Task<OccupancyResult<UnitDto>> ChangeAsync(Guid id, Func<Unit, Task> change, CancellationToken cancellationToken, bool notify = true)
+    {
+        if (await store.FindAsync(id, cancellationToken) is not { } unit)
+        {
+            return OccupancyResult<UnitDto>.NotFound();
+        }
+
+        try
+        {
+            await change(unit);
+        }
+        catch (DomainValidationException e)
+        {
+            return Invalid<UnitDto>(e.Field, e.Message);
+        }
+        catch (UnitConflictException e)
+        {
+            return OccupancyResult<UnitDto>.Fail(new OccupancyError(OccupancyErrorKind.Conflict, null, e.Message, e.Code));
+        }
+        catch (UnitNotFoundException)
+        {
+            return OccupancyResult<UnitDto>.NotFound();
+        }
+
+        return await SaveAsync(unit, cancellationToken, notify);
+    }
+
+    private async Task<OccupancyResult<UnitDto>> SaveAsync(Unit unit, CancellationToken cancellationToken, bool notify = true)
+    {
+        switch (await store.SaveChangesAsync(cancellationToken))
+        {
+            case UnitSaveOutcome.NameConflict:
+                return NameConflict();
+            case UnitSaveOutcome.MembershipConflict:
+                return OccupancyResult<UnitDto>.Fail(new OccupancyError(OccupancyErrorKind.Conflict, null, "La persona ya integra el grupo.",
+                    UnitErrorCodes.MembershipConflict));
+            case UnitSaveOutcome.OccupancyConflict:
+                return OccupancyResult<UnitDto>.Fail(new OccupancyError(OccupancyErrorKind.Conflict, null, "El grupo ya ocupa ese espacio.",
+                    UnitErrorCodes.OccupancyConflict));
+        }
+
+        if (notify)
+        {
+            await NotifyAsync(unit.SiteId, unit.Id, unit.Access(), cancellationToken);
+        }
+
+        return OccupancyResult<UnitDto>.Ok(ToDto(unit));
+    }
+
+    private async Task NotifyAsync(Guid siteId, Guid unitId, IReadOnlyList<UnitAccess> access, CancellationToken cancellationToken)
+    {
+        var payload = access.Select(a => new GroupAccess(a.SubjectId, a.SpaceId, a.ValidFrom, a.ValidUntil)).ToList();
+        foreach (var listener in listeners)
+        {
+            await listener.GroupAccessChangedAsync(siteId, unitId, payload, cancellationToken);
+        }
+    }
+
+    private async Task<bool> SubjectOfSiteAsync(Guid subjectId, Guid siteId, CancellationToken cancellationToken) =>
+        await subjects.FindAsync(subjectId, cancellationToken) is { } subject && subject.SiteId == siteId;
+
+    private UnitDto ToDto(Unit unit)
+    {
+        var now = clock.GetUtcNow();
+        return new UnitDto(unit.Id, unit.SiteId, unit.Name, UnitNames.ToName(unit.Kind), unit.Holder.SubjectId,
+            unit.Members.OrderBy(m => m.Role).ThenBy(m => m.CreatedAt)
+                .Select(m => new UnitMemberDto(m.Id, m.SubjectId, UnitNames.ToName(m.Role), m.ValidFrom, m.ValidUntil)).ToList(),
+            unit.Occupancies.OrderBy(o => o.CreatedAt).Select(o => new UnitOccupancyDto(o.Id, o.SpaceId, o.ValidFrom, o.ValidUntil)).ToList(),
+            unit.Delegations.OrderBy(d => d.CreatedAt)
+                .Select(d => new UnitDelegationDto(d.Id, d.SubjectId, d.GrantedBy, d.ValidFrom, d.ValidUntil, d.RevokedAt, d.InForceAt(now)))
+                .ToList());
+    }
+
+    private static OccupancyResult<T> Invalid<T>(string field, string message) =>
+        OccupancyResult<T>.Fail(new OccupancyError(OccupancyErrorKind.Validation, field, message));
+
+    private static OccupancyResult<UnitDto> NameConflict() =>
+        OccupancyResult<UnitDto>.Fail(new OccupancyError(OccupancyErrorKind.Conflict, "Name", "Ya hay un grupo con ese nombre en la propiedad.",
+            UnitErrorCodes.NameConflict));
+}
+
+/// <summary>Un espacio que ocupa un grupo no se elimina (D-38: lo de un módulo que otro usa queda protegido).</summary>
+internal sealed class OccupiedSpaceUsage(IUnitStore units) : ISpaceUsage
+{
+    public Task<bool> IsUsedAsync(Guid spaceId, CancellationToken cancellationToken) => units.SpaceIsOccupiedAsync(spaceId, cancellationToken);
+}

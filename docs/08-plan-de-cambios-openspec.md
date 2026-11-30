@@ -58,9 +58,11 @@ El estado de cada cambio se ve con `openspec list`. Los nombres son propuestos y
 | # | Cambio | Capacidades (specs) | Decisiones |
 |---|---|---|---|
 | 8 | `add-people-registry` (adelantado antes de 7f, pedido del usuario: ficha completa de cada persona en un padrón global compartido, también para invitados; **implementado y archivado**) | `person-registry`, `subjects`, `role-scopes`, `admin-shell` | D-21, D-22, D-25 |
-| 9 | `add-occupancy-model` (el registro mínimo de sujetos ya existe, de `add-access-evaluator`: este cambio lo completa) | `occupancy/units-and-occupancies`, `occupancy/memberships`, `occupancy/role-access-templates` | D-06, D-07, D-10, D-11 |
+| 9 | `add-occupancy-model` (el registro mínimo de sujetos ya existe, de `add-access-evaluator`: este cambio lo completa; suma **grupos** con titular, co-titular y delegación de la gestión, y la visibilidad de los permisos del grupo, D-41 y D-42; **implementado y archivado**) | `groups`, `access-grants`, `admin-shell` | D-06, D-07, D-41, D-42 |
+| 9b | `add-occupancy-access-templates` (agregado al proponer 9, para que quede chico): ocupaciones con rol (propietario, inquilino), propietario con inquilino y plantillas de acceso por rol (acceso a zonas comunes, puerta de la unidad, derecho a invitar) | `occupancy/role-access-templates`, `groups`, `access-grants` | D-10, D-11 |
 | 10 | `add-resident-onboarding` | `occupancy/resident-registration` | D-07 |
 | 11 | `add-guest-invitations` | `access/invitations`, `occupancy/contact-book`, `access/path-derivation` | D-08, D-09, D-14, D-15, D-23 |
+| 11b | `add-common-space-reservations` (agregado, pedido del usuario): espacios comunes que requieren reserva (solo para invitados o para todos, por espacio), pedido de turnos por grupo, aprobación del administrador y autorizaciones que valen solo dentro de la reserva | `occupancy/reservations`, `access/invitations`, `space-tree`, `admin-shell` | D-19, D-43, D-44 |
 | 12 | `add-signed-qr-credentials` | `access/qr-credentials` | D-14 |
 | 13 | `add-guard-temporary-access` | `access/temporary-access` | D-16 |
 | 14 | `add-owner-temporary-access-requests` | `access/owner-access-requests` | D-12 |

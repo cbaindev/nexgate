@@ -54,6 +54,9 @@ public static class GrantTargetTypeNames
 public static class GrantOriginNames
 {
     public const string Manual = "manual";
+
+    /// <summary>Dado por integrar un grupo que ocupa el espacio (add-occupancy-model): lo mantiene el sistema.</summary>
+    public const string Occupancy = "occupancy";
 }
 
 /// <summary>Días de la semana de una ventana horaria (el bit de la máscara compilada es el índice: lunes = 0).</summary>
