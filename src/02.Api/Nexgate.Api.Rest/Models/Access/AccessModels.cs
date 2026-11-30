@@ -1,16 +1,21 @@
 using System.ComponentModel.DataAnnotations;
 using Nexgate.Service.Access.Contracts;
 using Nexgate.Service.Occupancy.Contracts;
+using Nexgate.Service.People.Contracts;
 
 namespace Nexgate.Api.Rest.Models.Access;
 
 // Los atributos de validación van sobre los parámetros del constructor: los controllers de ASP.NET Core los leen de ahí en los records.
 
-public sealed record SubjectRequest(
-    [Required(ErrorMessage = "El tipo es obligatorio")]
-    [AllowedValues(SubjectKindNames.Person, SubjectKindNames.Anonymous, ErrorMessage = "Tipo de sujeto inválido: person o anonymous")]
-    string? Kind,
-    [Required(ErrorMessage = "El alias es obligatorio")]
+/// <summary>Alta de un sujeto con la ficha completa de su persona. Sin alias, se muestra "Apellidos, Nombres".</summary>
+public sealed record CreateSubjectRequest(
+    [StringLength(SubjectLimits.AliasMaxLength, ErrorMessage = "El alias no puede superar 100 caracteres")]
+    string? Alias,
+    [Required(ErrorMessage = "La ficha de la persona es obligatoria")]
+    PersonRecordDto? Person);
+
+/// <summary>Cambio de alias. Vacío o nulo vuelve a mostrar "Apellidos, Nombres".</summary>
+public sealed record UpdateSubjectRequest(
     [StringLength(SubjectLimits.AliasMaxLength, ErrorMessage = "El alias no puede superar 100 caracteres")]
     string? Alias);
 

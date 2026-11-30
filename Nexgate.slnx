@@ -15,6 +15,8 @@
     <Project Path="src/03.Service/Nexgate.Service.Identity/Nexgate.Service.Identity.csproj" />
     <Project Path="src/03.Service/Nexgate.Service.Occupancy.Contracts/Nexgate.Service.Occupancy.Contracts.csproj" />
     <Project Path="src/03.Service/Nexgate.Service.Occupancy/Nexgate.Service.Occupancy.csproj" />
+    <Project Path="src/03.Service/Nexgate.Service.People.Contracts/Nexgate.Service.People.Contracts.csproj" />
+    <Project Path="src/03.Service/Nexgate.Service.People/Nexgate.Service.People.csproj" />
     <Project Path="src/03.Service/Nexgate.Service.Spaces.Contracts/Nexgate.Service.Spaces.Contracts.csproj" />
     <Project Path="src/03.Service/Nexgate.Service.Spaces/Nexgate.Service.Spaces.csproj" />
     <Project Path="src/03.Service/Nexgate.Service.Tenancy.Contracts/Nexgate.Service.Tenancy.Contracts.csproj" />
@@ -26,6 +28,7 @@
     <Project Path="src/04.Data/Nexgate.Data.Events/Nexgate.Data.Events.csproj" />
     <Project Path="src/04.Data/Nexgate.Data.Identity/Nexgate.Data.Identity.csproj" />
     <Project Path="src/04.Data/Nexgate.Data.Occupancy/Nexgate.Data.Occupancy.csproj" />
+    <Project Path="src/04.Data/Nexgate.Data.People/Nexgate.Data.People.csproj" />
     <Project Path="src/04.Data/Nexgate.Data.Spaces/Nexgate.Data.Spaces.csproj" />
     <Project Path="src/04.Data/Nexgate.Data.Tenancy/Nexgate.Data.Tenancy.csproj" />
   </Folder>
@@ -35,6 +38,7 @@
     <Project Path="src/05.Domain/Nexgate.Domain.Events/Nexgate.Domain.Events.csproj" />
     <Project Path="src/05.Domain/Nexgate.Domain.Identity/Nexgate.Domain.Identity.csproj" />
     <Project Path="src/05.Domain/Nexgate.Domain.Occupancy/Nexgate.Domain.Occupancy.csproj" />
+    <Project Path="src/05.Domain/Nexgate.Domain.People/Nexgate.Domain.People.csproj" />
     <Project Path="src/05.Domain/Nexgate.Domain.Spaces/Nexgate.Domain.Spaces.csproj" />
     <Project Path="src/05.Domain/Nexgate.Domain.Tenancy/Nexgate.Domain.Tenancy.csproj" />
   </Folder>

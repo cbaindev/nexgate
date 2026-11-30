@@ -120,7 +120,7 @@ public sealed record RoleScope(ScopeType Type, Guid? ScopeId)
     {
         ScopeType.Organization => Organization,
         ScopeType.Site when siteId is { } id && id != Guid.Empty => Site(id),
-        ScopeType.Site => throw new DomainValidationException("SiteId", "El alcance de sitio requiere el identificador del sitio."),
+        ScopeType.Site => throw new DomainValidationException("SiteId", "El alcance de propiedad requiere el identificador de la propiedad."),
         ScopeType.Space when spaceId is { } id && id != Guid.Empty => Space(id),
         ScopeType.Space => throw new DomainValidationException("SpaceId", "El alcance de espacio requiere el identificador del espacio."),
         _ => throw new DomainValidationException("ScopeType", "Tipo de alcance inválido.")

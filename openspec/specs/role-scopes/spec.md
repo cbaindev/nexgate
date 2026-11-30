@@ -1,7 +1,7 @@
 # role-scopes Specification
 
 ## Purpose
-Roles administrativos con alcance de organización, de sitio o de espacio (con su subárbol) y vigencia opcional, los permisos efectivos que dan sobre la API y la regla que impide dejar una organización sin administrador. No otorgan acceso físico: eso es exclusivo de los Otorgamientos.
+Roles administrativos con alcance de organización, de propiedad o de espacio (con su subárbol) y vigencia opcional, los permisos efectivos que dan sobre la API y la regla que impide dejar una organización sin administrador. No otorgan acceso físico: eso es exclusivo de los Otorgamientos.
 
 ## Requirements
 
@@ -41,7 +41,7 @@ The system SHALL derive a caller's permissions only from its role assignments in
 
 #### Scenario: Permissions by role
 - **WHEN** a request is evaluated
-- **THEN** the administrator role grants reading the organization, reading and managing sites, reading and managing members, and reading and managing spaces and access points, reading and managing access data (subjects, schedules, credentials, grants, compiled policies and simulations), reading and managing devices, and reading access events; the guard role grants reading the organization, reading sites, reading spaces and access points, reading access data, reading devices and reading access events; the resident and employee roles grant reading the organization and reading sites
+- **THEN** the administrator role grants reading the organization, reading and managing sites, reading and managing members, and reading and managing spaces and access points, reading and managing access data (subjects, schedules, credentials, grants, compiled policies and simulations), reading and managing people records, reading and managing devices, and reading access events; the guard role grants reading the organization, reading sites, reading spaces and access points, reading access data, reading devices and reading access events; the resident and employee roles grant reading the organization and reading sites
 
 #### Scenario: Site scope limits space permissions
 - **WHEN** a guard whose only assignment has the scope of site A reads the spaces or access points of site B of the same organization

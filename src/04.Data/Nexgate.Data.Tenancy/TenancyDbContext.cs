@@ -56,5 +56,5 @@ public sealed class TenancyDbContext(DbContextOptions<TenancyDbContext> options,
     }
 
     private static SiteType ParseType(string value) =>
-        SiteTypes.TryParse(value, out var type) ? type : throw new InvalidOperationException("Tipo de sitio desconocido en la base.");
+        SiteTypes.TryParse(value, out var type) ? type : throw new InvalidOperationException("Tipo de propiedad desconocido en la base.");
 }

@@ -1,7 +1,7 @@
 # space-tree Specification
 
 ## Purpose
-Árbol físico de espacios de cada sitio (D-06): raíz de tipo sitio, tipos, nombres únicos entre hermanos, profundidad máxima, modificación y eliminación, con permisos por alcance de sitio y aislamiento por organización.
+Árbol físico de espacios de cada propiedad (D-06): raíz de tipo propiedad, tipos, nombres únicos entre hermanos, profundidad máxima, modificación y eliminación, con permisos por alcance de propiedad y aislamiento por organización.
 
 ## Requirements
 

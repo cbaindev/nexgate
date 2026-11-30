@@ -1,4 +1,4 @@
-import { CreditCard, Hash, KeyRound, type LucideIcon, User, UserRound } from 'lucide-react'
+import { CreditCard, Hash, KeyRound, type LucideIcon } from 'lucide-react'
 import type { components } from '@/api/schema'
 
 export type Subject = components['schemas']['SubjectDto']
@@ -7,9 +7,6 @@ export type ScheduleWindow = components['schemas']['ScheduleWindowDto']
 export type Credential = components['schemas']['CredentialDto']
 export type Grant = components['schemas']['GrantDto']
 export type SimulationResult = components['schemas']['SimulationResultDto']
-
-export const subjectKinds = ['person', 'anonymous'] as const
-export type SubjectKind = (typeof subjectKinds)[number]
 
 export const credentialTypes = ['card', 'rf', 'pin'] as const
 export type CredentialType = (typeof credentialTypes)[number]
@@ -20,7 +17,6 @@ export type Day = (typeof days)[number]
 /** Máximo de ventanas por horario que admite la API. */
 export const MaxWindows = 20
 
-export const subjectIcons: Record<string, LucideIcon> = { person: User, anonymous: UserRound }
 export const credentialIcons: Record<string, LucideIcon> = { card: CreditCard, rf: KeyRound, pin: Hash }
 
 /** Claves de consulta por sitio: cuelgan de la del sitio, así invalidarlo refresca todo lo suyo. */

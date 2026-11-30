@@ -28,7 +28,7 @@ internal static class AccessMapping
 internal sealed class ScheduleService(IScheduleStore store, ISiteDirectory sites, TimeProvider clock) : IScheduleService
 {
     private static readonly AccessError NameConflict =
-        AccessMapping.Conflict(AccessErrorCodes.ScheduleNameConflict, "Ya existe un horario con ese nombre en el sitio.");
+        AccessMapping.Conflict(AccessErrorCodes.ScheduleNameConflict, "Ya existe un horario con ese nombre en la propiedad.");
 
     public async Task<AccessResult<IReadOnlyList<ScheduleDto>>> ListAsync(Guid siteId, CancellationToken cancellationToken) =>
         await sites.ExistsAsync(siteId, cancellationToken)
@@ -123,7 +123,7 @@ internal sealed class CredentialService(
     TimeProvider clock) : ICredentialService
 {
     private static readonly AccessError Duplicate =
-        AccessMapping.Conflict(AccessErrorCodes.CredentialConflict, "Ya existe una credencial igual en el sitio.");
+        AccessMapping.Conflict(AccessErrorCodes.CredentialConflict, "Ya existe una credencial igual en la propiedad.");
 
     public async Task<AccessResult<IReadOnlyList<CredentialDto>>> ListAsync(Guid siteId, Guid? subjectId, CancellationToken cancellationToken) =>
         await sites.ExistsAsync(siteId, cancellationToken)
@@ -150,7 +150,7 @@ internal sealed class CredentialService(
 
         if (await subjects.GetSubjectAsync(input.SubjectId, cancellationToken) is not { } subject || subject.SiteId != siteId)
         {
-            return AccessResult<CredentialDto>.Invalid(nameof(CredentialInput.SubjectId), "El sujeto no existe en el sitio.");
+            return AccessResult<CredentialDto>.Invalid(nameof(CredentialInput.SubjectId), "El sujeto no existe en la propiedad.");
         }
 
         Credential credential;
@@ -246,7 +246,7 @@ internal sealed class GrantService(
 
         if (await subjects.GetSubjectAsync(input.SubjectId, cancellationToken) is not { } subject || subject.SiteId != siteId)
         {
-            return AccessResult<GrantDto>.Invalid(nameof(GrantInput.SubjectId), "El sujeto no existe en el sitio.");
+            return AccessResult<GrantDto>.Invalid(nameof(GrantInput.SubjectId), "El sujeto no existe en la propiedad.");
         }
 
         var targetSite = targetType == GrantTargetType.Space
@@ -254,13 +254,13 @@ internal sealed class GrantService(
             : (await spaces.GetAccessPointAsync(input.TargetId, cancellationToken))?.SiteId;
         if (targetSite != siteId)
         {
-            return AccessResult<GrantDto>.Invalid(nameof(GrantInput.TargetId), "El destino no existe en el sitio.");
+            return AccessResult<GrantDto>.Invalid(nameof(GrantInput.TargetId), "El destino no existe en la propiedad.");
         }
 
         if (input.ScheduleId is { } scheduleId
             && (await schedules.FindAsync(scheduleId, cancellationToken))?.SiteId != siteId)
         {
-            return AccessResult<GrantDto>.Invalid(nameof(GrantInput.ScheduleId), "El horario no existe en el sitio.");
+            return AccessResult<GrantDto>.Invalid(nameof(GrantInput.ScheduleId), "El horario no existe en la propiedad.");
         }
 
         Grant grant;

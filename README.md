@@ -4,7 +4,7 @@ Plataforma **multitenant** de **control de acceso físico**. Primer alcance: edi
 
 > "Nexgate" es el nombre de trabajo (coincide con la carpeta del proyecto).
 
-**Estado:** Fase 1, prototipo técnico. Implementados: base de la solución, estructura en capas al estilo SMT con controllers, tenancy con aislamiento por organización, identidad con roles por alcance (de organización, sitio o espacio), contrato OpenAPI, árbol de espacios y puntos de acceso, evaluador de acceso con política compilada, dispositivos con certificado de cliente y eventos de acceso (cambios 1 a 6 de `docs/08`), y la base de la SPA progresiva con la pantalla de sitios (`add-admin-panel-shell`).
+**Estado:** Fase 1, prototipo técnico. Implementados: base de la solución, estructura en capas al estilo SMT con controllers, tenancy con aislamiento por organización, identidad con roles por alcance (de organización, propiedad o espacio), contrato OpenAPI, árbol de espacios y puntos de acceso, evaluador de acceso con política compilada, dispositivos con certificado de cliente y eventos de acceso (cambios 1 a 6 de `docs/08`), y la base de la SPA progresiva con la pantalla de propiedades (`add-admin-panel-shell`).
 
 ## Idea en una frase
 
@@ -140,7 +140,7 @@ Estructura (capas numeradas al estilo SMT, D-32, con un proyecto por módulo den
 | `src/06.Common` | `Nexgate.Common.BuildingBlocks` (contexto de seguridad, persistencia compartida, telemetría, salud) |
 | `src/07.Test` | Pruebas de la API y de arquitectura |
 
-Módulos: `Tenancy` (organizaciones y sitios), `Identity` (cuentas, inicio de sesión, membresías, invitaciones y roles), `Spaces` (árbol de espacios y puntos de acceso), `Occupancy` (por ahora, sujetos), `Access` (horarios, credenciales, otorgamientos y política compilada), `Devices` (dispositivos, reclamo y política por dispositivo) y `Events` (eventos de acceso).
+Módulos: `Tenancy` (organizaciones y propiedades), `Identity` (cuentas, inicio de sesión, membresías, invitaciones y roles), `Spaces` (árbol de espacios y puntos de acceso), `Occupancy` (por ahora, sujetos), `Access` (horarios, credenciales, otorgamientos y política compilada), `Devices` (dispositivos, reclamo y política por dispositivo) y `Events` (eventos de acceso).
 Además, `api/` tiene el contrato OpenAPI versionado e `infra/` la infraestructura local.
 
 ## Desarrollo con OpenSpec

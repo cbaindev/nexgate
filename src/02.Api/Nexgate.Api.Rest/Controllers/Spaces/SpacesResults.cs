@@ -7,8 +7,8 @@ namespace Nexgate.Api.Rest.Controllers.Spaces;
 
 internal static class SpacesResults
 {
-    public const string MissingParentMessage = "El padre no existe en el sitio.";
-    public const string MissingSpaceMessage = "El espacio no existe en el sitio.";
+    public const string MissingParentMessage = "El padre no existe en la propiedad.";
+    public const string MissingSpaceMessage = "El espacio no existe en la propiedad.";
 
     public static IResult ToHttp<T>(SpacesResult<T> result, Func<T, IResult> ok) => result switch
     {

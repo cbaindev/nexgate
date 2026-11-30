@@ -107,7 +107,7 @@ public sealed class Device
     {
         if (siteId == Guid.Empty)
         {
-            throw new DomainValidationException(nameof(SiteId), "El dispositivo debe pertenecer a un sitio.");
+            throw new DomainValidationException(nameof(SiteId), "El dispositivo debe pertenecer a una propiedad.");
         }
 
         var device = new Device { Id = Guid.CreateVersion7(now), SiteId = siteId, CreatedBy = createdBy, CreatedAt = now };

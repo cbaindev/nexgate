@@ -44,10 +44,10 @@ Un controlador de puerta barato, que **decide solo** (offline), se **actualiza s
 Tópicos propuestos:
 
 ```
-nexgate/{org}/{sitio}/{dispositivo}/state    (retenido) estado, firmware, batería, versión de política
-nexgate/{org}/{sitio}/{dispositivo}/evt      eventos de acceso, alarmas
-nexgate/{org}/{sitio}/{dispositivo}/cmd      comandos (abrir, sincronizar, reiniciar, ota)
-nexgate/{org}/{sitio}/{dispositivo}/policy   aviso de nueva versión de política
+nexgate/{org}/{propiedad}/{dispositivo}/state    (retenido) estado, firmware, batería, versión de política
+nexgate/{org}/{propiedad}/{dispositivo}/evt      eventos de acceso, alarmas
+nexgate/{org}/{propiedad}/{dispositivo}/cmd      comandos (abrir, sincronizar, reiniciar, ota)
+nexgate/{org}/{propiedad}/{dispositivo}/policy   aviso de nueva versión de política
 ```
 
 - **Política:** con MQTT el aviso llegará por el tópico `policy`; la descarga del paquete firmado sigue siendo por HTTPS. Evita mandar listas grandes por MQTT.
@@ -59,7 +59,7 @@ nexgate/{org}/{sitio}/{dispositivo}/policy   aviso de nueva versión de polític
 - **Identidad por dispositivo (D-35):** certificado de cliente emitido por la autoridad de dispositivos de Nexgate al reclamarlo. El dispositivo genera su clave P-256 y manda una solicitud de certificado; la clave privada nunca sale de él. Se revoca individualmente (o se invalida al emitir un código nuevo) y el backend lo rechaza en la solicitud siguiente.
 - **Arranque seguro y flash cifrada** (secure boot v2 y flash encryption del ESP32).
 - **OTA firmado**, con verificación de firma, versión mínima y **rollback automático** si el firmware nuevo no se reporta sano.
-- **Credenciales hasheadas** en el dispositivo (HMAC con la clave del sitio, que recibe al reclamarlo; `docs/03`).
+- **Credenciales hasheadas** en el dispositivo (HMAC con la clave de la propiedad, que recibe al reclamarlo; `docs/03`).
 - **Política firmada** (ECDSA P-256): el dispositivo verifica la firma antes de reemplazar la política vigente y la vuelve a verificar al reiniciar (`vectors/device-policy/`).
 - **Comandos firmados** y con vencimiento, para que un mensaje viejo no se reutilice.
 - **Detección de tamper** (apertura de caja) con evento inmediato.

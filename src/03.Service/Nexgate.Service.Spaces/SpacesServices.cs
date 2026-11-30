@@ -24,13 +24,13 @@ internal static class SpacesMapping
         Conflict(SpacesErrorCodes.SpaceNameConflict, "Ya existe un espacio con ese nombre bajo el mismo padre.");
 
     public static readonly SpacesError RootExists =
-        Conflict(SpacesErrorCodes.SpaceRootExists, "El sitio ya tiene un espacio raíz.");
+        Conflict(SpacesErrorCodes.SpaceRootExists, "La propiedad ya tiene un espacio raíz.");
 
     public static readonly SpacesError HasDependents =
         Conflict(SpacesErrorCodes.SpaceHasDependents, "El espacio tiene espacios hijos o puntos de acceso relacionados.");
 
     public static readonly SpacesError AccessPointNameConflict =
-        Conflict(SpacesErrorCodes.AccessPointNameConflict, "Ya existe un punto de acceso con ese nombre en el sitio.");
+        Conflict(SpacesErrorCodes.AccessPointNameConflict, "Ya existe un punto de acceso con ese nombre en la propiedad.");
 }
 
 /// <summary>Camino a un destino: los puntos que dan acceso al destino o a sus ancestros, desde la raíz (D-13).</summary>
@@ -98,7 +98,7 @@ internal sealed class SpaceService(
             parent = await store.FindAsync(parentId, cancellationToken);
             if (parent is null || parent.SiteId != siteId)
             {
-                return SpacesResult<SpaceDto>.Fail(SpacesMapping.Validation(nameof(SpaceInput.ParentId), "El padre no existe en el sitio."));
+                return SpacesResult<SpaceDto>.Fail(SpacesMapping.Validation(nameof(SpaceInput.ParentId), "El padre no existe en la propiedad."));
             }
         }
 
@@ -200,7 +200,7 @@ internal sealed class SpaceService(
             SpaceSaveOutcome.RootExists => SpacesResult<SpaceDto>.Fail(SpacesMapping.RootExists),
             SpaceSaveOutcome.NameConflict => SpacesResult<SpaceDto>.Fail(SpacesMapping.NameConflict),
             // El padre se eliminó en paralelo: igual que un padre inexistente.
-            _ => SpacesResult<SpaceDto>.Fail(SpacesMapping.Validation(nameof(SpaceInput.ParentId), "El padre no existe en el sitio."))
+            _ => SpacesResult<SpaceDto>.Fail(SpacesMapping.Validation(nameof(SpaceInput.ParentId), "El padre no existe en la propiedad."))
         };
 }
 
@@ -328,13 +328,13 @@ internal sealed class AccessPointService(
         var found = (await spaces.FindManyAsync(ids, cancellationToken)).Where(s => s.SiteId == siteId).ToDictionary(s => s.Id);
         if (!found.TryGetValue(input.ToSpaceId, out var to))
         {
-            return Failed(nameof(AccessPointInput.ToSpaceId), "El espacio no existe en el sitio.");
+            return Failed(nameof(AccessPointInput.ToSpaceId), "El espacio no existe en la propiedad.");
         }
 
         Space? from = null;
         if (input.FromSpaceId is { } fromId && !found.TryGetValue(fromId, out from))
         {
-            return Failed(nameof(AccessPointInput.FromSpaceId), "El espacio no existe en el sitio.");
+            return Failed(nameof(AccessPointInput.FromSpaceId), "El espacio no existe en la propiedad.");
         }
 
         return new Parsed(type, failMode, to, from, null);

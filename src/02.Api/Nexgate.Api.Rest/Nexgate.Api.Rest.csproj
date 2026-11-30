@@ -33,6 +33,8 @@
     <ProjectReference Include="..\..\03.Service\Nexgate.Service.Spaces\Nexgate.Service.Spaces.csproj" />
     <ProjectReference Include="..\..\03.Service\Nexgate.Service.Occupancy.Contracts\Nexgate.Service.Occupancy.Contracts.csproj" />
     <ProjectReference Include="..\..\03.Service\Nexgate.Service.Occupancy\Nexgate.Service.Occupancy.csproj" />
+    <ProjectReference Include="..\..\03.Service\Nexgate.Service.People.Contracts\Nexgate.Service.People.Contracts.csproj" />
+    <ProjectReference Include="..\..\03.Service\Nexgate.Service.People\Nexgate.Service.People.csproj" />
     <ProjectReference Include="..\..\03.Service\Nexgate.Service.Access.Contracts\Nexgate.Service.Access.Contracts.csproj" />
     <ProjectReference Include="..\..\03.Service\Nexgate.Service.Access\Nexgate.Service.Access.csproj" />
     <ProjectReference Include="..\..\03.Service\Nexgate.Service.Devices.Contracts\Nexgate.Service.Devices.Contracts.csproj" />

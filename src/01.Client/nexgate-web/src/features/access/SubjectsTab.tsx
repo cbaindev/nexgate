@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Plus, Search, Trash2, Users } from 'lucide-react'
+import { CircleAlert, Pencil, Plus, Search, Trash2, Users } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
@@ -8,7 +8,6 @@ import { ApiError, describeError, unwrap } from '@/api/errors'
 import { ErrorNotice } from '@/app/ErrorNotice'
 import type { Site } from '@/components/site-picker/SitePicker'
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -19,7 +18,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { normalize } from '@/features/spaces/model'
 import { hasPermissionOnSite, useSession } from '@/session/session'
-import { type Subject, subjectIcons, type SubjectKind, subjectKinds, subjectsKey } from './model'
+import { type Subject, subjectsKey } from './model'
+import { formatDocumentNumber, subjectName, subjectSearchText } from './person'
+import { PersonForm } from './PersonForm'
 import { SubjectDetail } from './SubjectDetail'
 
 const subjectParam = 'sujeto'
@@ -36,6 +37,7 @@ export function SubjectsTab({ site }: { site: Site }) {
   const [formOpen, setFormOpen] = useState(false)
   const [deleting, setDeleting] = useState<Subject | null>(null)
   const canManage = hasPermissionOnSite(session, 'access.manage', site.id)
+  const canRegister = canManage && hasPermissionOnSite(session, 'people.manage', site.id)
   const subjects = useQuery({
     queryKey: subjectsKey(organizationId, site.id),
     queryFn: async () => unwrap(await api.GET('/api/v1/sites/{siteId}/subjects', { params: { path: { siteId: site.id } } })),
@@ -87,19 +89,31 @@ export function SubjectsTab({ site }: { site: Site }) {
   }
 
   const wanted = normalize(query.trim())
-  const visible = subjects.data.filter((s) => !wanted || normalize(s.alias).includes(wanted))
+  const visible = subjects.data.filter((s) => !wanted || normalize(subjectSearchText(s)).includes(wanted))
   const form = (
     <Sheet open={formOpen} onOpenChange={setFormOpen}>
       <SheetContent closeLabel={t('spaces.close')}>
-        <SubjectForm
-          key={editing?.id ?? 'new'}
-          site={site}
-          existing={editing}
-          onDone={(saved) => {
-            setFormOpen(false)
-            if (saved) select(saved.id)
-          }}
-        />
+        {editing ? (
+          <AliasForm
+            key={editing.id}
+            site={site}
+            subject={editing}
+            onDone={(saved) => {
+              setFormOpen(false)
+              if (saved) select(saved.id)
+            }}
+          />
+        ) : (
+          <PersonForm
+            key="new"
+            mode="create"
+            site={site}
+            onDone={(saved) => {
+              setFormOpen(false)
+              if (saved) select(saved.id)
+            }}
+          />
+        )}
       </SheetContent>
     </Sheet>
   )
@@ -112,7 +126,7 @@ export function SubjectsTab({ site }: { site: Site }) {
             icon={Users}
             title={t('access.subjects.empty')}
             action={
-              canManage && (
+              canRegister && (
                 <Button variant="outline" onClick={() => edit(null)}>
                   <Plus />
                   {t('access.subjects.createFirst')}
@@ -143,7 +157,7 @@ export function SubjectsTab({ site }: { site: Site }) {
               className="pl-9"
             />
           </div>
-          {canManage && (
+          {canRegister && (
             <Button size="icon" aria-label={t('access.subjects.create')} onClick={() => edit(null)}>
               <Plus />
             </Button>
@@ -154,8 +168,8 @@ export function SubjectsTab({ site }: { site: Site }) {
         ) : (
           <ul aria-label={t('access.subjects.listLabel')} className="space-y-0.5">
             {visible.map((subject) => {
-              const Icon = subjectIcons[subject.kind] ?? subjectIcons.person!
               const current = subject.id === selected?.id
+              const person = subject.person
               return (
                 <li key={subject.id}>
                   <button
@@ -168,12 +182,18 @@ export function SubjectsTab({ site }: { site: Site }) {
                       current && 'bg-primary/10 font-medium text-primary hover:bg-primary/15 hover:text-primary',
                     )}
                   >
-                    <Icon
-                      className="size-4 shrink-0 opacity-80"
-                      role="img"
-                      aria-label={t(`access.subjects.kinds.${subject.kind}`, { defaultValue: subject.kind })}
-                    />
-                    <span className="truncate">{subject.alias}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{subjectName(subject)}</span>
+                      <span className="block truncate text-xs font-normal text-muted-foreground">
+                        {person
+                          ? `${t(`access.person.documentShort.${person.documentType}`, { defaultValue: person.documentType })} ${formatDocumentNumber(person.documentType, person.documentNumber)} · ${person.issuingCountry}`
+                          : t('access.person.incomplete')}
+                        {subject.customAlias && person ? ` · ${subject.customAlias}` : ''}
+                      </span>
+                    </span>
+                    {!subject.recordComplete && (
+                      <CircleAlert className="size-4 shrink-0 text-warning" role="img" aria-label={t('access.person.incomplete')} />
+                    )}
                   </button>
                 </li>
               )
@@ -191,15 +211,15 @@ export function SubjectsTab({ site }: { site: Site }) {
             actions={
               canManage && (
                 <>
-                  <Button size="sm" variant="ghost" onClick={() => edit(selected)} aria-label={t('spaces.editNamed', { name: selected.alias })}>
+                  <Button size="sm" variant="ghost" onClick={() => edit(selected)} aria-label={t('access.subjects.editAliasNamed', { name: subjectName(selected) })}>
                     <Pencil />
-                    {t('spaces.edit')}
+                    {t('access.subjects.editAlias')}
                   </Button>
                   <Button
                     size="icon-sm"
                     variant="ghost"
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    aria-label={t('spaces.deleteNamed', { name: selected.alias })}
+                    aria-label={t('spaces.deleteNamed', { name: subjectName(selected) })}
                     onClick={() => {
                       remove.reset()
                       setDeleting(selected)
@@ -221,7 +241,7 @@ export function SubjectsTab({ site }: { site: Site }) {
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
-        title={t('spaces.deleteTitle', { name: deleting?.alias ?? '' })}
+        title={t('spaces.deleteTitle', { name: deleting ? subjectName(deleting) : '' })}
         description={t('access.subjects.deleteDescription')}
         confirmLabel={t('spaces.delete')}
         cancelLabel={t('spaces.cancel')}
@@ -233,21 +253,17 @@ export function SubjectsTab({ site }: { site: Site }) {
   )
 }
 
-/** Alta y edición de un sujeto: solo tipo y alias, sin datos personales (spec subjects). */
-function SubjectForm({ site, existing, onDone }: { site: Site; existing: Subject | null; onDone: (saved: Subject | null) => void }) {
+/** Cambio del alias de un sujeto: cómo se muestra en el sitio. Vacío vuelve a "Apellidos, Nombres" (spec subjects). */
+function AliasForm({ site, subject, onDone }: { site: Site; subject: Subject; onDone: (saved: Subject | null) => void }) {
   const { t } = useTranslation()
   const session = useSession()
   const organizationId = session.status === 'active' ? session.organizationId : null
   const queryClient = useQueryClient()
-  const [kind, setKind] = useState<SubjectKind>((existing?.kind as SubjectKind | undefined) ?? 'person')
-  const [alias, setAlias] = useState(existing?.alias ?? '')
-  const [aliasRequired, setAliasRequired] = useState(false)
+  const [alias, setAlias] = useState(subject.customAlias ?? (subject.person ? '' : subject.alias))
 
   const save = useMutation({
     mutationFn: async () =>
-      existing
-        ? unwrap(await api.PUT('/api/v1/subjects/{id}', { params: { path: { id: existing.id } }, body: { kind, alias: alias.trim() } }))
-        : unwrap(await api.POST('/api/v1/sites/{siteId}/subjects', { params: { path: { siteId: site.id } }, body: { kind, alias: alias.trim() } })),
+      unwrap(await api.PUT('/api/v1/subjects/{id}', { params: { path: { id: subject.id } }, body: { alias: alias.trim() || null } })),
     onSuccess: async (saved) => {
       await queryClient.invalidateQueries({ queryKey: subjectsKey(organizationId, site.id) })
       onDone(saved)
@@ -255,51 +271,25 @@ function SubjectForm({ site, existing, onDone }: { site: Site; existing: Subject
   })
 
   const error = save.error instanceof ApiError ? save.error : null
-  const aliasError = aliasRequired ? t('access.subjects.aliasRequired') : error?.fieldError('alias')
+  const aliasError = error?.fieldError('alias')
   const general = save.error && !aliasError ? describeError(save.error, t) : null
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (!alias.trim()) {
-      setAliasRequired(true)
-      return
-    }
-    setAliasRequired(false)
     save.mutate()
   }
 
-  const title = existing ? t('access.subjects.editTitle') : t('access.subjects.createTitle')
+  const title = t('access.subjects.editAliasTitle')
   return (
     <form aria-label={title} className="flex min-h-0 flex-1 flex-col" onSubmit={submit} noValidate>
       <SheetHeader>
         <SheetTitle>{title}</SheetTitle>
-        <SheetDescription>{t('access.subjects.formDescription')}</SheetDescription>
+        <SheetDescription>{t('access.subjects.editAliasDescription', { name: subjectName(subject) })}</SheetDescription>
       </SheetHeader>
       <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
         {general && <Alert variant="destructive">{general}</Alert>}
-        <fieldset className="space-y-2">
-          <legend className="mb-2 text-sm font-medium">{t('access.subjects.kind')}</legend>
-          <div className="grid grid-cols-2 gap-2">
-            {subjectKinds.map((value) => (
-              <label
-                key={value}
-                className="flex cursor-pointer items-center gap-2.5 rounded-lg border p-3 text-sm transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary/5"
-              >
-                <input
-                  type="radio"
-                  name="subject-kind"
-                  value={value}
-                  checked={kind === value}
-                  onChange={() => setKind(value)}
-                  className="size-4 accent-primary"
-                />
-                {t(`access.subjects.kinds.${value}`)}
-              </label>
-            ))}
-          </div>
-        </fieldset>
         <div className="space-y-2">
-          <Label htmlFor="subject-alias">{t('access.subjects.alias')}</Label>
+          <Label htmlFor="subject-alias">{t('access.person.alias')}</Label>
           <Input
             id="subject-alias"
             value={alias}
@@ -310,10 +300,9 @@ function SubjectForm({ site, existing, onDone }: { site: Site; existing: Subject
             aria-describedby={aliasError ? 'subject-alias-error subject-alias-hint' : 'subject-alias-hint'}
             onChange={(e) => setAlias(e.target.value)}
           />
-          <FieldHint id="subject-alias-hint">{t('access.subjects.aliasHint')}</FieldHint>
+          <FieldHint id="subject-alias-hint">{t('access.person.aliasHint')}</FieldHint>
           <FieldError id="subject-alias-error" message={aliasError} />
         </div>
-        <Alert variant="info">{t('access.subjects.noPersonalData')}</Alert>
       </div>
       <SheetFooter>
         <Button type="button" variant="outline" onClick={() => onDone(null)}>
@@ -325,9 +314,4 @@ function SubjectForm({ site, existing, onDone }: { site: Site; existing: Subject
       </SheetFooter>
     </form>
   )
-}
-
-export function KindBadge({ kind }: { kind: string }) {
-  const { t } = useTranslation()
-  return <Badge variant="secondary">{t(`access.subjects.kinds.${kind}`, { defaultValue: kind })}</Badge>
 }

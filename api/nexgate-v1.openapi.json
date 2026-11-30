@@ -88,7 +88,7 @@
           "AccessPoints"
         ],
         "summary": "Modificar un punto de acceso",
-        "description": "Cambia todos sus atributos salvo el sitio.",
+        "description": "Cambia todos sus atributos salvo la propiedad.",
         "operationId": "updateAccessPoint",
         "parameters": [
           {
@@ -264,7 +264,7 @@
           "AccessPolicy"
         ],
         "summary": "Obtener la política compilada de un punto de acceso",
-        "description": "Formato v1: zona horaria, desplazamientos UTC, ventanas, credenciales (HMAC con la clave del sitio), entradas y hash del contenido.",
+        "description": "Formato v1: zona horaria, desplazamientos UTC, ventanas, credenciales (HMAC con la clave de la propiedad), entradas y hash del contenido.",
         "operationId": "getAccessPointPolicy",
         "parameters": [
           {
@@ -879,7 +879,7 @@
           "DeviceProtocol"
         ],
         "summary": "Reclamar un dispositivo",
-        "description": "Con el código de reclamo y una solicitud de certificado PKCS#10 (PEM, clave P-256). Devuelve el certificado de cliente, el de la autoridad, la clave HMAC del sitio (base64) y la clave pública que verifica las políticas. Un código inexistente, usado o vencido responde 400 invalid_claim.",
+        "description": "Con el código de reclamo y una solicitud de certificado PKCS#10 (PEM, clave P-256). Devuelve el certificado de cliente, el de la autoridad, la clave HMAC de la propiedad (base64) y la clave pública que verifica las políticas. Un código inexistente, usado o vencido responde 400 invalid_claim.",
         "operationId": "claimDevice",
         "requestBody": {
           "content": {
@@ -1376,7 +1376,7 @@
           "Devices"
         ],
         "summary": "Asignar los puntos de acceso que controla un dispositivo",
-        "description": "Reemplaza el conjunto: puntos del sitio del dispositivo que no controle otro dispositivo (409 access_point_assigned).",
+        "description": "Reemplaza el conjunto: puntos de la propiedad del dispositivo que no controle otro dispositivo (409 access_point_assigned).",
         "operationId": "assignDeviceAccessPoints",
         "parameters": [
           {
@@ -2008,7 +2008,7 @@
           "Me"
         ],
         "summary": "Permisos efectivos en la organización activa",
-        "description": "Permisos administrativos del usuario según sus roles vigentes, con alcance de organización o la lista de sitios enteros y la de espacios (cada uno cubre su subárbol). La interfaz muestra solo lo permitido; el servidor igual los verifica en cada operación.",
+        "description": "Permisos administrativos del usuario según sus roles vigentes, con alcance de organización o la lista de propiedades enteras y la de espacios (cada uno cubre su subárbol). La interfaz muestra solo lo permitido; el servidor igual los verifica en cada operación.",
         "operationId": "getMyPermissions",
         "responses": {
           "200": {
@@ -2195,7 +2195,7 @@
           "Members"
         ],
         "summary": "Asignar un rol a un miembro",
-        "description": "Rol con alcance de organización, de un sitio o de un espacio (con su subárbol), con vigencia opcional.",
+        "description": "Rol con alcance de organización, de una propiedad o de un espacio (con su subárbol), con vigencia opcional.",
         "operationId": "assignRole",
         "parameters": [
           {
@@ -2427,6 +2427,103 @@
           },
           "404": {
             "description": "El recurso no existe o no es visible para el usuario.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperado; el identificador de correlación sirve para buscarlo en los logs.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/people/lookup": {
+      "post": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Buscar una persona por documento",
+        "description": "Busca en todo el padrón por tipo, país emisor y número (normalizado). Devuelve la ficha para reutilizarla o corregirla, sin decir en qué organizaciones está. Limitada por usuario y auditada.",
+        "operationId": "lookupPerson",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentKeyDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonRecordDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Solicitud inválida: el detalle de cada campo viene en errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe o no es visible para el usuario.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiados intentos; reintentar más tarde (too_many_requests).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2904,8 +3001,8 @@
         "tags": [
           "Sites"
         ],
-        "summary": "Listar los sitios",
-        "description": "Con alcance de sitio, solo los sitios del alcance.",
+        "summary": "Listar las propiedades",
+        "description": "Con alcance de propiedad, solo las propiedades del alcance.",
         "operationId": "listSites",
         "responses": {
           "200": {
@@ -2962,7 +3059,7 @@
         "tags": [
           "Sites"
         ],
-        "summary": "Crear un sitio",
+        "summary": "Crear una propiedad",
         "description": "Exige sites.manage con alcance de organización.",
         "operationId": "createSite",
         "requestBody": {
@@ -3049,8 +3146,8 @@
         "tags": [
           "Sites"
         ],
-        "summary": "Obtener un sitio",
-        "description": "Un sitio fuera del alcance responde igual que uno inexistente (404).",
+        "summary": "Obtener una propiedad",
+        "description": "Una propiedad fuera del alcance responde igual que una inexistente (404).",
         "operationId": "getSite",
         "parameters": [
           {
@@ -3125,8 +3222,8 @@
         "tags": [
           "Sites"
         ],
-        "summary": "Modificar un sitio",
-        "description": "Un sitio visible pero fuera del alcance de sites.manage responde 403; uno no visible, 404.",
+        "summary": "Modificar una propiedad",
+        "description": "Una propiedad visible pero fuera del alcance de sites.manage responde 403; una no visible, 404.",
         "operationId": "updateSite",
         "parameters": [
           {
@@ -3233,7 +3330,7 @@
         "tags": [
           "AccessEvents"
         ],
-        "summary": "Listar los eventos de acceso de un sitio",
+        "summary": "Listar los eventos de acceso de una propiedad",
         "description": "Del más reciente al más antiguo por el instante en que ocurrieron, con filtros opcionales por punto, sujeto y rango [from, to). Páginas de hasta 100 (50 por defecto); nextCursor pide la siguiente.",
         "operationId": "listAccessEvents",
         "parameters": [
@@ -3368,7 +3465,7 @@
         "tags": [
           "AccessPoints"
         ],
-        "summary": "Listar los puntos de acceso de un sitio",
+        "summary": "Listar los puntos de acceso de una propiedad",
         "description": "Ordenados por nombre. Con alcance de espacio, solo los que dan acceso a ese espacio o a sus descendientes.",
         "operationId": "listAccessPoints",
         "parameters": [
@@ -3448,7 +3545,7 @@
           "AccessPoints"
         ],
         "summary": "Crear un punto de acceso",
-        "description": "El espacio al que da acceso y el de origen deben ser del mismo sitio; el modo de fallo es obligatorio. Con alcance de espacio, el espacio al que da acceso tiene que estar en el subárbol del alcance.",
+        "description": "El espacio al que da acceso y el de origen deben ser de la misma propiedad; el modo de fallo es obligatorio. Con alcance de espacio, el espacio al que da acceso tiene que estar en el subárbol del alcance.",
         "operationId": "createAccessPoint",
         "parameters": [
           {
@@ -3555,7 +3652,7 @@
         "tags": [
           "Credentials"
         ],
-        "summary": "Listar las credenciales de un sitio",
+        "summary": "Listar las credenciales de una propiedad",
         "description": "Opcionalmente, solo las de un sujeto. Sin el valor ni su hash.",
         "operationId": "listCredentials",
         "parameters": [
@@ -3643,7 +3740,7 @@
           "Credentials"
         ],
         "summary": "Registrar una credencial",
-        "description": "Control RF, tarjeta o PIN de un sujeto del sitio. Se guarda solo el HMAC del valor con la clave del sitio; el valor no se devuelve nunca.",
+        "description": "Control RF, tarjeta o PIN de un sujeto de la propiedad. Se guarda solo el HMAC del valor con la clave de la propiedad; el valor no se devuelve nunca.",
         "operationId": "createCredential",
         "parameters": [
           {
@@ -3750,7 +3847,7 @@
         "tags": [
           "Devices"
         ],
-        "summary": "Listar los dispositivos de un sitio",
+        "summary": "Listar los dispositivos de una propiedad",
         "description": "Ordenados por nombre, con su estado, sus puntos de acceso, el último contacto y las versiones.",
         "operationId": "listDevices",
         "parameters": [
@@ -3937,7 +4034,7 @@
         "tags": [
           "Grants"
         ],
-        "summary": "Listar los otorgamientos de un sitio",
+        "summary": "Listar los otorgamientos de una propiedad",
         "description": "Opcionalmente, solo los de un sujeto.",
         "operationId": "listGrants",
         "parameters": [
@@ -4025,7 +4122,7 @@
           "Grants"
         ],
         "summary": "Crear un otorgamiento",
-        "description": "Sujeto, destino y horario tienen que ser del sitio. El máximo de usos solo vale para permisos.",
+        "description": "Sujeto, destino y horario tienen que ser de la propiedad. El máximo de usos solo vale para permisos.",
         "operationId": "createGrant",
         "parameters": [
           {
@@ -4122,7 +4219,7 @@
         "tags": [
           "Schedules"
         ],
-        "summary": "Listar los horarios de un sitio",
+        "summary": "Listar los horarios de una propiedad",
         "operationId": "listSchedules",
         "parameters": [
           {
@@ -4308,7 +4405,7 @@
         "tags": [
           "Spaces"
         ],
-        "summary": "Listar los espacios de un sitio",
+        "summary": "Listar los espacios de una propiedad",
         "description": "En orden de árbol: cada espacio después de su padre y los hermanos por nombre. Con alcance de espacio, solo ese espacio y sus descendientes.",
         "operationId": "listSpaces",
         "parameters": [
@@ -4388,7 +4485,7 @@
           "Spaces"
         ],
         "summary": "Crear un espacio",
-        "description": "Sin padre es la raíz del sitio y debe ser de tipo site; un sitio tiene una sola raíz. Con alcance de espacio, el padre tiene que estar en el subárbol del alcance.",
+        "description": "Sin padre es la raíz de la propiedad y debe ser de tipo site; una propiedad tiene una sola raíz. Con alcance de espacio, el padre tiene que estar en el subárbol del alcance.",
         "operationId": "createSpace",
         "parameters": [
           {
@@ -4495,8 +4592,8 @@
         "tags": [
           "Subjects"
         ],
-        "summary": "Listar los sujetos de un sitio",
-        "description": "Ordenados por alias.",
+        "summary": "Listar los sujetos de una propiedad",
+        "description": "Ordenados por apellidos y nombres de su persona, con su resumen (nombre y documento). Los sujetos anteriores al padrón llegan con recordComplete en falso y sin persona, al final.",
         "operationId": "listSubjects",
         "parameters": [
           {
@@ -4574,8 +4671,8 @@
         "tags": [
           "Subjects"
         ],
-        "summary": "Registrar un sujeto",
-        "description": "Persona o anónimo, con un alias. No se cargan datos personales.",
+        "summary": "Registrar un sujeto con su persona",
+        "description": "Exige además people.manage. Si el documento ya está en el padrón, vincula a esa persona y actualiza su ficha con lo enviado; si esa persona ya tiene un sujeto en la propiedad, 409 person_already_in_site.",
         "operationId": "createSubject",
         "parameters": [
           {
@@ -4592,7 +4689,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SubjectRequest"
+                "$ref": "#/components/schemas/CreateSubjectRequest"
               }
             }
           },
@@ -4641,6 +4738,16 @@
           },
           "404": {
             "description": "El recurso no existe o no es visible para el usuario.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual; el código indica cuál.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4749,7 +4856,7 @@
           "Spaces"
         ],
         "summary": "Modificar un espacio",
-        "description": "Cambia nombre, tipo y marca de espacio común; el sitio y el padre no cambian.",
+        "description": "Cambia nombre, tipo y marca de espacio común; la propiedad y el padre no cambian.",
         "operationId": "updateSpace",
         "parameters": [
           {
@@ -5091,7 +5198,8 @@
         "tags": [
           "Subjects"
         ],
-        "summary": "Modificar un sujeto",
+        "summary": "Cambiar el alias de un sujeto",
+        "description": "Sin alias, el sujeto se muestra como \"Apellidos, Nombres\" de su persona.",
         "operationId": "updateSubject",
         "parameters": [
           {
@@ -5108,7 +5216,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SubjectRequest"
+                "$ref": "#/components/schemas/UpdateSubjectRequest"
               }
             }
           },
@@ -5187,7 +5295,7 @@
           "Subjects"
         ],
         "summary": "Eliminar un sujeto",
-        "description": "Solo sin credenciales ni otorgamientos (409 subject_in_use).",
+        "description": "Solo sin credenciales ni otorgamientos (409 subject_in_use). La persona queda en el padrón.",
         "operationId": "deleteSubject",
         "parameters": [
           {
@@ -5203,6 +5311,190 @@
         "responses": {
           "204": {
             "description": "Operación correcta, sin contenido."
+          },
+          "401": {
+            "description": "Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe o no es visible para el usuario.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual; el código indica cuál.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperado; el identificador de correlación sirve para buscarlo en los logs.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/subjects/{id}/person": {
+      "get": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Leer la ficha de la persona de un sujeto",
+        "description": "Ficha completa, auditada. 404 si el sujeto no existe en la organización activa o todavía no tiene ficha.",
+        "operationId": "getSubjectPerson",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonRecordDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe o no es visible para el usuario.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperado; el identificador de correlación sirve para buscarlo en los logs.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Completar o corregir la ficha de la persona de un sujeto",
+        "description": "La corrección vale para la persona en toda la plataforma. Si el documento pasa a ser el de otra persona, 409 person_document_in_use. Para un sujeto sin ficha, la completa (y reutiliza la persona si el documento ya existe; 409 person_already_in_site si esa persona ya tiene otro sujeto en la propiedad).",
+        "operationId": "saveSubjectPerson",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonRecordDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Solicitud inválida: el detalle de cada campo viene en errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           },
           "401": {
             "description": "Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas.",
@@ -5532,6 +5824,69 @@
               "fail_safe",
               "fail_secure"
             ],
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AddressDto": {
+        "required": [
+          "street",
+          "number",
+          "floor",
+          "apartment",
+          "city",
+          "province",
+          "postalCode",
+          "country"
+        ],
+        "type": "object",
+        "properties": {
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "floor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "apartment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "province": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "country": {
             "type": [
               "null",
               "string"
@@ -5962,6 +6317,33 @@
           }
         }
       },
+      "CreateSubjectRequest": {
+        "required": [
+          "alias",
+          "person"
+        ],
+        "type": "object",
+        "properties": {
+          "alias": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "person": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonRecordDto"
+              }
+            ]
+          }
+        }
+      },
       "CreatedOrganizationResponse": {
         "required": [
           "id",
@@ -6313,6 +6695,34 @@
           "name": {
             "maxLength": 200,
             "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DocumentKeyDto": {
+        "required": [
+          "documentType",
+          "issuingCountry",
+          "documentNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "documentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issuingCountry": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentNumber": {
             "type": [
               "null",
               "string"
@@ -6754,6 +7164,95 @@
             "items": {
               "$ref": "#/components/schemas/PermissionResponse"
             }
+          }
+        }
+      },
+      "PersonRecordDto": {
+        "required": [
+          "documentType",
+          "issuingCountry",
+          "documentNumber",
+          "lastNames",
+          "firstNames",
+          "birthDate",
+          "sex",
+          "nationality",
+          "phone",
+          "email",
+          "address"
+        ],
+        "type": "object",
+        "properties": {
+          "documentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issuingCountry": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastNames": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "firstNames": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "birthDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "sex": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nationality": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "address": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AddressDto"
+              }
+            ]
           }
         }
       },
@@ -7307,7 +7806,10 @@
           "id",
           "siteId",
           "kind",
-          "alias"
+          "alias",
+          "customAlias",
+          "person",
+          "recordComplete"
         ],
         "type": "object",
         "properties": {
@@ -7324,33 +7826,52 @@
           },
           "alias": {
             "type": "string"
-          }
-        }
-      },
-      "SubjectRequest": {
-        "required": [
-          "kind",
-          "alias"
-        ],
-        "type": "object",
-        "properties": {
-          "kind": {
-            "enum": [
-              "person",
-              "anonymous"
-            ],
+          },
+          "customAlias": {
             "type": [
               "null",
               "string"
             ]
           },
-          "alias": {
-            "maxLength": 100,
-            "minLength": 0,
-            "type": [
-              "null",
-              "string"
+          "person": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SubjectPersonDto"
+              }
             ]
+          },
+          "recordComplete": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SubjectPersonDto": {
+        "required": [
+          "lastNames",
+          "firstNames",
+          "documentType",
+          "issuingCountry",
+          "documentNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "lastNames": {
+            "type": "string"
+          },
+          "firstNames": {
+            "type": "string"
+          },
+          "documentType": {
+            "type": "string"
+          },
+          "issuingCountry": {
+            "type": "string"
+          },
+          "documentNumber": {
+            "type": "string"
           }
         }
       },
@@ -7485,6 +8006,22 @@
             ]
           }
         }
+      },
+      "UpdateSubjectRequest": {
+        "required": [
+          "alias"
+        ],
+        "type": "object",
+        "properties": {
+          "alias": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -7523,7 +8060,7 @@
     },
     {
       "name": "Sites",
-      "description": "Sitios de la organización activa."
+      "description": "Propiedades de la organización activa."
     },
     {
       "name": "Platform",

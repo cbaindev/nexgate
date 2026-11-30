@@ -281,7 +281,7 @@ internal static class RoleScopes
 
         if (scope.SiteId is { } id && !await references.SiteExistsAsync(id, cancellationToken))
         {
-            return IdentityResult<(Role, RoleScope)>.Fail(IdentityErrorKind.Validation, "SiteId", "El sitio no existe en la organización activa.");
+            return IdentityResult<(Role, RoleScope)>.Fail(IdentityErrorKind.Validation, "SiteId", "La propiedad no existe en la organización activa.");
         }
 
         if (scope.SpaceId is { } space && !await references.SpaceExistsAsync(space, cancellationToken))

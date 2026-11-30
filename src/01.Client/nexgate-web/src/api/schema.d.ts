@@ -15,7 +15,7 @@ export interface paths {
         get: operations["getAccessPoint"];
         /**
          * Modificar un punto de acceso
-         * @description Cambia todos sus atributos salvo el sitio.
+         * @description Cambia todos sus atributos salvo la propiedad.
          */
         put: operations["updateAccessPoint"];
         post?: never;
@@ -35,7 +35,7 @@ export interface paths {
         };
         /**
          * Obtener la política compilada de un punto de acceso
-         * @description Formato v1: zona horaria, desplazamientos UTC, ventanas, credenciales (HMAC con la clave del sitio), entradas y hash del contenido.
+         * @description Formato v1: zona horaria, desplazamientos UTC, ventanas, credenciales (HMAC con la clave de la propiedad), entradas y hash del contenido.
          */
         get: operations["getAccessPointPolicy"];
         put?: never;
@@ -156,7 +156,7 @@ export interface paths {
         put?: never;
         /**
          * Reclamar un dispositivo
-         * @description Con el código de reclamo y una solicitud de certificado PKCS#10 (PEM, clave P-256). Devuelve el certificado de cliente, el de la autoridad, la clave HMAC del sitio (base64) y la clave pública que verifica las políticas. Un código inexistente, usado o vencido responde 400 invalid_claim.
+         * @description Con el código de reclamo y una solicitud de certificado PKCS#10 (PEM, clave P-256). Devuelve el certificado de cliente, el de la autoridad, la clave HMAC de la propiedad (base64) y la clave pública que verifica las políticas. Un código inexistente, usado o vencido responde 400 invalid_claim.
          */
         post: operations["claimDevice"];
         delete?: never;
@@ -257,7 +257,7 @@ export interface paths {
         get?: never;
         /**
          * Asignar los puntos de acceso que controla un dispositivo
-         * @description Reemplaza el conjunto: puntos del sitio del dispositivo que no controle otro dispositivo (409 access_point_assigned).
+         * @description Reemplaza el conjunto: puntos de la propiedad del dispositivo que no controle otro dispositivo (409 access_point_assigned).
          */
         put: operations["assignDeviceAccessPoints"];
         post?: never;
@@ -397,7 +397,7 @@ export interface paths {
         };
         /**
          * Permisos efectivos en la organización activa
-         * @description Permisos administrativos del usuario según sus roles vigentes, con alcance de organización o la lista de sitios enteros y la de espacios (cada uno cubre su subárbol). La interfaz muestra solo lo permitido; el servidor igual los verifica en cada operación.
+         * @description Permisos administrativos del usuario según sus roles vigentes, con alcance de organización o la lista de propiedades enteras y la de espacios (cada uno cubre su subárbol). La interfaz muestra solo lo permitido; el servidor igual los verifica en cada operación.
          */
         get: operations["getMyPermissions"];
         put?: never;
@@ -456,7 +456,7 @@ export interface paths {
         put?: never;
         /**
          * Asignar un rol a un miembro
-         * @description Rol con alcance de organización, de un sitio o de un espacio (con su subárbol), con vigencia opcional.
+         * @description Rol con alcance de organización, de una propiedad o de un espacio (con su subárbol), con vigencia opcional.
          */
         post: operations["assignRole"];
         delete?: never;
@@ -496,6 +496,26 @@ export interface paths {
         get: operations["getOrganization"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/people/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Buscar una persona por documento
+         * @description Busca en todo el padrón por tipo, país emisor y número (normalizado). Devuelve la ficha para reutilizarla o corregirla, sin decir en qué organizaciones está. Limitada por usuario y auditada.
+         */
+        post: operations["lookupPerson"];
         delete?: never;
         options?: never;
         head?: never;
@@ -572,13 +592,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar los sitios
-         * @description Con alcance de sitio, solo los sitios del alcance.
+         * Listar las propiedades
+         * @description Con alcance de propiedad, solo las propiedades del alcance.
          */
         get: operations["listSites"];
         put?: never;
         /**
-         * Crear un sitio
+         * Crear una propiedad
          * @description Exige sites.manage con alcance de organización.
          */
         post: operations["createSite"];
@@ -596,13 +616,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Obtener un sitio
-         * @description Un sitio fuera del alcance responde igual que uno inexistente (404).
+         * Obtener una propiedad
+         * @description Una propiedad fuera del alcance responde igual que una inexistente (404).
          */
         get: operations["getSite"];
         /**
-         * Modificar un sitio
-         * @description Un sitio visible pero fuera del alcance de sites.manage responde 403; uno no visible, 404.
+         * Modificar una propiedad
+         * @description Una propiedad visible pero fuera del alcance de sites.manage responde 403; una no visible, 404.
          */
         put: operations["updateSite"];
         post?: never;
@@ -620,7 +640,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar los eventos de acceso de un sitio
+         * Listar los eventos de acceso de una propiedad
          * @description Del más reciente al más antiguo por el instante en que ocurrieron, con filtros opcionales por punto, sujeto y rango [from, to). Páginas de hasta 100 (50 por defecto); nextCursor pide la siguiente.
          */
         get: operations["listAccessEvents"];
@@ -640,14 +660,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar los puntos de acceso de un sitio
+         * Listar los puntos de acceso de una propiedad
          * @description Ordenados por nombre. Con alcance de espacio, solo los que dan acceso a ese espacio o a sus descendientes.
          */
         get: operations["listAccessPoints"];
         put?: never;
         /**
          * Crear un punto de acceso
-         * @description El espacio al que da acceso y el de origen deben ser del mismo sitio; el modo de fallo es obligatorio. Con alcance de espacio, el espacio al que da acceso tiene que estar en el subárbol del alcance.
+         * @description El espacio al que da acceso y el de origen deben ser de la misma propiedad; el modo de fallo es obligatorio. Con alcance de espacio, el espacio al que da acceso tiene que estar en el subárbol del alcance.
          */
         post: operations["createAccessPoint"];
         delete?: never;
@@ -664,14 +684,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar las credenciales de un sitio
+         * Listar las credenciales de una propiedad
          * @description Opcionalmente, solo las de un sujeto. Sin el valor ni su hash.
          */
         get: operations["listCredentials"];
         put?: never;
         /**
          * Registrar una credencial
-         * @description Control RF, tarjeta o PIN de un sujeto del sitio. Se guarda solo el HMAC del valor con la clave del sitio; el valor no se devuelve nunca.
+         * @description Control RF, tarjeta o PIN de un sujeto de la propiedad. Se guarda solo el HMAC del valor con la clave de la propiedad; el valor no se devuelve nunca.
          */
         post: operations["createCredential"];
         delete?: never;
@@ -688,7 +708,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar los dispositivos de un sitio
+         * Listar los dispositivos de una propiedad
          * @description Ordenados por nombre, con su estado, sus puntos de acceso, el último contacto y las versiones.
          */
         get: operations["listDevices"];
@@ -712,14 +732,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar los otorgamientos de un sitio
+         * Listar los otorgamientos de una propiedad
          * @description Opcionalmente, solo los de un sujeto.
          */
         get: operations["listGrants"];
         put?: never;
         /**
          * Crear un otorgamiento
-         * @description Sujeto, destino y horario tienen que ser del sitio. El máximo de usos solo vale para permisos.
+         * @description Sujeto, destino y horario tienen que ser de la propiedad. El máximo de usos solo vale para permisos.
          */
         post: operations["createGrant"];
         delete?: never;
@@ -735,7 +755,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Listar los horarios de un sitio */
+        /** Listar los horarios de una propiedad */
         get: operations["listSchedules"];
         put?: never;
         /**
@@ -757,14 +777,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar los espacios de un sitio
+         * Listar los espacios de una propiedad
          * @description En orden de árbol: cada espacio después de su padre y los hermanos por nombre. Con alcance de espacio, solo ese espacio y sus descendientes.
          */
         get: operations["listSpaces"];
         put?: never;
         /**
          * Crear un espacio
-         * @description Sin padre es la raíz del sitio y debe ser de tipo site; un sitio tiene una sola raíz. Con alcance de espacio, el padre tiene que estar en el subárbol del alcance.
+         * @description Sin padre es la raíz de la propiedad y debe ser de tipo site; una propiedad tiene una sola raíz. Con alcance de espacio, el padre tiene que estar en el subárbol del alcance.
          */
         post: operations["createSpace"];
         delete?: never;
@@ -781,14 +801,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar los sujetos de un sitio
-         * @description Ordenados por alias.
+         * Listar los sujetos de una propiedad
+         * @description Ordenados por apellidos y nombres de su persona, con su resumen (nombre y documento). Los sujetos anteriores al padrón llegan con recordComplete en falso y sin persona, al final.
          */
         get: operations["listSubjects"];
         put?: never;
         /**
-         * Registrar un sujeto
-         * @description Persona o anónimo, con un alias. No se cargan datos personales.
+         * Registrar un sujeto con su persona
+         * @description Exige además people.manage. Si el documento ya está en el padrón, vincula a esa persona y actualiza su ficha con lo enviado; si esa persona ya tiene un sujeto en la propiedad, 409 person_already_in_site.
          */
         post: operations["createSubject"];
         delete?: never;
@@ -811,7 +831,7 @@ export interface paths {
         get: operations["getSpace"];
         /**
          * Modificar un espacio
-         * @description Cambia nombre, tipo y marca de espacio común; el sitio y el padre no cambian.
+         * @description Cambia nombre, tipo y marca de espacio común; la propiedad y el padre no cambian.
          */
         put: operations["updateSpace"];
         post?: never;
@@ -854,14 +874,41 @@ export interface paths {
         };
         /** Obtener un sujeto */
         get: operations["getSubject"];
-        /** Modificar un sujeto */
+        /**
+         * Cambiar el alias de un sujeto
+         * @description Sin alias, el sujeto se muestra como "Apellidos, Nombres" de su persona.
+         */
         put: operations["updateSubject"];
         post?: never;
         /**
          * Eliminar un sujeto
-         * @description Solo sin credenciales ni otorgamientos (409 subject_in_use).
+         * @description Solo sin credenciales ni otorgamientos (409 subject_in_use). La persona queda en el padrón.
          */
         delete: operations["deleteSubject"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subjects/{id}/person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Leer la ficha de la persona de un sujeto
+         * @description Ficha completa, auditada. 404 si el sujeto no existe en la organización activa o todavía no tiene ficha.
+         */
+        get: operations["getSubjectPerson"];
+        /**
+         * Completar o corregir la ficha de la persona de un sujeto
+         * @description La corrección vale para la persona en toda la plataforma. Si el documento pasa a ser el de otra persona, 409 person_document_in_use. Para un sujeto sin ficha, la completa (y reutiliza la persona si el documento ya existe; 409 person_already_in_site si esa persona ya tiene otro sujeto en la propiedad).
+         */
+        put: operations["saveSubjectPerson"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -945,6 +992,16 @@ export interface components {
             toSpaceId: null | string;
             /** @enum {null|string} */
             type: "door" | "gate" | "barrier" | "turnstile" | "elevator" | null;
+        };
+        AddressDto: {
+            apartment: null | string;
+            city: null | string;
+            country: null | string;
+            floor: null | string;
+            number: null | string;
+            postalCode: null | string;
+            province: null | string;
+            street: null | string;
         };
         AdministratorInvitationRequest: {
             email: null | string;
@@ -1037,6 +1094,10 @@ export interface components {
             /** @enum {null|string} */
             type: "site" | "building" | "floor" | "unit" | "common_area" | "parking" | "lot" | "zone" | null;
         };
+        CreateSubjectRequest: {
+            alias: null | string;
+            person: null | components["schemas"]["PersonRecordDto"];
+        };
         CredentialDto: {
             /** Format: uuid */
             id: string;
@@ -1122,6 +1183,11 @@ export interface components {
         };
         DeviceRequest: {
             name: null | string;
+        };
+        DocumentKeyDto: {
+            documentNumber: null | string;
+            documentType: null | string;
+            issuingCountry: null | string;
         };
         GrantDto: {
             effect: string;
@@ -1241,6 +1307,20 @@ export interface components {
             /** Format: uuid */
             organizationId: null | string;
             permissions: components["schemas"]["PermissionResponse"][];
+        };
+        PersonRecordDto: {
+            address: null | components["schemas"]["AddressDto"];
+            /** Format: date */
+            birthDate: null | string;
+            documentNumber: null | string;
+            documentType: null | string;
+            email: null | string;
+            firstNames: null | string;
+            issuingCountry: null | string;
+            lastNames: null | string;
+            nationality: null | string;
+            phone: null | string;
+            sex: null | string;
         };
         PolicyCredential: {
             /** Format: int64 */
@@ -1381,16 +1461,21 @@ export interface components {
         };
         SubjectDto: {
             alias: string;
+            customAlias: null | string;
             /** Format: uuid */
             id: string;
             kind: string;
+            person: null | components["schemas"]["SubjectPersonDto"];
+            recordComplete: boolean;
             /** Format: uuid */
             siteId: string;
         };
-        SubjectRequest: {
-            alias: null | string;
-            /** @enum {null|string} */
-            kind: "person" | "anonymous" | null;
+        SubjectPersonDto: {
+            documentNumber: string;
+            documentType: string;
+            firstNames: string;
+            issuingCountry: string;
+            lastNames: string;
         };
         TokenResponse: {
             accessToken: string;
@@ -1417,6 +1502,9 @@ export interface components {
             name: null | string;
             /** @enum {null|string} */
             type: "site" | "building" | "floor" | "unit" | "common_area" | "parking" | "lot" | "zone" | null;
+        };
+        UpdateSubjectRequest: {
+            alias: null | string;
         };
     };
     responses: never;
@@ -3334,6 +3422,84 @@ export interface operations {
             };
         };
     };
+    lookupPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentKeyDto"];
+            };
+        };
+        responses: {
+            /** @description Operación correcta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonRecordDto"];
+                };
+            };
+            /** @description Solicitud inválida: el detalle de cada campo viene en errors. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description El recurso no existe o no es visible para el usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Demasiados intentos; reintentar más tarde (too_many_requests). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Error inesperado; el identificador de correlación sirve para buscarlo en los logs. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     createOrganization: {
         parameters: {
             query?: never;
@@ -4897,7 +5063,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SubjectRequest"];
+                "application/json": components["schemas"]["CreateSubjectRequest"];
             };
         };
         responses: {
@@ -4939,6 +5105,15 @@ export interface operations {
             };
             /** @description El recurso no existe o no es visible para el usuario. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflicto con el estado actual; el código indica cuál. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5287,7 +5462,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SubjectRequest"];
+                "application/json": components["schemas"]["UpdateSubjectRequest"];
             };
         };
         responses: {
@@ -5364,6 +5539,144 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description El recurso no existe o no es visible para el usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflicto con el estado actual; el código indica cuál. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Error inesperado; el identificador de correlación sirve para buscarlo en los logs. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getSubjectPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operación correcta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonRecordDto"];
+                };
+            };
+            /** @description Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description El recurso no existe o no es visible para el usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Error inesperado; el identificador de correlación sirve para buscarlo en los logs. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    saveSubjectPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonRecordDto"];
+            };
+        };
+        responses: {
+            /** @description Operación correcta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubjectDto"];
+                };
+            };
+            /** @description Solicitud inválida: el detalle de cada campo viene en errors. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
             /** @description Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas. */
             401: {

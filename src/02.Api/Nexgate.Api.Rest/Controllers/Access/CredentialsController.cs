@@ -17,7 +17,7 @@ public sealed class CredentialsController(ICredentialService credentials, ICurre
     [HttpGet("sites/{siteId:guid}/credentials")]
     [RequirePermission(Permissions.AccessRead)]
     [EndpointName("listCredentials")]
-    [EndpointSummary("Listar las credenciales de un sitio")]
+    [EndpointSummary("Listar las credenciales de una propiedad")]
     [EndpointDescription("Opcionalmente, solo las de un sujeto. Sin el valor ni su hash.")]
     [ProducesResponseType<List<CredentialDto>>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
@@ -30,8 +30,8 @@ public sealed class CredentialsController(ICredentialService credentials, ICurre
     [RequirePermission(Permissions.AccessManage)]
     [EndpointName("createCredential")]
     [EndpointSummary("Registrar una credencial")]
-    [EndpointDescription("Control RF, tarjeta o PIN de un sujeto del sitio. Se guarda solo el HMAC del valor con la clave del " +
-        "sitio; el valor no se devuelve nunca.")]
+    [EndpointDescription("Control RF, tarjeta o PIN de un sujeto de la propiedad. Se guarda solo el HMAC del valor con la clave de la " +
+        "propiedad; el valor no se devuelve nunca.")]
     [ProducesResponseType<CredentialDto>(StatusCodes.Status201Created)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     [ProblemResponse(StatusCodes.Status409Conflict)]

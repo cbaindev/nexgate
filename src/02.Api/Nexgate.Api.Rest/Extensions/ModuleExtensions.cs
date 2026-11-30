@@ -4,6 +4,7 @@ using Nexgate.Service.Devices;
 using Nexgate.Service.Events;
 using Nexgate.Service.Identity;
 using Nexgate.Service.Occupancy;
+using Nexgate.Service.People;
 using Nexgate.Service.Spaces;
 using Nexgate.Service.Tenancy;
 
@@ -22,6 +23,7 @@ public static class ModuleExtensions
         services.AddTenancyService();
         services.AddIdentityService();
         services.AddSpacesService();
+        services.AddPeopleService();
         services.AddOccupancyService();
         services.AddAccessService();
         services.AddDevicesService();

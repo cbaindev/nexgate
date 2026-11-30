@@ -1,7 +1,7 @@
 # device-provisioning Specification
 
 ## Purpose
-Alta de dispositivos por sitio, código de reclamo, reclamo con certificado de cliente emitido por Nexgate, autenticación mTLS, asignación de puntos de acceso, revocación y aislamiento.
+Alta de dispositivos por propiedad, código de reclamo, reclamo con certificado de cliente emitido por Nexgate, autenticación mTLS, asignación de puntos de acceso, revocación y aislamiento.
 
 ## Requirements
 

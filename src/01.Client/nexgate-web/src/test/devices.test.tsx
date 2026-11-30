@@ -24,12 +24,12 @@ function site() {
 }
 
 const deviceButton = async (name: string) =>
-  within(await screen.findByRole('list', { name: 'Dispositivos del sitio' })).findByRole('button', { name: new RegExp(`^${name}`) })
+  within(await screen.findByRole('list', { name: 'Dispositivos de la propiedad' })).findByRole('button', { name: new RegExp(`^${name}`) })
 const detail = (name: string) => screen.findByRole('heading', { level: 2, name })
 const detailCard = async (name: string) => (await detail(name)).closest('[aria-labelledby="device-detail-title"]') as HTMLElement
 
 describe('Dispositivos', () => {
-  it('ofrece solo los sitios que el permiso de leer dispositivos cubre entero', async () => {
+  it('ofrece solo las propiedades que el permiso de leer dispositivos cubre entero', async () => {
     signedInAs('guard')
     const { site: a } = site()
     const b = fake.addSite('Barrio Las Lomas')
@@ -42,11 +42,11 @@ describe('Dispositivos', () => {
     renderApp('/dispositivos')
 
     expect(await deviceButton('Controlador portón')).toBeInTheDocument()
-    expect(within(screen.getByRole('combobox', { name: 'Sitio' })).getAllByRole('option').map((o) => o.textContent)).toEqual(['Torre Norte'])
+    expect(within(screen.getByRole('combobox', { name: 'Propiedad' })).getAllByRole('option').map((o) => o.textContent)).toEqual(['Torre Norte'])
     expect(fake.requests.some((r) => r.includes(b.id))).toBe(false)
   })
 
-  it('lista los dispositivos del sitio por nombre, con su estado', async () => {
+  it('lista los dispositivos de la propiedad por nombre, con su estado', async () => {
     signedInAs('administrator')
     const { site: s } = site()
     fake.addDevice(s.id, 'Portería', { status: 'revoked' })
@@ -54,7 +54,7 @@ describe('Dispositivos', () => {
     fake.addDevice(s.id, 'Cochera')
     renderApp('/dispositivos')
 
-    const list = await screen.findByRole('list', { name: 'Dispositivos del sitio' })
+    const list = await screen.findByRole('list', { name: 'Dispositivos de la propiedad' })
     await within(list).findByRole('button', { name: /Cochera/ })
     expect(within(list).getAllByRole('button').map((b) => b.textContent)).toEqual(['CocheraActivo', 'HallPendiente', 'PorteríaRevocado'])
   })
@@ -70,7 +70,7 @@ describe('Dispositivos', () => {
       certificateExpiresAt: '2027-11-23T15:00:00Z',
       accessPointIds: [gate.id],
     })
-    renderApp(`/dispositivos?sitio=${s.id}&dispositivo=${device.id}`)
+    renderApp(`/dispositivos?propiedad=${s.id}&dispositivo=${device.id}`)
 
     const card = await detailCard('Controlador portón')
     expect(within(card).getByText('En línea')).toBeInTheDocument()
@@ -86,7 +86,7 @@ describe('Dispositivos', () => {
     signedInAs('administrator')
     const { site: s } = site()
     const device = fake.addDevice(s.id, 'Hall', { lastSeenAt: minutesAgo(60), reportedPolicyVersion: 2, policyVersion: 2 })
-    renderApp(`/dispositivos?sitio=${s.id}&dispositivo=${device.id}`)
+    renderApp(`/dispositivos?propiedad=${s.id}&dispositivo=${device.id}`)
 
     const card = await detailCard('Hall')
     expect(within(card).getByText('Sin contacto')).toBeInTheDocument()
@@ -98,7 +98,7 @@ describe('Dispositivos', () => {
     signedInAs('administrator')
     const { site: s } = site()
     const device = fake.addDevice(s.id, 'Hall', { certificateExpiresAt: daysFromNow(10) })
-    renderApp(`/dispositivos?sitio=${s.id}&dispositivo=${device.id}`)
+    renderApp(`/dispositivos?propiedad=${s.id}&dispositivo=${device.id}`)
 
     const card = await detailCard('Hall')
     expect(within(card).getByText(/El certificado vence el/)).toBeInTheDocument()
@@ -108,7 +108,7 @@ describe('Dispositivos', () => {
     signedInAs('administrator')
     const { site: s, gate, hall } = site()
     const device = fake.addDevice(s.id, 'Controlador central')
-    const { user } = renderApp(`/dispositivos?sitio=${s.id}&dispositivo=${device.id}`)
+    const { user } = renderApp(`/dispositivos?propiedad=${s.id}&dispositivo=${device.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Puertas' }))
     const form = screen.getByRole('form', { name: 'Puertas de Controlador central' })
@@ -126,7 +126,7 @@ describe('Dispositivos', () => {
     const { site: s, gate } = site()
     fake.addDevice(s.id, 'Controlador portón', { accessPointIds: [gate.id] })
     const device = fake.addDevice(s.id, 'Controlador hall')
-    const { user } = renderApp(`/dispositivos?sitio=${s.id}&dispositivo=${device.id}`)
+    const { user } = renderApp(`/dispositivos?propiedad=${s.id}&dispositivo=${device.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Puertas' }))
     const form = screen.getByRole('form', { name: 'Puertas de Controlador hall' })
@@ -140,7 +140,7 @@ describe('Dispositivos', () => {
     signedInAs('administrator')
     const { site: s } = site()
     const device = fake.addDevice(s.id, 'Hall', { lastSeenAt: minutesAgo(1) })
-    const { user } = renderApp(`/dispositivos?sitio=${s.id}&dispositivo=${device.id}`)
+    const { user } = renderApp(`/dispositivos?propiedad=${s.id}&dispositivo=${device.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Revocar' }))
     const dialog = screen.getByRole('alertdialog', { name: '¿Revocar Hall?' })
@@ -157,7 +157,7 @@ describe('Dispositivos', () => {
     signedInAs('guard')
     const { site: s } = site()
     const device = fake.addDevice(s.id, 'Hall')
-    renderApp(`/dispositivos?sitio=${s.id}&dispositivo=${device.id}`)
+    renderApp(`/dispositivos?propiedad=${s.id}&dispositivo=${device.id}`)
 
     expect(await detail('Hall')).toBeInTheDocument()
     for (const name of ['Nuevo dispositivo', 'Puertas', 'Renombrar', 'Código nuevo', 'Revocar', 'Eliminar Hall']) {
@@ -209,7 +209,7 @@ describe('Código de reclamo', () => {
     signedInAs('administrator')
     const { site: s } = site()
     const device = fake.addDevice(s.id, 'Hall')
-    const { user } = renderApp(`/dispositivos?sitio=${s.id}&dispositivo=${device.id}`)
+    const { user } = renderApp(`/dispositivos?propiedad=${s.id}&dispositivo=${device.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Código nuevo' }))
     const confirm = screen.getByRole('alertdialog', { name: '¿Generar un código nuevo para Hall?' })

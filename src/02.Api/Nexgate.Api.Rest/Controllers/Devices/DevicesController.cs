@@ -20,7 +20,7 @@ public sealed class DevicesController(IDeviceService devices, ICurrentPermission
     [HttpGet("sites/{siteId:guid}/devices")]
     [RequirePermission(Permissions.DevicesRead)]
     [EndpointName("listDevices")]
-    [EndpointSummary("Listar los dispositivos de un sitio")]
+    [EndpointSummary("Listar los dispositivos de una propiedad")]
     [EndpointDescription("Ordenados por nombre, con su estado, sus puntos de acceso, el último contacto y las versiones.")]
     [ProducesResponseType<List<DeviceDto>>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
@@ -66,7 +66,7 @@ public sealed class DevicesController(IDeviceService devices, ICurrentPermission
     [RequirePermission(Permissions.DevicesManage)]
     [EndpointName("assignDeviceAccessPoints")]
     [EndpointSummary("Asignar los puntos de acceso que controla un dispositivo")]
-    [EndpointDescription("Reemplaza el conjunto: puntos del sitio del dispositivo que no controle otro dispositivo " +
+    [EndpointDescription("Reemplaza el conjunto: puntos de la propiedad del dispositivo que no controle otro dispositivo " +
         "(409 access_point_assigned).")]
     [ProducesResponseType<DeviceDto>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]

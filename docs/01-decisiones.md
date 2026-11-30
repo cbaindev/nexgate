@@ -9,8 +9,8 @@ Registro de decisiones tomadas durante la fase de definición (2026-11-06). Cada
 | ID | Decisión |
 |---|---|
 | D-01 | Primer alcance: edificios de Córdoba. El modelo es genérico para countries, barrios cerrados, empresas y casas. |
-| D-02 | Dos niveles de multitenancy: **Organización** (cuenta que contrata y es el límite de aislamiento y facturación) → **Sitio** (edificio, country, empresa o casa). |
-| D-03 | Los roles se asignan por **alcance**: Usuario + Rol + Alcance (organización, sitio o espacio). |
+| D-02 | Dos niveles de multitenancy: **Organización** (cuenta que contrata y es el límite de aislamiento y facturación) → **Sitio** (edificio, country, empresa o casa). En la interfaz y la documentación se llama **Propiedad** (D-37). |
+| D-03 | Los roles se asignan por **alcance**: Usuario + Rol + Alcance (organización, propiedad o espacio). |
 | D-04 | Un usuario puede tener membresía en varias organizaciones (selector de organización al ingresar). La delegación entre organizaciones queda para después. |
 | D-05 | Una sola aplicación y un solo panel con vistas según rol: administrador, guardia, residente o empleado. |
 
@@ -28,7 +28,7 @@ Registro de decisiones tomadas durante la fase de definición (2026-11-06). Cada
 | ID | Decisión |
 |---|---|
 | D-10 | Con el espacio alquilado, el que invita es el **inquilino**. |
-| D-11 | El propietario conserva acceso al sitio según una **plantilla de acceso por rol de ocupación**, configurable por sitio con un valor por defecto: acceso al sitio y zonas comunes, sin la puerta de la unidad y sin derecho a invitar mientras haya inquilino activo. |
+| D-11 | El propietario conserva acceso a la propiedad según una **plantilla de acceso por rol de ocupación**, configurable por propiedad con un valor por defecto: acceso a la propiedad y zonas comunes, sin la puerta de la unidad y sin derecho a invitar mientras haya inquilino activo. |
 | D-12 | Si el propietario necesita entrar a la unidad alquilada, pide un acceso temporal que el inquilino aprueba desde la app. |
 
 ### Permisos, invitados y presencia
@@ -41,18 +41,18 @@ Registro de decisiones tomadas durante la fase de definición (2026-11-06). Cada
 | D-16 | Visita sin aviso: si hay guardia, este crea un acceso temporal y avisa al owner. Si no hay guardia, el owner crea un permiso temporal desde la app (QR de un solo uso sin documento). |
 | D-17 | Control de presencia solo en zonas con lector de entrada y de salida. Modo suave por defecto, modo duro opcional por zona. El estado de presencia caduca solo. Sin conexión, se degrada a suave. |
 | D-18 | Si un invitado no salió al vencer su permiso, **no se alerta al guardia**: se genera una **Novedad** en el módulo de administración, con estado y trazabilidad. |
-| D-19 | La morosidad puede restringir el acceso a **espacios comunes** (opción por zona). Nunca restringe la puerta de la unidad ni el acceso principal al sitio. En V1 el estado lo carga el administrador a mano. |
+| D-19 | La morosidad puede restringir el acceso a **espacios comunes** (opción por zona). Nunca restringe la puerta de la unidad ni el acceso principal a la propiedad. En V1 el estado lo carga el administrador a mano. |
 | D-20 | La facturación se define más adelante. |
 
 ### Privacidad
 
 | ID | Decisión |
 |---|---|
-| D-21 | **Padrón único** de personas por documento o pasaporte para toda la plataforma. La clave es tipo de documento + país emisor + número, con hash HMAC para búsqueda y dato real cifrado. |
-| D-22 | Cada tenant ve solo **Sujetos** locales. La relación con el padrón es opaca. Nadie consulta el padrón: el owner carga el nombre que conoce y el sistema vincula en silencio, sin devolver datos de la persona existente. |
+| D-21 | **Padrón único** de personas por documento o pasaporte para toda la plataforma. La clave es tipo de documento + país emisor + número, con hash HMAC para búsqueda. Guarda la **ficha completa** de cada persona (D-36), cifrada. |
+| D-22 | ~~Cada tenant ve solo Sujetos locales y la relación con el padrón es opaca, sin consultas ni datos devueltos.~~ **Reemplazada por D-36** (23/11/2026): las organizaciones que tienen un sujeto vinculado a una persona ven y corrigen su ficha, y quien gestiona personas puede buscarla por documento. No hay anti-enumeración: la búsqueda está limitada por usuario y auditada, y nunca dice en qué otras organizaciones está la persona. |
 | D-23 | Cada owner tiene su **libreta de contactos frecuentes** (alias, teléfono, plantilla de horarios). |
-| D-24 | El administrador ve las unidades pero **no los datos personales de los invitados**. Los eventos de invitados se muestran con identificador seudónimo. |
-| D-25 | Los invitados temporales (delivery, service) son anónimos y no entran al padrón. Los menores o personas sin documento se cargan como "sin documento" y tampoco entran al padrón global. |
+| D-24 | ~~El administrador no ve los datos personales de los invitados.~~ **Reemplazada por D-36** (23/11/2026): el administrador ve la ficha completa de todas las personas de sus propiedades, también invitados. El guardia ve solo nombre y documento. |
+| D-25 | ~~Los invitados temporales son anónimos y no entran al padrón.~~ **Modificada por D-36** (23/11/2026): todos se registran con su ficha, también invitados y entregas. Sigue pendiente cómo cargar menores o personas sin documento. |
 | D-26 | Retención configurable por organización, con un valor por defecto corto para invitados y anonimización automática. |
 
 ### Tecnología
@@ -68,13 +68,18 @@ Registro de decisiones tomadas durante la fase de definición (2026-11-06). Cada
 | D-33 | API REST con **controllers** (`[ApiController]`) en `Nexgate.Api.Rest/Controllers/<Modulo>`, versionada por segmento de URL (`api/v{version}`), en lugar de Minimal API. Los controllers solo usan los contratos públicos de los módulos. |
 | D-34 | El contrato entre el frontend y el backend es el **documento OpenAPI** de la API, versionado en el repositorio y verificado por las pruebas. El frontend se comunica a través de un cliente o proxy generado desde ese documento. (En `add-openapi-contract` figura como D-32; se renumeró al integrar las ramas en `integrate-modules-into-layers`.) |
 | D-35 | Cada dispositivo se identifica con un **certificado de cliente (mTLS)** emitido por una autoridad de certificación propia de Nexgate al reclamarlo con el código de la caja. La clave privada nunca sale del dispositivo; el backend acepta solo el certificado vigente de un dispositivo activo, así revocar o volver a reclamar lo invalida al instante, sin listas de revocación. Las políticas van firmadas con una clave aparte (ECDSA P-256). Se descartó el token secreto por dispositivo. |
+| D-36 | **Ficha completa en un padrón global compartido** (pedido del usuario, 23/11/2026). Toda persona que pasa por una puerta se registra con los datos de su documento: tipo (DNI, pasaporte o documento extranjero), país emisor y número; apellidos y nombres por separado; fecha de nacimiento; sexo (F, M o X); nacionalidad; teléfono; correo y domicilio. La ficha es una sola para toda la plataforma: cada organización con un sujeto vinculado la ve y la corrige, y la corrección vale en todas. Se guarda cifrada (AES-256-GCM), cada lectura, búsqueda, alta y corrección se audita, y los datos personales nunca van a logs. El guardia ve solo nombre y documento. Reemplaza D-22 y D-24 y modifica D-25. Requiere revisión legal antes del piloto (ver [06](06-privacidad-y-legal.md)). |
+| D-37 | **"Sitio" pasa a llamarse "Propiedad"** en la interfaz y la documentación (pedido del usuario, 29/11/2026): se entiende igual para un edificio, un country, una empresa o una casa. En el código y la API sigue siendo `Site`: en inglés es el término habitual de control de acceso y `Property` choca con las propiedades de C#. |
+| D-38 | **El espacio raíz es la propiedad** (pedido del usuario, 29/11/2026): al crear una propiedad se crea sola su raíz, con el mismo nombre; al renombrarla se renombra la raíz y al eliminarla se elimina con ella. Nadie crea, renombra ni elimina la raíz a mano. |
+| D-39 | **Navegación centrada en la propiedad** (pedido del usuario, 29/11/2026): se entra a una propiedad desde la lista y adentro están sus secciones (espacios y puertas, accesos, dispositivos, eventos). Reemplaza el selector de sitio que pedía cada sección. Lo que es de la organización (propiedades, miembros) queda afuera. |
+| D-40 | **Métodos de ingreso** (pedido del usuario, 29/11/2026): las credenciales son un solo concepto con un tipo por método, pensado para cubrir todas las opciones de ingreso: tarjeta o llavero, control RF, PIN, número de documento, QR, celular (BLE), huella y rostro. El número de documento entra primero, ligado al padrón (D-36). Huella y rostro van en un cambio propio: son datos sensibles, necesitan consentimiento expreso, revisión legal y elegir los lectores, y la plantilla biométrica se guarda cifrada, no sale del ámbito de los lectores y nunca va a logs. |
 
 ## Preguntas abiertas
 
 | ID | Pregunta | Propuesta |
 |---|---|---|
 | Q-01 | ¿Retención exacta de eventos e invitados? | Configurable por organización. Defaults a definir con el abogado. |
-| Q-02 | ¿Modelo de cobro (por puerta, unidad o sitio)? | Diferido. Contar entidades desde el día uno para poder decidir con datos. |
+| Q-02 | ¿Modelo de cobro (por puerta, unidad o propiedad)? | Diferido. Contar entidades desde el día uno para poder decidir con datos. |
 | Q-03 | ¿Forma jurídica del producto (SAS) y responsable del padrón? | Definir antes del piloto. |
 | Q-04 | ¿Idioma del código? | **Resuelta** (aplicada en `add-solution-foundation`): identificadores y código en inglés, interfaz y documentación en español, i18n desde el inicio. |
 | Q-05 | ¿Edificio piloto y cantidad de puertas? | Conseguir uno cercano para validar hardware y flujos. |

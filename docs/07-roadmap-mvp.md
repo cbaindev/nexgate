@@ -15,7 +15,7 @@
 
 - Backend mínimo: Tenancy, Identity, Spaces, Devices, Events.
 - Un dispositivo conectado por MQTT, con política compilada simple y eventos.
-- Panel mínimo: alta de sitio, espacios, puertas, credenciales y ver eventos.
+- Panel mínimo: alta de propiedad, espacios, puertas, credenciales y ver eventos.
 - Pruebas de corte de internet y de energía.
 
 **Salida:** una puerta real que abre por credencial gestionada desde la nube y sigue funcionando sin internet.

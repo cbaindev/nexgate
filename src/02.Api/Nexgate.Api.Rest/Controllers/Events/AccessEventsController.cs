@@ -28,7 +28,7 @@ public sealed class AccessEventsController(IAccessEventService events, ICurrentP
     [HttpGet("sites/{siteId:guid}/access-events")]
     [RequirePermission(Permissions.EventsRead)]
     [EndpointName("listAccessEvents")]
-    [EndpointSummary("Listar los eventos de acceso de un sitio")]
+    [EndpointSummary("Listar los eventos de acceso de una propiedad")]
     [EndpointDescription("Del más reciente al más antiguo por el instante en que ocurrieron, con filtros opcionales por punto, " +
         "sujeto y rango [from, to). Páginas de hasta 100 (50 por defecto); nextCursor pide la siguiente.")]
     [ProducesResponseType<AccessEventPage>(StatusCodes.Status200OK)]

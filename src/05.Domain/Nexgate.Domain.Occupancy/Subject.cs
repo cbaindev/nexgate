@@ -36,8 +36,8 @@ public static class SubjectKinds
 }
 
 /// <summary>
-/// Representación local de alguien en un sitio (docs/02). Registro mínimo de add-access-evaluator: sin datos personales
-/// ni vínculo con el padrón, que llegan con add-people-registry.
+/// Representación local de alguien en un sitio (docs/02). No guarda datos personales: la persona vive en el padrón de
+/// People (add-people-registry). El alias es opcional; vacío significa "mostrar Apellidos, Nombres de la persona".
 /// </summary>
 public sealed class Subject
 {
@@ -53,8 +53,10 @@ public sealed class Subject
 
     public Guid SiteId { get; private set; }
 
+    /// <summary>Todo sujeto nuevo es una persona; <see cref="SubjectKind.Anonymous"/> queda solo en sujetos anteriores al padrón.</summary>
     public SubjectKind Kind { get; private set; }
 
+    /// <summary>Alias elegido, o vacío.</summary>
     public string Alias { get; private set; }
 
     public Guid CreatedBy { get; private set; }
@@ -63,37 +65,26 @@ public sealed class Subject
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    public static Subject Create(Guid siteId, SubjectKind kind, string alias, Guid createdBy, DateTimeOffset now)
+    public static Subject Create(Guid siteId, string? alias, Guid createdBy, DateTimeOffset now)
     {
         if (siteId == Guid.Empty)
         {
-            throw new DomainValidationException(nameof(SiteId), "El sujeto debe pertenecer a un sitio.");
+            throw new DomainValidationException(nameof(SiteId), "El sujeto debe pertenecer a una propiedad.");
         }
 
-        var subject = new Subject { Id = Guid.CreateVersion7(now), SiteId = siteId, CreatedBy = createdBy, CreatedAt = now };
-        subject.Update(kind, alias, now);
+        var subject = new Subject { Id = Guid.CreateVersion7(now), SiteId = siteId, Kind = SubjectKind.Person, CreatedBy = createdBy, CreatedAt = now };
+        subject.Rename(alias, now);
         return subject;
     }
 
-    public void Update(SubjectKind kind, string alias, DateTimeOffset now)
+    public void Rename(string? alias, DateTimeOffset now)
     {
-        if (!Enum.IsDefined(kind))
-        {
-            throw new DomainValidationException(nameof(Kind), "Tipo de sujeto inválido.");
-        }
-
-        var trimmed = alias?.Trim();
-        if (string.IsNullOrEmpty(trimmed))
-        {
-            throw new DomainValidationException(nameof(Alias), "El alias es obligatorio.");
-        }
-
+        var trimmed = alias?.Trim() ?? string.Empty;
         if (trimmed.Length > SubjectLimits.AliasMaxLength)
         {
             throw new DomainValidationException(nameof(Alias), $"El alias no puede superar {SubjectLimits.AliasMaxLength} caracteres.");
         }
 
-        Kind = kind;
         Alias = trimmed;
         UpdatedAt = now;
     }

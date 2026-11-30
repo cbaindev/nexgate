@@ -28,7 +28,7 @@ public static class OpenApiSetup
         ["Invitations"] = "Invitaciones a la organización activa y su aceptación.",
         ["Members"] = "Miembros de la organización activa y sus roles por alcance.",
         ["Organization"] = "Organización activa.",
-        ["Sites"] = "Sitios de la organización activa.",
+        ["Sites"] = "Propiedades de la organización activa.",
         ["Platform"] = "Operaciones del operador de plataforma."
     };
 

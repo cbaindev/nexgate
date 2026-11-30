@@ -26,13 +26,19 @@ SPA progresiva (PWA) de Nexgate (D-29): una sola aplicación web, instalable, co
   - Las renovaciones van de a una, también entre pestañas (Web Locks): el servidor revoca la sesión si ve dos veces el mismo token de renovación.
   - Cambiar de organización es renovar con `organizationId` y vacía toda la caché de datos.
 - **Navegación** (`src/app/sections.ts`): una tabla única de secciones con el permiso que exige cada una. De ahí salen el menú lateral, el menú inferior en celular y las rutas. Una sección sin permiso muestra "sin permiso" sin pedir datos. Es solo presentación: el servidor verifica cada operación.
-- **Pantallas** en `src/features/<sección>`, con sus consultas de TanStack Query. Las claves empiezan por `['org', organizationId]`; las de un sitio, por `['org', organizationId, 'sites', siteId]`, así invalidar el sitio refresca todo lo suyo.
-- **Secciones por sitio** (cambio `add-spaces-screens`):
-  - `src/components/site-picker` tiene `useSelectedSite()`, `SitePicker` (el desplegable del encabezado) y `SiteGate` (carga, error, sin sitios, elegir uno o sitio no disponible).
-  - El sitio elegido va en la dirección (`?sitio=`) y se elige solo cuando hay uno. Lo que se elige dentro del sitio también va en la dirección: en espacios, `?espacio=` y `?vista=puertas`.
-  - `useSelectedSite({ permission })` ofrece solo los sitios que ese permiso cubre entero. Accesos pasa `access.read`, porque un alcance de espacio no da acceso a esos datos y la API respondería 404.
-- **Hora del sitio** (`src/lib/zoned-time.ts`): las fechas y horas se cargan y se muestran en la zona horaria del sitio, no en la del navegador (`toSiteInstant`, `toSiteLocal` y `formatSiteDateTime`, solo con `Intl`). Las pruebas corren con `TZ=Asia/Tokyo` para que nada dependa de la zona del proceso.
+- **Pantallas** en `src/features/<sección>`, con sus consultas de TanStack Query. Las claves empiezan por `['org', organizationId]`; las de una propiedad, por `['org', organizationId, 'sites', siteId]`, así invalidar la propiedad refresca todo lo suyo.
+- **Secciones por propiedad** (cambio `add-spaces-screens`):
+  - `src/components/site-picker` tiene `useSelectedSite()`, `SitePicker` (el desplegable del encabezado) y `SiteGate` (carga, error, sin propiedades, elegir una o propiedad no disponible).
+  - La propiedad elegida va en la dirección (`?propiedad=`) y se elige sola cuando hay una. Lo que se elige dentro de la propiedad también va en la dirección: en espacios, `?espacio=` y `?vista=puertas`.
+  - `useSelectedSite({ permission })` ofrece solo las propiedades que ese permiso cubre entero. Accesos pasa `access.read`, porque un alcance de espacio no da acceso a esos datos y la API respondería 404.
+- **Hora de la propiedad** (`src/lib/zoned-time.ts`): las fechas y horas se cargan y se muestran en la zona horaria de la propiedad, no en la del navegador (`toSiteInstant`, `toSiteLocal` y `formatSiteDateTime`, solo con `Intl`). Las pruebas corren con `TZ=Asia/Tokyo` para que nada dependa de la zona del proceso.
 - **Valor de las credenciales**: se escribe una sola vez, vive solo en el estado del formulario y se descarta al guardar. Nunca va a la dirección, al navegador, a una clave de consulta ni a la consola. Lo mismo vale para el valor de la prueba de acceso.
+- **Ficha de la persona** (cambio `add-people-registry`, `src/features/access/PersonForm.tsx` y `person.ts`):
+  - Un solo formulario en cuatro secciones (documento, persona, contacto y domicilio) para el alta, para completar la ficha de un sujeto viejo y para corregirla. Valida con las mismas reglas que la API.
+  - Los países salen de `src/lib/country-codes.ts` (la misma lista ISO que la API) con el nombre en español de `Intl.DisplayNames`.
+  - Al salir del número de documento busca a la persona en el padrón (`people/lookup`) y, si existe, completa el formulario.
+  - La ficha completa se pide solo con `people.read` y vive en la caché en memoria sin conservarse (`gcTime: 0`). Como el valor de las credenciales, nunca va a la dirección, al navegador ni a la consola.
+  - La lista, los eventos y los encabezados muestran "Apellidos, Nombres" (`subjectName`); un sujeto sin ficha se muestra por su alias.
 - **Código de reclamo de un dispositivo** (`src/features/devices/ClaimCodeDialog.tsx`):
   - Se muestra una sola vez, en texto y en QR (`src/components/ui/qr-code.tsx`, con `uqr`), y se descarta al cerrar el diálogo.
   - Nunca va a la caché de consultas, a la dirección ni al navegador.
@@ -72,6 +78,6 @@ SPA progresiva (PWA) de Nexgate (D-29): una sola aplicación web, instalable, co
 - Una pantalla nueva:
   - Se agrega a `sections.ts` con su grupo y su descripción, y se registra en `App.tsx`.
   - Empieza con `PageHeader`, muestra esqueletos al cargar y un `EmptyState` sin datos, y sus formularios van en un `Sheet`.
-  - Si trabaja dentro de un sitio, usa `useSelectedSite`, `SitePicker` y `SiteGate`.
+  - Si trabaja dentro de una propiedad, usa `useSelectedSite`, `SitePicker` y `SiteGate`.
   - Eliminar pasa por `ConfirmDialog`.
   - Sus textos van a `es.json` y sus pruebas usan la API simulada de `src/test/fakeApi.ts`.

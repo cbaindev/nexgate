@@ -20,7 +20,7 @@ public sealed class GrantsController(IGrantService grants, ICurrentPermissions p
     [HttpGet("sites/{siteId:guid}/grants")]
     [RequirePermission(Permissions.AccessRead)]
     [EndpointName("listGrants")]
-    [EndpointSummary("Listar los otorgamientos de un sitio")]
+    [EndpointSummary("Listar los otorgamientos de una propiedad")]
     [EndpointDescription("Opcionalmente, solo los de un sujeto.")]
     [ProducesResponseType<List<GrantDto>>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
@@ -31,7 +31,7 @@ public sealed class GrantsController(IGrantService grants, ICurrentPermissions p
     [RequirePermission(Permissions.AccessManage)]
     [EndpointName("createGrant")]
     [EndpointSummary("Crear un otorgamiento")]
-    [EndpointDescription("Sujeto, destino y horario tienen que ser del sitio. El máximo de usos solo vale para permisos.")]
+    [EndpointDescription("Sujeto, destino y horario tienen que ser de la propiedad. El máximo de usos solo vale para permisos.")]
     [ProducesResponseType<GrantDto>(StatusCodes.Status201Created)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<IResult> Create(Guid siteId, CreateGrantRequest request, CancellationToken ct) =>

@@ -36,7 +36,7 @@ public sealed class MembersController(IMemberService members, RequestContext con
     [RequirePermission(Permissions.MembersManage, AtOrganization = true)]
     [EndpointName("assignRole")]
     [EndpointSummary("Asignar un rol a un miembro")]
-    [EndpointDescription("Rol con alcance de organización, de un sitio o de un espacio (con su subárbol), con vigencia opcional.")]
+    [EndpointDescription("Rol con alcance de organización, de una propiedad o de un espacio (con su subárbol), con vigencia opcional.")]
     [ProducesResponseType<RoleAssignmentResponse>(StatusCodes.Status201Created)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     [ProblemResponse(StatusCodes.Status409Conflict)]

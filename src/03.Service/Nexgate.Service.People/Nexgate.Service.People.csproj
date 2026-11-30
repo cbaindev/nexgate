@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.14" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nexgate.Test.Api" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nexgate.Service.People.Contracts\Nexgate.Service.People.Contracts.csproj" />
+    <ProjectReference Include="..\..\04.Data\Nexgate.Data.People\Nexgate.Data.People.csproj" />
+    <ProjectReference Include="..\..\05.Domain\Nexgate.Domain.People\Nexgate.Domain.People.csproj" />
+    <ProjectReference Include="..\..\06.Common\Nexgate.Common.BuildingBlocks\Nexgate.Common.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+</Project>

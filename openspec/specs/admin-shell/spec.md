@@ -1,7 +1,7 @@
 # admin-shell Specification
 
 ## Purpose
-Aplicación web progresiva de Nexgate: sesión con cookie httpOnly, organización activa, navegación por permisos, cliente generado del contrato, presentación de errores, interfaz en español, sistema de diseño y tema, selector de sitio por permiso y las pantallas de sitios, de espacios y puertas, de accesos (personas, credenciales, permisos, horarios y prueba de acceso), de dispositivos (con el código de reclamo) y de eventos.
+Aplicación web progresiva de Nexgate: sesión con cookie httpOnly, organización activa, navegación por permisos, cliente generado del contrato, presentación de errores, interfaz en español, sistema de diseño y tema, selector de propiedad por permiso y las pantallas de propiedades, de espacios y puertas, de accesos (personas, credenciales, permisos, horarios y prueba de acceso), de dispositivos (con el código de reclamo) y de eventos.
 
 ## Requirements
 
@@ -315,19 +315,35 @@ The web application SHALL list the access points of the chosen site with their t
 - **THEN** the application lists the access points without any action to create, modify or delete
 
 ### Requirement: Access screen for subjects
-The web application SHALL list the subjects of the chosen site, SHALL show the credentials and grants of the chosen subject, and SHALL let users who manage access of the whole site maintain subjects, credentials and grants. Dates and times SHALL be entered and shown in the time zone of the site.
+The web application SHALL list the subjects of the chosen site with the name and document of their persons, SHALL show the credentials and grants of the chosen subject and the record of its person according to the permissions of the user, and SHALL let users who manage access and people of the whole site register subjects with the full person record, correct records, and maintain credentials and grants. Dates and times SHALL be entered and shown in the time zone of the site.
 
 #### Scenario: List subjects
 - **WHEN** a user with permission to read access opens the access section of a site
-- **THEN** the application lists the subjects of the site ordered by alias, each with its kind
+- **THEN** the application lists the subjects of the site as "Last names, First names" with their document, ordered by last names, and lets the user filter them by name or document number
 
 #### Scenario: Subject details
 - **WHEN** a user chooses a subject
 - **THEN** the application shows its credentials with their type and whether they are valid, not valid yet or expired, and its grants with the effect, the target with its full path, the schedule, the validity and the remaining uses
 
+#### Scenario: Full person record
+- **WHEN** an administrator registers a subject
+- **THEN** the form asks, in sections, for the document (type, issuing country and number), last names and first names, birth date, sex, nationality, phone, email and address, and marks every missing required field next to it
+
+#### Scenario: Existing person
+- **WHEN** an administrator types a document that is already in the registry
+- **THEN** the form fills in the record of that person, says that the person is already registered and that changes apply to the whole platform, and saving links the subject to that person
+
+#### Scenario: Record by permission
+- **WHEN** an administrator chooses a subject
+- **THEN** the application shows the full record of its person, and a guard sees only the name and document
+
+#### Scenario: Incomplete record
+- **WHEN** a user opens a subject created before the registry existed
+- **THEN** the application marks that its record is incomplete and, to an administrator, offers to complete it
+
 #### Scenario: No personal data
-- **WHEN** an administrator opens the form of a subject
-- **THEN** the form asks only for the kind and the alias, and explains that no document, phone number or email should be entered
+- **WHEN** an administrator opens or saves the record of a person
+- **THEN** no personal data of the record is in the address of the page, the storage of the browser or the console
 
 #### Scenario: Register a credential
 - **WHEN** an administrator registers a card with a value for a subject
@@ -359,7 +375,7 @@ The web application SHALL list the subjects of the chosen site, SHALL show the c
 
 #### Scenario: Read-only users
 - **WHEN** a guard opens the access section
-- **THEN** the application shows the subjects, their credentials and grants and the schedules without any action to create, modify or delete
+- **THEN** the application shows the subjects with name and document, their credentials and grants and the schedules without any action to create, modify or delete
 
 ### Requirement: Schedules screen
 The web application SHALL list the schedules of the chosen site with their windows described in words, and SHALL let users with permission to manage access of the whole site create, modify and delete schedules with an editor of windows by days of the week and start and end times.
@@ -487,3 +503,26 @@ The web application SHALL list the access events of the chosen site from the mos
 #### Scenario: Event recorded offline
 - **WHEN** an event was received more than two minutes after it happened
 - **THEN** the application marks it as recorded without connection
+
+### Requirement: Property naming
+The web application SHALL call a site "propiedad" in every text of its interface, including the navigation, the site selector, empty states, error messages and the type of the root space, SHALL serve the sites section at the address `/propiedades`, and SHALL NOT show the word "sitio" anywhere. Identifiers of the API, such as paths, permissions and error codes, SHALL NOT change.
+
+#### Scenario: Section name
+- **WHEN** a user with permission to read sites looks at the navigation
+- **THEN** the section is called "Propiedades" and opens the address `/propiedades`
+
+#### Scenario: Old address
+- **WHEN** a user opens a saved address under `/sitios`
+- **THEN** the application shows the properties section at `/propiedades`, keeping the rest of the address
+
+#### Scenario: Chosen property in the address
+- **WHEN** a user chooses a property in a section that works inside a site
+- **THEN** the address carries it in the parameter `propiedad`
+
+#### Scenario: Root space type
+- **WHEN** a user looks at the root space of a site in the space tree
+- **THEN** its type is shown as "Propiedad"
+
+#### Scenario: Catalog without the old name
+- **WHEN** the verification of the web application runs
+- **THEN** it fails if a text of the Spanish catalog contains the word "sitio"

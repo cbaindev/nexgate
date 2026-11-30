@@ -44,7 +44,13 @@ describe('Catálogo de textos', () => {
     const keys = [
       ...['site', 'building', 'floor', 'unit', 'common_area', 'parking', 'lot', 'zone'].map((v) => `spaces.types.${v}`),
       ...['door', 'gate', 'barrier', 'turnstile', 'elevator'].map((v) => `spaces.points.types.${v}`),
-      ...['person', 'anonymous'].map((v) => `access.subjects.kinds.${v}`),
+      ...['dni', 'passport', 'foreign_id'].map((v) => `access.person.documentTypes.${v}`),
+      ...['dni', 'passport', 'foreign_id'].map((v) => `access.person.documentShort.${v}`),
+      ...['dni', 'passport', 'foreign_id'].map((v) => `access.person.numberHints.${v}`),
+      ...['F', 'M', 'X'].map((v) => `access.person.sexes.${v}`),
+      ...['create', 'complete', 'correct'].map((v) => `access.person.titles.${v}`),
+      ...['create', 'complete', 'correct'].map((v) => `access.person.descriptions.${v}`),
+      ...['required', 'dni', 'otherDocument', 'country', 'birthDate', 'phone', 'email'].map((v) => `access.person.errors.${v}`),
       ...['card', 'rf', 'pin'].map((v) => `access.credentials.types.${v}`),
       ...['allow', 'deny'].map((v) => `access.grants.effects.${v}`),
       ...['allowed', 'no_permission', 'explicit_deny', 'credential_invalid'].map((v) => `access.test.reasons.${v}`),
@@ -53,10 +59,17 @@ describe('Catálogo de textos', () => {
     expect(keys.filter((key) => !has(key))).toEqual([])
   })
 
-  it('tiene el nombre de cada tipo de sitio', () => {
+  it('tiene el nombre de cada tipo de propiedad', () => {
     for (const type of ['building', 'gated_community', 'company', 'house']) {
       expect(has(`sites.types.${type}`)).toBe(true)
     }
+  })
+
+  it('no usa el nombre viejo "sitio" (D-37)', () => {
+    const texts = (node: unknown): string[] =>
+      typeof node === 'string' ? [node] : Object.values(node as Record<string, unknown>).flatMap(texts)
+
+    expect(texts(es).filter((text) => /\bsitios?\b/i.test(text))).toEqual([])
   })
 })
 
@@ -67,7 +80,7 @@ describe('Traductor de errores', () => {
     [new ApiError(0), 'Sin conexión con el servidor.'],
     [new ApiError(403), 'No tenés permiso para esta operación.'],
     [new ApiError(404), 'No encontramos lo que buscabas.'],
-    [new ApiError(409, { title: 'Ya hay un sitio con ese nombre.' }), 'Ya hay un sitio con ese nombre.'],
+    [new ApiError(409, { title: 'Ya hay una propiedad con ese nombre.' }), 'Ya hay una propiedad con ese nombre.'],
     [new ApiError(429), 'Demasiados intentos. Probá de nuevo en un minuto.'],
     [new ApiError(500, { correlationId: 'abc' }), 'Ocurrió un error inesperado.'],
     [new ApiError(400, { errors: { Name: ['x'] } }), 'Revisá los datos marcados.'],

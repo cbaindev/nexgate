@@ -35,9 +35,9 @@ describe('Inicio de sesión y sesión', () => {
   it('al recargar restaura la sesión sin pedir credenciales', async () => {
     fake.sessionValid = true
     fake.activeOrganization = orgA.id
-    renderApp('/sitios')
+    renderApp('/propiedades')
 
-    expect(await screen.findByRole('heading', { name: 'Sitios' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Propiedades' })).toBeInTheDocument()
     expect(fake.signInBodies).toHaveLength(0)
     expect(fake.refreshBodies[0]).toEqual({ refreshToken: null, organizationId: null })
   })
@@ -159,7 +159,7 @@ describe('Organización activa', () => {
     fake.addSite('Lote 14', orgB.id)
     fake.sessionValid = true
     fake.activeOrganization = orgA.id
-    const { user, queryClient } = renderApp('/sitios')
+    const { user, queryClient } = renderApp('/propiedades')
     expect(await screen.findByText('Torre Alvear')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Menú de la cuenta' }))

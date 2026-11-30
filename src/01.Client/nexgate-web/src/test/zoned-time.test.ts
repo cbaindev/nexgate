@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { formatSiteDateTime, siteDayAndMinute, toSiteInstant, toSiteLocal } from '@/lib/zoned-time'
 
 // vitest corre con TZ=Asia/Tokyo (vite.config.ts): nada de esto puede depender de la zona del proceso.
-describe('Hora del sitio', () => {
-  it('las pruebas corren en una zona distinta a la de los sitios', () => {
+describe('Hora de la propiedad', () => {
+  it('las pruebas corren en una zona distinta a la de las propiedades', () => {
     expect(new Date('2026-12-01T00:00:00Z').getTimezoneOffset()).toBe(-540)
   })
 
@@ -13,7 +13,7 @@ describe('Hora del sitio', () => {
     expect(formatSiteDateTime('2026-12-01T11:00:00Z', 'America/Argentina/Cordoba')).toBe('01/12/2026 08:00')
   })
 
-  it('respeta el cambio de horario de la zona del sitio', () => {
+  it('respeta el cambio de horario de la zona de la propiedad', () => {
     // Santiago de Chile: UTC-3 en verano (septiembre a abril) y UTC-4 en invierno.
     expect(toSiteInstant('2026-01-15T09:00', 'America/Santiago')).toBe('2026-01-15T12:00:00Z')
     expect(toSiteInstant('2026-07-15T09:00', 'America/Santiago')).toBe('2026-07-15T13:00:00Z')

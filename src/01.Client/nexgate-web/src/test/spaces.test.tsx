@@ -35,65 +35,65 @@ const tree = () => screen.findByRole('list', { name: 'Árbol de espacios' })
 const node = async (name: string) => within(await tree()).findByRole('button', { name: new RegExp(`^${name}( Área común)?$`) })
 const detail = (name: string) => screen.findByRole('heading', { level: 2, name })
 
-describe('Selector de sitio', () => {
-  it('con un solo sitio visible muestra sus espacios sin preguntar', async () => {
+describe('Selector de propiedad', () => {
+  it('con una sola propiedad visible muestra sus espacios sin preguntar', async () => {
     signedInAs('administrator')
     const { site } = towers()
     renderApp('/espacios')
 
     expect(await node('Edificio Torre A')).toBeInTheDocument()
-    await waitFor(() => expect(location.current).toContain(`sitio=${site.id}`))
+    await waitFor(() => expect(location.current).toContain(`propiedad=${site.id}`))
   })
 
-  it('con varios sitios pide elegir uno y no pide espacios hasta elegirlo', async () => {
+  it('con varias propiedades pide elegir uno y no pide espacios hasta elegirlo', async () => {
     signedInAs('administrator')
     const { site } = towers()
     fake.addSite('Barrio Las Lomas')
     const { user } = renderApp('/espacios')
 
-    expect(await screen.findByRole('heading', { name: 'Elegí un sitio' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Elegí una propiedad' })).toBeInTheDocument()
     expect(fake.requests.some((r) => r.includes('/spaces'))).toBe(false)
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Sitio' }), site.id)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Propiedad' }), site.id)
 
     expect(await node('Edificio Torre A')).toBeInTheDocument()
-    await waitFor(() => expect(location.current).toContain(`sitio=${site.id}`))
+    await waitFor(() => expect(location.current).toContain(`propiedad=${site.id}`))
   })
 
-  it('el sitio elegido sigue después de recargar', async () => {
+  it('la propiedad elegida sigue después de recargar', async () => {
     signedInAs('administrator')
     fake.addSite('Barrio Las Lomas')
     const { site } = towers()
-    renderApp(`/espacios?sitio=${site.id}`)
+    renderApp(`/espacios?propiedad=${site.id}`)
 
     expect(await node('Edificio Torre A')).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'Sitio' })).toHaveValue(site.id)
+    expect(screen.getByRole('combobox', { name: 'Propiedad' })).toHaveValue(site.id)
   })
 
-  it('un sitio que no está disponible lo dice y deja elegir otro', async () => {
+  it('una propiedad que no está disponible lo dice y deja elegir otra', async () => {
     signedInAs('administrator')
     towers()
     fake.addSite('Barrio Las Lomas')
-    renderApp('/espacios?sitio=99999999-9999-4999-8999-000000000000')
+    renderApp('/espacios?propiedad=99999999-9999-4999-8999-000000000000')
 
-    expect(await screen.findByText('Este sitio no está disponible. Elegí otro arriba.')).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'Sitio' })).toBeInTheDocument()
+    expect(await screen.findByText('Esta propiedad no está disponible. Elegí otra arriba.')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Propiedad' })).toBeInTheDocument()
   })
 
-  it('sin sitios explica que los espacios son de un sitio y ofrece ir a sitios a quien puede crearlos', async () => {
+  it('sin propiedades explica que los espacios son de una propiedad y ofrece ir a propiedades a quien puede crearlos', async () => {
     signedInAs('administrator')
     renderApp('/espacios')
 
-    expect(await screen.findByText('Todavía no hay sitios.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ir a sitios' })).toHaveAttribute('href', '/sitios')
+    expect(await screen.findByText('Todavía no hay propiedades.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ir a propiedades' })).toHaveAttribute('href', '/propiedades')
   })
 
-  it('sin sitios, a quien no puede crearlos no le ofrece ir a sitios', async () => {
+  it('sin propiedades, a quien no puede crearlos no le ofrece ir a propiedades', async () => {
     signedInAs('guard')
     renderApp('/espacios')
 
-    expect(await screen.findByText('Todavía no hay sitios.')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Ir a sitios' })).not.toBeInTheDocument()
+    expect(await screen.findByText('Todavía no hay propiedades.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Ir a propiedades' })).not.toBeInTheDocument()
   })
 })
 
@@ -119,7 +119,7 @@ describe('Árbol de espacios', () => {
   it('abre los ancestros del espacio elegido y no los pliega al elegir uno de ellos', async () => {
     signedInAs('administrator')
     const { site, unit5b } = towers()
-    const { user } = renderApp(`/espacios?sitio=${site.id}&espacio=${unit5b.id}`)
+    const { user } = renderApp(`/espacios?propiedad=${site.id}&espacio=${unit5b.id}`)
 
     expect(await node('Unidad 5B')).toHaveAttribute('aria-current', 'true')
     await user.click(await node('Piso Piso 5'))
@@ -162,7 +162,7 @@ describe('Árbol de espacios', () => {
   it('el detalle muestra tipo, área común, puertas que entran y el camino de acceso en orden', async () => {
     signedInAs('administrator')
     const { site, unit5b } = towers()
-    renderApp(`/espacios?sitio=${site.id}&espacio=${unit5b.id}`)
+    renderApp(`/espacios?propiedad=${site.id}&espacio=${unit5b.id}`)
 
     expect(await detail('5B')).toBeInTheDocument()
     const card = (await detail('5B')).closest('[aria-labelledby="space-detail-title"]') as HTMLElement
@@ -181,25 +181,25 @@ describe('Árbol de espacios', () => {
   it('un espacio común lo dice en el detalle', async () => {
     signedInAs('administrator')
     const { site, pool } = towers()
-    renderApp(`/espacios?sitio=${site.id}&espacio=${pool.id}`)
+    renderApp(`/espacios?propiedad=${site.id}&espacio=${pool.id}`)
 
     const card = (await detail('Pileta')).closest('[aria-labelledby="space-detail-title"]') as HTMLElement
     expect(within(card).getAllByText('Área común').length).toBeGreaterThan(0)
     expect(await within(card).findByText('Portón principal')).toBeInTheDocument()
   })
 
-  it('un sitio sin espacios ofrece crear el espacio raíz', async () => {
+  it('una propiedad sin espacios ofrece crear el espacio raíz', async () => {
     signedInAs('administrator')
     fake.addSite('Torre Sur')
     const { user } = renderApp('/espacios')
 
-    expect(await screen.findByText('Este sitio todavía no tiene espacios.')).toBeInTheDocument()
+    expect(await screen.findByText('Esta propiedad todavía no tiene espacios.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Crear el espacio raíz' }))
     const form = screen.getByRole('form', { name: 'Espacio raíz' })
     expect(within(form).getByLabelText('Nombre')).toHaveValue('Torre Sur')
     await user.click(within(form).getByRole('button', { name: 'Guardar' }))
 
-    expect(await node('Sitio Torre Sur')).toBeInTheDocument()
+    expect(await node('Propiedad Torre Sur')).toBeInTheDocument()
     expect(fake.spaces).toHaveLength(1)
     expect(fake.spaces[0]).toMatchObject({ type: 'site', parentId: null })
   })
@@ -207,7 +207,7 @@ describe('Árbol de espacios', () => {
   it('agregar un piso dentro de un edificio lo muestra sin recargar', async () => {
     signedInAs('administrator')
     const { site, b } = towers()
-    const { user } = renderApp(`/espacios?sitio=${site.id}&espacio=${b.id}`)
+    const { user } = renderApp(`/espacios?propiedad=${site.id}&espacio=${b.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Agregar adentro' }))
     const form = screen.getByRole('form', { name: 'Nuevo espacio' })
@@ -225,7 +225,7 @@ describe('Árbol de espacios', () => {
   it('un nombre repetido muestra el mensaje del servidor y conserva lo cargado', async () => {
     signedInAs('administrator')
     const { site, a } = towers()
-    const { user } = renderApp(`/espacios?sitio=${site.id}&espacio=${a.id}`)
+    const { user } = renderApp(`/espacios?propiedad=${site.id}&espacio=${a.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Agregar adentro' }))
     const form = screen.getByRole('form', { name: 'Nuevo espacio' })
@@ -241,7 +241,7 @@ describe('Árbol de espacios', () => {
   it('un nombre vacío se marca junto al campo', async () => {
     signedInAs('administrator')
     const { site, a } = towers()
-    const { user } = renderApp(`/espacios?sitio=${site.id}&espacio=${a.id}`)
+    const { user } = renderApp(`/espacios?propiedad=${site.id}&espacio=${a.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Agregar adentro' }))
     const form = screen.getByRole('form', { name: 'Nuevo espacio' })
@@ -253,7 +253,7 @@ describe('Árbol de espacios', () => {
   it('editar renombra el espacio y lo marca como área común', async () => {
     signedInAs('administrator')
     const { site, unit6a } = towers()
-    const { user } = renderApp(`/espacios?sitio=${site.id}&espacio=${unit6a.id}`)
+    const { user } = renderApp(`/espacios?propiedad=${site.id}&espacio=${unit6a.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Editar 6A' }))
     const form = screen.getByRole('form', { name: 'Editar espacio' })
@@ -270,7 +270,7 @@ describe('Árbol de espacios', () => {
   it('eliminar pide confirmación: cancelar no elimina y confirmar lo saca del árbol', async () => {
     signedInAs('administrator')
     const { site, unit6a } = towers()
-    const { user } = renderApp(`/espacios?sitio=${site.id}&espacio=${unit6a.id}`)
+    const { user } = renderApp(`/espacios?propiedad=${site.id}&espacio=${unit6a.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Eliminar 6A' }))
     let dialog = screen.getByRole('alertdialog', { name: '¿Eliminar 6A?' })
@@ -290,7 +290,7 @@ describe('Árbol de espacios', () => {
   it('un espacio con hijos no se elimina y el mensaje del servidor queda en el diálogo', async () => {
     signedInAs('administrator')
     const { site, floor5 } = towers()
-    const { user } = renderApp(`/espacios?sitio=${site.id}&espacio=${floor5.id}`)
+    const { user } = renderApp(`/espacios?propiedad=${site.id}&espacio=${floor5.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Eliminar Piso 5' }))
     const dialog = screen.getByRole('alertdialog')
@@ -303,7 +303,7 @@ describe('Árbol de espacios', () => {
   it('el guardia ve el árbol, el detalle y el camino sin acciones', async () => {
     signedInAs('guard')
     const { site, unit5b } = towers()
-    renderApp(`/espacios?sitio=${site.id}&espacio=${unit5b.id}`)
+    renderApp(`/espacios?propiedad=${site.id}&espacio=${unit5b.id}`)
 
     expect(await screen.findByRole('list', { name: 'Camino de acceso a 5B' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Agregar adentro' })).not.toBeInTheDocument()
@@ -320,7 +320,7 @@ describe('Árbol de espacios', () => {
       { name: 'spaces.read', organization: false, siteIds: [], spaces: [{ siteId: site.id, spaceId: a.id }] },
       { name: 'spaces.manage', organization: false, siteIds: [], spaces: [{ siteId: site.id, spaceId: a.id }] },
     ]
-    const { user } = renderApp(`/espacios?sitio=${site.id}&espacio=${floor5.id}`)
+    const { user } = renderApp(`/espacios?propiedad=${site.id}&espacio=${floor5.id}`)
 
     expect(await screen.findByRole('button', { name: 'Agregar adentro' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Editar Piso 5' })).toBeInTheDocument()
@@ -330,7 +330,7 @@ describe('Árbol de espacios', () => {
     expect(screen.queryByRole('button', { name: 'Agregar adentro' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Editar Torre B' })).not.toBeInTheDocument()
 
-    await user.click(await node('Sitio Torre Norte'))
+    await user.click(await node('Propiedad Torre Norte'))
     expect(screen.queryByRole('button', { name: 'Editar Torre Norte' })).not.toBeInTheDocument()
     expect(b.id).not.toBe(root.id)
   })
@@ -340,7 +340,7 @@ describe('Puertas', () => {
   it('lista cada puerta con su tipo, a dónde da, desde dónde se entra y qué hace sin energía', async () => {
     signedInAs('administrator')
     const { site } = towers()
-    renderApp(`/espacios?sitio=${site.id}&vista=puertas`)
+    renderApp(`/espacios?propiedad=${site.id}&vista=puertas`)
 
     const table = await screen.findByRole('table', { name: 'Puertas de Torre Norte' })
     const gate = within(table).getByText('Portón principal').closest('tr')!
@@ -370,7 +370,7 @@ describe('Puertas', () => {
   it('el formulario no trae un modo de falla elegido y explica cada uno', async () => {
     signedInAs('administrator')
     const { site } = towers()
-    const { user } = renderApp(`/espacios?sitio=${site.id}&vista=puertas`)
+    const { user } = renderApp(`/espacios?propiedad=${site.id}&vista=puertas`)
 
     await user.click(await screen.findByRole('button', { name: 'Nueva puerta' }))
     const form = screen.getByRole('form', { name: 'Nueva puerta' })
@@ -390,7 +390,7 @@ describe('Puertas', () => {
   it('crear una puerta la muestra sin recargar', async () => {
     signedInAs('administrator')
     const { site, b, root } = towers()
-    const { user } = renderApp(`/espacios?sitio=${site.id}&vista=puertas`)
+    const { user } = renderApp(`/espacios?propiedad=${site.id}&vista=puertas`)
 
     await user.click(await screen.findByRole('button', { name: 'Nueva puerta' }))
     const form = screen.getByRole('form', { name: 'Nueva puerta' })
@@ -416,7 +416,7 @@ describe('Puertas', () => {
     signedInAs('administrator')
     const { site, gate } = towers()
     fake.deviceAccessPoints.add(gate.id)
-    const { user } = renderApp(`/espacios?sitio=${site.id}&vista=puertas`)
+    const { user } = renderApp(`/espacios?propiedad=${site.id}&vista=puertas`)
 
     await user.click(await screen.findByRole('button', { name: 'Eliminar Portón principal' }))
     const dialog = screen.getByRole('alertdialog', { name: '¿Eliminar Portón principal?' })
@@ -429,7 +429,7 @@ describe('Puertas', () => {
   it('eliminar una puerta libre la saca de la lista', async () => {
     signedInAs('administrator')
     const { site, hallB } = towers()
-    const { user } = renderApp(`/espacios?sitio=${site.id}&vista=puertas`)
+    const { user } = renderApp(`/espacios?propiedad=${site.id}&vista=puertas`)
 
     await user.click(await screen.findByRole('button', { name: 'Eliminar Hall Torre B' }))
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Eliminar' }))
@@ -441,7 +441,7 @@ describe('Puertas', () => {
   it('el guardia ve las puertas sin acciones', async () => {
     signedInAs('guard')
     const { site } = towers()
-    renderApp(`/espacios?sitio=${site.id}&vista=puertas`)
+    renderApp(`/espacios?propiedad=${site.id}&vista=puertas`)
 
     expect(await screen.findByRole('table')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Nueva puerta' })).not.toBeInTheDocument()
@@ -456,7 +456,7 @@ describe('Puertas', () => {
       { name: 'spaces.read', organization: false, siteIds: [], spaces: [{ siteId: site.id, spaceId: a.id }] },
       { name: 'spaces.manage', organization: false, siteIds: [], spaces: [{ siteId: site.id, spaceId: a.id }] },
     ]
-    const { user } = renderApp(`/espacios?sitio=${site.id}&vista=puertas`)
+    const { user } = renderApp(`/espacios?propiedad=${site.id}&vista=puertas`)
 
     expect(await screen.findByRole('button', { name: 'Editar Hall Torre A' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Editar Hall Torre B' })).not.toBeInTheDocument()
@@ -487,12 +487,12 @@ describe('Permiso por espacio', () => {
 
   it.each([
     ['toda la organización', { organization: true }, true],
-    ['el sitio del espacio', { siteIds: [site] }, true],
-    ['otro sitio', { siteIds: ['s2'] }, false],
+    ['la propiedad del espacio', { siteIds: [site] }, true],
+    ['otra propiedad', { siteIds: ['s2'] }, false],
     ['el espacio mismo', { spaces: [{ siteId: site, spaceId: 'u5b' }] }, true],
     ['un ancestro', { spaces: [{ siteId: site, spaceId: 'a' }] }, true],
     ['otra rama', { spaces: [{ siteId: site, spaceId: 'b' }] }, false],
-    ['el mismo id en otro sitio', { spaces: [{ siteId: 's2', spaceId: 'a' }] }, false],
+    ['el mismo id en otra propiedad', { spaces: [{ siteId: 's2', spaceId: 'a' }] }, false],
   ])('con alcance de %s', (_, grant, expected) => {
     expect(hasPermissionOnSpace(session(grant), 'spaces.manage', unit)).toBe(expected)
   })

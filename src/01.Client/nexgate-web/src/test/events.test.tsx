@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { orgA, type Role } from './fakeApi'
+import { orgA, type Role, personRecord } from './fakeApi'
 import { location, renderApp } from './render'
 import { fake } from './setup'
 
@@ -18,7 +18,7 @@ function site() {
   const gate = fake.addAccessPoint('Portón principal', root, null, 'gate')
   const hall = fake.addAccessPoint('Hall Torre A', a, root)
   const device = fake.addDevice(site.id, 'Controlador central', { accessPointIds: [gate.id, hall.id] })
-  const owner = fake.addSubject(site.id, 'Titular 5B')
+  const owner = fake.addSubject(site.id, '', 'person', personRecord({ lastNames: 'Gómez', firstNames: 'Laura' }))
   return { site, gate, hall, device, owner }
 }
 
@@ -31,12 +31,12 @@ afterEach(() => {
 })
 
 describe('Eventos', () => {
-  it('lista los eventos del más reciente, con hora del sitio, puerta, persona, resultado con su razón y dispositivo', async () => {
+  it('lista los eventos del más reciente, con hora de la propiedad, puerta, persona, resultado con su razón y dispositivo', async () => {
     signedInAs('guard')
     const { site: s, gate, hall, device, owner } = site()
     fake.addEvent(device, gate, '2026-12-02T13:00:05Z', { subjectId: owner.id })
     fake.addEvent(device, hall, '2026-12-02T13:10:00Z', { decision: 'deny', reason: 'credential_invalid' })
-    renderApp(`/eventos?sitio=${s.id}`)
+    renderApp(`/eventos?propiedad=${s.id}`)
 
     const [first, second] = await rows()
     await waitFor(() => expect(first).toHaveTextContent('Controlador central'))
@@ -45,14 +45,14 @@ describe('Eventos', () => {
     expect(first).toHaveTextContent('Sin identificar')
     expect(first).toHaveTextContent('Denegado')
     expect(first).toHaveTextContent('Credencial desconocida, vencida o todavía no vigente.')
-    await waitFor(() => expect(second).toHaveTextContent('Titular 5B'))
+    await waitFor(() => expect(second).toHaveTextContent('Gómez, Laura'))
     expect(second).toHaveTextContent('02/12/2026 10:00:05')
     expect(second).toHaveTextContent('Portón principal')
     expect(second).toHaveTextContent('Permitido')
     expect(second).toHaveTextContent('Un permiso lo habilitaba.')
   })
 
-  it('ofrece solo los sitios que el permiso de leer eventos cubre entero', async () => {
+  it('ofrece solo las propiedades que el permiso de leer eventos cubre entero', async () => {
     signedInAs('guard')
     const { site: a } = site()
     const b = fake.addSite('Barrio Las Lomas')
@@ -60,8 +60,8 @@ describe('Eventos', () => {
     fake.permissionsOverride = [{ name: 'events.read', organization: false, siteIds: [a.id], spaces: [{ siteId: b.id, spaceId: lot.id }] }]
     renderApp('/eventos')
 
-    expect(await screen.findByText('Todavía no hay eventos en este sitio.')).toBeInTheDocument()
-    expect(within(screen.getByRole('combobox', { name: 'Sitio' })).getAllByRole('option').map((o) => o.textContent)).toEqual(['Torre Norte'])
+    expect(await screen.findByText('Todavía no hay eventos en esta propiedad.')).toBeInTheDocument()
+    expect(within(screen.getByRole('combobox', { name: 'Propiedad' })).getAllByRole('option').map((o) => o.textContent)).toEqual(['Torre Norte'])
     expect(fake.requests.some((r) => r.includes(b.id))).toBe(false)
   })
 
@@ -73,13 +73,13 @@ describe('Eventos', () => {
       { name: 'events.read', organization: true, siteIds: [], spaces: [] },
       { name: 'spaces.read', organization: true, siteIds: [], spaces: [] },
     ]
-    renderApp(`/eventos?sitio=${s.id}`)
+    renderApp(`/eventos?propiedad=${s.id}`)
 
     const [first] = await rows()
     await waitFor(() => expect(first).toHaveTextContent('Portón principal'))
     expect(screen.queryByRole('columnheader', { name: 'Persona' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Persona')).not.toBeInTheDocument()
-    expect(first).not.toHaveTextContent('Titular 5B')
+    expect(first).not.toHaveTextContent('Gómez, Laura')
     expect(fake.requests.some((r) => r.includes('/subjects'))).toBe(false)
   })
 
@@ -88,7 +88,7 @@ describe('Eventos', () => {
     const { site: s, gate, device } = site()
     fake.addEvent(device, gate, '2026-12-02T13:00:00Z', { receivedAt: '2026-12-02T13:10:00Z' })
     fake.addEvent(device, gate, '2026-12-02T13:20:00Z', { receivedAt: '2026-12-02T13:20:01Z' })
-    renderApp(`/eventos?sitio=${s.id}`)
+    renderApp(`/eventos?propiedad=${s.id}`)
 
     const [recent, late] = await rows()
     expect(late).toHaveTextContent('Registrado sin conexión')
@@ -102,7 +102,7 @@ describe('Eventos', () => {
     fake.addEvent(device, gate, '2026-12-02T13:00:00Z')
     fake.addEvent(device, hall, '2026-12-02T13:05:00Z')
     fake.addEvent(device, gate, '2026-12-03T13:00:00Z')
-    const { user, unmount } = renderApp(`/eventos?sitio=${s.id}`)
+    const { user, unmount } = renderApp(`/eventos?propiedad=${s.id}`)
     expect(await rows()).toHaveLength(4)
 
     await user.selectOptions(await screen.findByLabelText('Puerta'), gate.id)
@@ -128,7 +128,7 @@ describe('Eventos', () => {
     for (let i = 0; i < 60; i++) {
       fake.addEvent(device, gate, new Date(Date.UTC(2026, 11, 2, 13, i)).toISOString())
     }
-    const { user } = renderApp(`/eventos?sitio=${s.id}`)
+    const { user } = renderApp(`/eventos?propiedad=${s.id}`)
 
     expect(await rows()).toHaveLength(50)
     await user.click(screen.getByRole('button', { name: 'Cargar más eventos' }))
@@ -144,7 +144,7 @@ describe('Eventos', () => {
     signedInAs('guard')
     const { site: s, gate, hall, device } = site()
     fake.addEvent(device, gate, '2026-12-02T13:00:00Z')
-    renderApp(`/eventos?sitio=${s.id}`)
+    renderApp(`/eventos?propiedad=${s.id}`)
     expect(await rows()).toHaveLength(1)
     expect(screen.getByText('Se actualiza sola cada 15 segundos.')).toBeInTheDocument()
 
@@ -163,7 +163,7 @@ describe('Eventos', () => {
     signedInAs('guard')
     const { site: s, gate, device } = site()
     fake.addEvent(device, gate, '2026-12-02T13:00:00Z')
-    const { user } = renderApp(`/eventos?sitio=${s.id}`)
+    const { user } = renderApp(`/eventos?propiedad=${s.id}`)
     expect(await rows()).toHaveLength(1)
 
     await user.click(screen.getByRole('button', { name: 'Pausar' }))

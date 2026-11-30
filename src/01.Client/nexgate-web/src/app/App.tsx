@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Route, Routes, useLocation } from 'react-router'
+import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { ApiError } from '@/api/errors'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SitesPage } from '@/features/sites/SitesPage'
@@ -68,6 +68,12 @@ function RequireSection({ section }: { section: Section }) {
   return screen ? <Suspense fallback={<SectionLoading />}>{screen()}</Suspense> : <ComingSoonPage title={t(section.labelKey)} />
 }
 
+/** La sección de propiedades se llamaba "sitios" (D-37): las direcciones guardadas siguen andando, con su consulta. */
+function OldSitesAddress() {
+  const location = useLocation()
+  return <Navigate replace to={{ pathname: '/propiedades', search: location.search, hash: location.hash }} />
+}
+
 export function AppRoutes() {
   const session = useSession()
   const location = useLocation()
@@ -99,6 +105,7 @@ export function AppRoutes() {
               .map((section) => (
                 <Route key={section.id} path={section.path} element={<RequireSection section={section} />} />
               ))}
+            <Route path="/sitios" element={<OldSitesAddress />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>

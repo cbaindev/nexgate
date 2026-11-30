@@ -25,7 +25,7 @@ public sealed class MeController(ICurrentUserService currentUser, RequestContext
     [EndpointName("getMyPermissions")]
     [EndpointSummary("Permisos efectivos en la organización activa")]
     [EndpointDescription("Permisos administrativos del usuario según sus roles vigentes, con alcance de organización o la lista " +
-        "de sitios enteros y la de espacios (cada uno cubre su subárbol). La interfaz muestra solo lo permitido; el servidor igual " +
+        "de propiedades enteras y la de espacios (cada uno cubre su subárbol). La interfaz muestra solo lo permitido; el servidor igual " +
         "los verifica en cada operación.")]
     [ProducesResponseType<PermissionsResponse>(StatusCodes.Status200OK)]
     public IResult GetPermissions() => Results.Ok(new PermissionsResponse(

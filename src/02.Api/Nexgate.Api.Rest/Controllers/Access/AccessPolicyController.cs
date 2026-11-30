@@ -25,7 +25,7 @@ public sealed class AccessPolicyController(
     [RequirePermission(Permissions.AccessRead)]
     [EndpointName("getAccessPointPolicy")]
     [EndpointSummary("Obtener la política compilada de un punto de acceso")]
-    [EndpointDescription("Formato v1: zona horaria, desplazamientos UTC, ventanas, credenciales (HMAC con la clave del sitio), " +
+    [EndpointDescription("Formato v1: zona horaria, desplazamientos UTC, ventanas, credenciales (HMAC con la clave de la propiedad), " +
         "entradas y hash del contenido.")]
     [ProducesResponseType<CompiledPolicy>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]

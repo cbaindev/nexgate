@@ -17,7 +17,7 @@ public sealed class SchedulesController(IScheduleService schedules, ICurrentPerm
     [HttpGet("sites/{siteId:guid}/schedules")]
     [RequirePermission(Permissions.AccessRead)]
     [EndpointName("listSchedules")]
-    [EndpointSummary("Listar los horarios de un sitio")]
+    [EndpointSummary("Listar los horarios de una propiedad")]
     [ProducesResponseType<List<ScheduleDto>>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<IResult> List(Guid siteId, CancellationToken ct) =>

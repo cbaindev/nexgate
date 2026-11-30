@@ -7,7 +7,7 @@ namespace Nexgate.Test.Api;
 /// Contrato OpenAPI de la API v1 (platform-api: <c>API description document</c>, <c>Versioned API contract</c> e
 /// <c>Interactive API reference in development</c>).
 /// </summary>
-public class OpenApiContractTests
+public partial class OpenApiContractTests
 {
     public const string UpdateVariable = "NEXGATE_UPDATE_OPENAPI";
     private const string DocumentPath = "/openapi/v1.json";
@@ -165,6 +165,28 @@ public class OpenApiContractTests
     }
 
     private const string OpenApiBearer = "Bearer";
+
+    /// <summary>Para las personas el sitio se llama "propiedad" (D-37): ningún texto del contrato usa el nombre viejo.</summary>
+    [Fact]
+    public async Task Texts_do_not_use_the_old_site_name()
+    {
+        var document = JsonNode.Parse(await GenerateAsync())!;
+
+        Assert.DoesNotContain(Texts(document), text => OldSiteName().IsMatch(text));
+    }
+
+    /// <summary>Todos los <c>summary</c> y <c>description</c> del documento, a cualquier profundidad.</summary>
+    private static IEnumerable<string> Texts(JsonNode? node) => node switch
+    {
+        JsonObject obj => obj.SelectMany(p => p.Key is "summary" or "description" && p.Value is JsonValue value
+            ? [value.ToString()]
+            : Texts(p.Value)),
+        JsonArray array => array.SelectMany(Texts),
+        _ => [],
+    };
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\bsitios?\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex OldSiteName();
 
     [Theory]
     [InlineData("/api/v1/auth/token", "post", false)]

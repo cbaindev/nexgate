@@ -1,7 +1,7 @@
 # access-points Specification
 
 ## Purpose
-Puntos de acceso de un sitio (puerta, portón, barrera, molinete, ascensor): el espacio hacia el que dan acceso, el espacio desde el que se entra, el modo de fallo explícito y la derivación del camino a un destino, que es la regla de cobertura del motor de permisos (D-13).
+Puntos de acceso de una propiedad (puerta, portón, barrera, molinete, ascensor): el espacio hacia el que dan acceso, el espacio desde el que se entra, el modo de fallo explícito y la derivación del camino a un destino, que es la regla de cobertura del motor de permisos (D-13).
 
 ## Requirements
 

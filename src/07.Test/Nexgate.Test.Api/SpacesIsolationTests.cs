@@ -20,7 +20,7 @@ public class SpacesIsolationTests
         {
             var organization = await factory.CreateOrganizationAsync(name);
             var client = factory.CreateClientFor(organization);
-            var site = await SiteAsync(client, $"Sitio {name}");
+            var site = await SiteAsync(client, $"Propiedad {name}");
             var root = await RootAsync(client, site);
             var point = await AccessPointApiTests.PointAsync(client, site, "Portón", root, "gate");
             return (new Tenant(organization, site, root, point), client);
@@ -28,7 +28,7 @@ public class SpacesIsolationTests
 
         var (a, clientA) = await Create("A");
         var (b, clientB) = await Create("B");
-        var otherRoot = await RootAsync(clientA, await SiteAsync(clientA, "Otro sitio A"));
+        var otherRoot = await RootAsync(clientA, await SiteAsync(clientA, "Otra propiedad A"));
         clientA.Dispose();
         clientB.Dispose();
         return (db, a, b, otherRoot);

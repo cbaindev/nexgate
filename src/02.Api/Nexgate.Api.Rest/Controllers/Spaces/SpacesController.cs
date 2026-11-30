@@ -20,7 +20,7 @@ public sealed class SpacesController(ISpaceService spaces, ICurrentPermissions p
     [HttpGet("sites/{siteId:guid}/spaces")]
     [RequirePermission(Permissions.SpacesRead)]
     [EndpointName("listSpaces")]
-    [EndpointSummary("Listar los espacios de un sitio")]
+    [EndpointSummary("Listar los espacios de una propiedad")]
     [EndpointDescription("En orden de árbol: cada espacio después de su padre y los hermanos por nombre. Con alcance de " +
         "espacio, solo ese espacio y sus descendientes.")]
     [ProducesResponseType<List<SpaceDto>>(StatusCodes.Status200OK)]
@@ -40,7 +40,7 @@ public sealed class SpacesController(ISpaceService spaces, ICurrentPermissions p
     [RequirePermission(Permissions.SpacesManage)]
     [EndpointName("createSpace")]
     [EndpointSummary("Crear un espacio")]
-    [EndpointDescription("Sin padre es la raíz del sitio y debe ser de tipo site; un sitio tiene una sola raíz. Con alcance de " +
+    [EndpointDescription("Sin padre es la raíz de la propiedad y debe ser de tipo site; una propiedad tiene una sola raíz. Con alcance de " +
         "espacio, el padre tiene que estar en el subárbol del alcance.")]
     [ProducesResponseType<SpaceDto>(StatusCodes.Status201Created)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
@@ -85,7 +85,7 @@ public sealed class SpacesController(ISpaceService spaces, ICurrentPermissions p
     [RequirePermission(Permissions.SpacesManage)]
     [EndpointName("updateSpace")]
     [EndpointSummary("Modificar un espacio")]
-    [EndpointDescription("Cambia nombre, tipo y marca de espacio común; el sitio y el padre no cambian.")]
+    [EndpointDescription("Cambia nombre, tipo y marca de espacio común; la propiedad y el padre no cambian.")]
     [ProducesResponseType<SpaceDto>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     [ProblemResponse(StatusCodes.Status409Conflict)]

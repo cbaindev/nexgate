@@ -389,7 +389,7 @@ public class DevicesApiTests
 
         var first = await PackageAsync(client);
         var again = await PackageAsync(client);
-        var subject = await Json(await admin.PostAsJsonAsync($"/api/v1/sites/{s.Id}/subjects", new { kind = "person", alias = "Ana" }));
+        var subject = await Json(await admin.PostAsJsonAsync($"/api/v1/sites/{s.Id}/subjects", PersonData.Subject("Ana")));
         await admin.PostAsJsonAsync($"/api/v1/sites/{s.Id}/credentials",
             new { subjectId = subject.GetProperty("id").GetGuid(), type = "card", value = "00A1B2C3" });
         var afterCredential = await PackageAsync(client);
@@ -454,7 +454,7 @@ public class DevicesApiTests
         using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
         var s = await SiteWithPointsAsync(admin);
         var (id, code) = await CreateDeviceAsync(admin, s.Id);
-        var subject = await Json(await admin.PostAsJsonAsync($"/api/v1/sites/{s.Id}/subjects", new { kind = "person", alias = "Ana" }));
+        var subject = await Json(await admin.PostAsJsonAsync($"/api/v1/sites/{s.Id}/subjects", PersonData.Subject("Ana")));
         await admin.PostAsJsonAsync($"/api/v1/sites/{s.Id}/credentials", new { subjectId = subject.GetProperty("id").GetGuid(), type = "card", value = "C0FFEE99" });
         await AssignAsync(admin, id, s.Gate);
         var device = await ClaimAsync(factory, code);
@@ -483,7 +483,7 @@ public class DevicesApiTests
         {
             var organization = await factory.CreateOrganizationAsync(name);
             using var client = factory.CreateClientFor(organization);
-            var s = await SiteWithPointsAsync(client, $"Sitio {name}");
+            var s = await SiteWithPointsAsync(client, $"Propiedad {name}");
             var device = await CreateAndClaimAsync(factory, client, s.Id);
             await AssignAsync(client, device.Id, s.Gate);
             using var deviceClient = factory.CreateDeviceClient(device.Certificate);

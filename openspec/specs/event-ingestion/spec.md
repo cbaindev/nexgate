@@ -1,7 +1,7 @@
 # event-ingestion Specification
 
 ## Purpose
-Ingesta idempotente de eventos de acceso de los dispositivos, eventos sin conexión, descuento de usos de los otorgamientos y consulta de eventos por sitio.
+Ingesta idempotente de eventos de acceso de los dispositivos, eventos sin conexión, descuento de usos de los otorgamientos y consulta de eventos por propiedad.
 
 ## Requirements
 

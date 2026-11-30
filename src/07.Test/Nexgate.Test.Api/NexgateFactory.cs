@@ -63,6 +63,20 @@ public sealed class NexgateFactory(TestDatabase? database = null) : WebApplicati
     /// <summary>Clave maestra de credenciales (<c>Access:CredentialKey</c>); null para no configurarla.</summary>
     public string? CredentialKey { get; init; } = TestCredentialKey;
 
+    /// <summary>Claves del padrón de las pruebas (propias de la corrida, no las de desarrollo).</summary>
+    public static readonly string TestPeopleEncryptionKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
+    public static readonly string TestPeopleLookupKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
+    /// <summary>Clave de cifrado de las fichas (<c>People:EncryptionKey</c>); null para no configurarla.</summary>
+    public string? PeopleEncryptionKey { get; init; } = TestPeopleEncryptionKey;
+
+    /// <summary>Clave de búsqueda del padrón (<c>People:LookupKey</c>); null para no configurarla.</summary>
+    public string? PeopleLookupKey { get; init; } = TestPeopleLookupKey;
+
+    /// <summary>Búsquedas por documento por minuto. Alto por defecto para que las pruebas no lo choquen.</summary>
+    public int LookupPermits { get; init; } = 100_000;
+
     /// <summary>Autoridad de dispositivos (<c>Devices:CertificateAuthority</c>); null para no configurarla.</summary>
     public DeviceKeys.Authority? DeviceAuthority { get; init; } = DeviceKeys.TestAuthority;
 
@@ -103,6 +117,16 @@ public sealed class NexgateFactory(TestDatabase? database = null) : WebApplicati
         }
 
         builder.UseSetting("Devices:ClaimPermitsPerMinute", ClaimPermits.ToString());
+        builder.UseSetting("People:LookupPermitsPerMinute", LookupPermits.ToString());
+        if (PeopleEncryptionKey is not null)
+        {
+            builder.UseSetting("People:EncryptionKey", PeopleEncryptionKey);
+        }
+
+        if (PeopleLookupKey is not null)
+        {
+            builder.UseSetting("People:LookupKey", PeopleLookupKey);
+        }
 
         builder.ConfigureTestServices(services =>
         {

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarClock, CheckCircle2, KeyRound, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react'
+import { Ban, CalendarClock, CheckCircle2, CircleAlert, IdCard, KeyRound, Pencil, Plus, ShieldCheck, Trash2, User } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/api/client'
@@ -14,7 +14,7 @@ import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSiteStructure } from '@/features/spaces/queries'
 import { formatSiteDateTime } from '@/lib/zoned-time'
-import { useSession } from '@/session/session'
+import { hasPermissionOnSite, useSession } from '@/session/session'
 import { CredentialForm } from './CredentialForm'
 import { GrantForm } from './GrantForm'
 import {
@@ -25,12 +25,15 @@ import {
   grantsKey,
   schedulesKey,
   type Subject,
-  subjectIcons,
   validityState,
 } from './model'
-import { KindBadge } from './SubjectsTab'
+import { countryName, formatDocumentNumber, type PersonRecord, personKey, subjectName } from './person'
+import { PersonForm, type PersonFormMode } from './PersonForm'
 
-/** Detalle de un sujeto: credenciales y permisos (design de add-access-screens, decisión 5). */
+/**
+ * Detalle de un sujeto: nombre y documento, la ficha de su persona según el permiso (design de add-people-registry,
+ * decisión 7), sus credenciales y sus permisos.
+ */
 export function SubjectDetail({
   site,
   subject,
@@ -42,21 +45,31 @@ export function SubjectDetail({
   canManage: boolean
   actions: ReactNode
 }) {
-  const Icon = subjectIcons[subject.kind] ?? subjectIcons.person!
+  const { t } = useTranslation()
+  const person = subject.person
   return (
     <Card className="divide-y" aria-labelledby="subject-detail-title">
       <div className="flex flex-wrap items-start gap-4 p-5">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-          <Icon className="size-5" aria-hidden="true" />
+          <User className="size-5" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1 space-y-1.5">
           <h2 id="subject-detail-title" className="text-lg font-semibold tracking-tight break-words">
-            {subject.alias}
+            {subjectName(subject)}
           </h2>
-          <KindBadge kind={subject.kind} />
+          {person ? (
+            <p className="text-sm text-muted-foreground">
+              {t(`access.person.documentTypes.${person.documentType}`, { defaultValue: person.documentType })}{' '}
+              {formatDocumentNumber(person.documentType, person.documentNumber)} · {countryName(person.issuingCountry)}
+              {subject.customAlias ? ` · ${t('access.person.shownAs', { alias: subject.customAlias })}` : ''}
+            </p>
+          ) : (
+            <Badge variant="warning">{t('access.person.incomplete')}</Badge>
+          )}
         </div>
         {actions && <div className="flex gap-2">{actions}</div>}
       </div>
+      <PersonRecordSection site={site} subject={subject} />
       <Credentials site={site} subject={subject} canManage={canManage} />
       <Grants site={site} subject={subject} canManage={canManage} />
     </Card>
@@ -122,6 +135,137 @@ function Validity({ item, timeZone }: { item: { validFrom: string | null; validU
   )
 }
 
+/**
+ * Ficha de la persona: completa y en lectura con people.read (cada lectura se audita en la API), corregible con
+ * people.manage; sin people.read (guardia) no se muestra, y alcanza con el nombre y el documento del encabezado. Los
+ * sujetos anteriores al padrón muestran "Ficha incompleta" y, a quien gestiona personas, "Completar ficha".
+ */
+function PersonRecordSection({ site, subject }: { site: Site; subject: Subject }) {
+  const { t } = useTranslation()
+  const session = useSession()
+  const organizationId = session.status === 'active' ? session.organizationId : null
+  const canRead = hasPermissionOnSite(session, 'people.read', site.id)
+  const canManage = hasPermissionOnSite(session, 'people.manage', site.id)
+  const [mode, setMode] = useState<PersonFormMode | null>(null)
+  const record = useQuery({
+    queryKey: personKey(organizationId, subject.id),
+    queryFn: async () => unwrap(await api.GET('/api/v1/subjects/{id}/person', { params: { path: { id: subject.id } } })),
+    enabled: canRead && subject.recordComplete,
+    staleTime: 0,
+    gcTime: 0,
+  })
+
+  if (!subject.recordComplete) {
+    return (
+      <Section
+        id="subject-person-title"
+        icon={IdCard}
+        title={t('access.person.title')}
+        action={
+          canManage && (
+            <Button size="sm" variant="outline" onClick={() => setMode('complete')}>
+              <Plus />
+              {t('access.person.complete')}
+            </Button>
+          )
+        }
+      >
+        <p className="flex items-start gap-2 text-sm text-muted-foreground">
+          <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+          {t('access.person.incompleteDescription')}
+        </p>
+        <PersonSheet mode={mode} site={site} subject={subject} onClose={() => setMode(null)} />
+      </Section>
+    )
+  }
+
+  if (!canRead) return null
+
+  return (
+    <Section
+      id="subject-person-title"
+      icon={IdCard}
+      title={t('access.person.title')}
+      action={
+        canManage &&
+        record.data && (
+          <Button size="sm" variant="outline" onClick={() => setMode('correct')}>
+            <Pencil />
+            {t('access.person.correct')}
+          </Button>
+        )
+      }
+    >
+      {record.isPending && <Loading />}
+      {record.isError && <ErrorNotice error={record.error} onRetry={() => void record.refetch()} />}
+      {record.data && <PersonRecordView record={record.data} />}
+      {record.data && <PersonSheet mode={mode} site={site} subject={subject} initial={record.data} onClose={() => setMode(null)} />}
+    </Section>
+  )
+}
+
+function PersonSheet({
+  mode,
+  site,
+  subject,
+  initial,
+  onClose,
+}: {
+  mode: PersonFormMode | null
+  site: Site
+  subject: Subject
+  initial?: PersonRecord
+  onClose: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <Sheet open={mode !== null} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent closeLabel={t('spaces.close')}>
+        {mode && <PersonForm key={mode} mode={mode} site={site} subject={subject} initial={initial} onDone={onClose} />}
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+function PersonRecordView({ record }: { record: PersonRecord }) {
+  const { t } = useTranslation()
+  const a = record.address
+  const birth = record.birthDate ? record.birthDate.split('-').reverse().join('/') : ''
+  const address = a
+    ? [
+        `${a.street ?? ''} ${a.number ?? ''}`.trim(),
+        [a.floor && t('access.person.floorShort', { floor: a.floor }), a.apartment && t('access.person.apartmentShort', { apartment: a.apartment })]
+          .filter(Boolean)
+          .join(' '),
+        [a.postalCode, a.city].filter(Boolean).join(' '),
+        a.province,
+        a.country ? countryName(a.country) : null,
+      ]
+        .filter(Boolean)
+        .join(', ')
+    : ''
+  const rows: [string, string][] = [
+    [t('access.person.lastNames'), record.lastNames ?? ''],
+    [t('access.person.firstNames'), record.firstNames ?? ''],
+    [t('access.person.birthDate'), birth],
+    [t('access.person.sex'), record.sex ? t(`access.person.sexes.${record.sex}`, { defaultValue: record.sex }) : ''],
+    [t('access.person.nationality'), record.nationality ? countryName(record.nationality) : ''],
+    [t('access.person.phone'), record.phone ?? ''],
+    [t('access.person.email'), record.email ?? ''],
+    [t('access.person.address'), address],
+  ]
+  return (
+    <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+      {rows.map(([label, value]) => (
+        <div key={label} className="min-w-0">
+          <dt className="text-xs text-muted-foreground">{label}</dt>
+          <dd className="break-words">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 function Credentials({ site, subject, canManage }: { site: Site; subject: Subject; canManage: boolean }) {
   const { t } = useTranslation()
   const session = useSession()
@@ -167,7 +311,7 @@ function Credentials({ site, subject, canManage }: { site: Site; subject: Subjec
       {credentials.isError && <ErrorNotice error={credentials.error} onRetry={() => void credentials.refetch()} />}
       {credentials.data && credentials.data.length === 0 && <p className="text-sm text-muted-foreground">{t('access.credentials.empty')}</p>}
       {credentials.data && credentials.data.length > 0 && (
-        <ul className="space-y-2" aria-label={t('access.credentials.listLabel', { name: subject.alias })}>
+        <ul className="space-y-2" aria-label={t('access.credentials.listLabel', { name: subjectName(subject) })}>
           {credentials.data.map((credential) => {
             const Icon = credentialIcons[credential.type] ?? credentialIcons.card!
             const label = t(`access.credentials.types.${credential.type}`, { defaultValue: credential.type })
@@ -288,7 +432,7 @@ function Grants({ site, subject, canManage }: { site: Site; subject: Subject; ca
       {grants.isError && <ErrorNotice error={grants.error} onRetry={() => void grants.refetch()} />}
       {grants.data && grants.data.length === 0 && <p className="text-sm text-muted-foreground">{t('access.grants.empty')}</p>}
       {grants.data && grants.data.length > 0 && (
-        <ul className="space-y-2" aria-label={t('access.grants.listLabel', { name: subject.alias })}>
+        <ul className="space-y-2" aria-label={t('access.grants.listLabel', { name: subjectName(subject) })}>
           {grants.data.map((grant) => {
             const deny = grant.effect === 'deny'
             const schedule = schedules.data?.find((s) => s.id === grant.scheduleId)

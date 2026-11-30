@@ -54,7 +54,7 @@ internal sealed class SiteService(ISiteStore store, TimeProvider clock) : ISiteS
     {
         if (!SiteTypes.TryParse(input.Type, out var type))
         {
-            return TenancyResult<SiteDto>.Fail(TenancyErrorKind.Validation, nameof(SiteInput.Type), "Tipo de sitio inválido.");
+            return TenancyResult<SiteDto>.Fail(TenancyErrorKind.Validation, nameof(SiteInput.Type), "Tipo de propiedad inválido.");
         }
 
         if (!TimeZones.IsValid(input.TimeZone))
@@ -118,7 +118,7 @@ internal sealed class SiteService(ISiteStore store, TimeProvider clock) : ISiteS
     }
 
     private static TenancyResult<SiteDto> NameConflict() =>
-        TenancyResult<SiteDto>.Fail(TenancyErrorKind.Conflict, nameof(SiteInput.Name), "Ya existe un sitio con ese nombre en la organización.");
+        TenancyResult<SiteDto>.Fail(TenancyErrorKind.Conflict, nameof(SiteInput.Name), "Ya existe una propiedad con ese nombre en la organización.");
 }
 
 internal sealed class TimeZoneCatalog : ITimeZoneCatalog

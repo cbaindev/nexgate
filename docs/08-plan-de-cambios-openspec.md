@@ -40,20 +40,24 @@ El estado de cada cambio se ve con `openspec list`. Los nombres son propuestos y
 | 3c | `integrate-modules-into-layers` (agregado; **implementado y archivado**): lleva Tenancy, Identity y el contrato OpenAPI a la estructura de 1b, con controllers y sin cambios de contrato | `platform-api` | D-32, D-33, D-34 |
 | 4 | `add-spaces-and-access-points` (**implementado y archivado**): módulo Spaces con el árbol de espacios, los puntos de acceso, el camino a un destino y los permisos `spaces.read` y `spaces.manage` | `space-tree`, `access-points`, `role-scopes` | D-06, D-09 |
 | 4b | `add-space-scoped-roles` (agregado; **implementado y archivado**): rol con alcance de espacio que cubre su subárbol (D-03), separado del cambio 4 porque modifica Identity entero | `role-scopes`, `organization-membership`, `organizations-and-sites`, `space-tree`, `access-points` | D-03 |
-| 5 | `add-access-evaluator` (**implementado y archivado**): sujetos mínimos (Occupancy, adelantados), horarios, credenciales con HMAC por sitio, otorgamientos, política compilada por punto de acceso, decisión y simulación, con vectores de prueba compartidos con el firmware | `subjects`, `access-grants`, `policy-compilation`, `access-evaluation`, `role-scopes`, `space-tree`, `access-points` | D-13, D-15 |
+| 5 | `add-access-evaluator` (**implementado y archivado**): sujetos mínimos (Occupancy, adelantados), horarios, credenciales con HMAC por propiedad, otorgamientos, política compilada por punto de acceso, decisión y simulación, con vectores de prueba compartidos con el firmware | `subjects`, `access-grants`, `policy-compilation`, `access-evaluation`, `role-scopes`, `space-tree`, `access-points` | D-13, D-15 |
 | 6 | `add-device-sync-protocol` (**implementado y archivado**): alta y reclamo de dispositivos con certificado de cliente, política firmada por dispositivo con versión monotónica, latido e ingesta idempotente de eventos con descuento de usos, por HTTPS (MQTT queda para después) | `device-provisioning`, `policy-sync`, `event-ingestion`, `role-scopes`, `access-points` | D-30, D-35 |
-| 7 | `add-admin-panel-shell` (**implementado y archivado**): base de la SPA progresiva con sesión en cookie httpOnly, organización activa, navegación por permisos, cliente generado del contrato, PWA instalable y la pantalla de sitios | `admin-shell`, `authentication` | D-05, D-29, D-34 |
-| 7b | `add-spaces-screens` (agregado; el panel mínimo se partió en 7b, 7d, 7e y 7f; **implementado y archivado**): pantalla de espacios y puertas, con el selector de sitio que comparten las secciones por sitio, el árbol de espacios, las puertas y el camino de acceso a cada espacio | `admin-shell` | D-05, D-29 |
+| 7 | `add-admin-panel-shell` (**implementado y archivado**): base de la SPA progresiva con sesión en cookie httpOnly, organización activa, navegación por permisos, cliente generado del contrato, PWA instalable y la pantalla de propiedades | `admin-shell`, `authentication` | D-05, D-29, D-34 |
+| 7b | `add-spaces-screens` (agregado; el panel mínimo se partió en 7b, 7d, 7e y 7f; **implementado y archivado**): pantalla de espacios y puertas, con el selector de propiedad que comparten las secciones por propiedad, el árbol de espacios, las puertas y el camino de acceso a cada espacio | `admin-shell` | D-05, D-29 |
 | 7c | `refine-admin-panel-design` (agregado, pedido del usuario; **implementado y archivado**): la SPA más moderna y profesional. Paleta índigo, tipografía Inter servida desde el build, logo e íconos nuevos, sistema de diseño sobre los tokens de shadcn/ui con prueba de contraste AA, tema claro, oscuro o del sistema con selector, barra lateral fija con grupos, inicio de sesión con panel de marca, estados vacíos ilustrados, esqueletos de carga y microanimaciones que respetan el movimiento reducido. Va antes que 7b, así las pantallas nuevas nacen con el diseño final | `admin-shell` | D-29 |
 | 7d | `add-access-screens` (agregado; **implementado y archivado**): pantalla de accesos con sujetos, credenciales, horarios, otorgamientos y la simulación de una decisión en una puerta | `admin-shell` | D-05, D-29 |
 | 7e | `add-device-and-event-screens` (agregado; **implementado y archivado**): pantallas de dispositivos (alta, código de reclamo, puertas que controla, revocación y estado) y de eventos de acceso | `admin-shell` | D-05, D-29 |
 | 7f | `add-members-screen` (agregado): pantalla de miembros con invitaciones y roles con alcance | `admin-shell` | D-05, D-29 |
+| 7g | `rename-site-to-property` (agregado, pedido del usuario; **implementado y archivado**): "Sitio" pasa a ser "Propiedad" en la interfaz, la documentación y los specs; el código y la API siguen con `Site` | `admin-shell`, `organizations-and-sites` | D-37 |
+| 7h | `add-property-root-space` (agregado, pedido del usuario): la raíz del árbol se crea, se renombra y se elimina con la propiedad; se suma eliminar una propiedad | `organizations-and-sites`, `space-tree` | D-06, D-38 |
+| 7i | `add-property-navigation` (agregado, pedido del usuario): se entra a una propiedad y adentro están espacios y puertas, accesos, dispositivos y eventos, sin elegir el sitio en cada sección | `admin-shell` | D-05, D-39 |
+| 7j | `add-entry-methods` (agregado, pedido del usuario): las credenciales pasan a ser métodos de ingreso con todos los tipos previstos, y el número de documento funciona ligado al padrón | `access-grants`, `policy-compilation`, `access-evaluation`, `person-registry`, `admin-shell` | D-36, D-40 |
 
 ### Fase 2: MVP edificios
 
 | # | Cambio | Capacidades (specs) | Decisiones |
 |---|---|---|---|
-| 8 | `add-people-registry` | `people/person-registry`, `people/subject-linking` | D-21, D-22, D-25 |
+| 8 | `add-people-registry` (adelantado antes de 7f, pedido del usuario: ficha completa de cada persona en un padrón global compartido, también para invitados; **implementado y archivado**) | `person-registry`, `subjects`, `role-scopes`, `admin-shell` | D-21, D-22, D-25 |
 | 9 | `add-occupancy-model` (el registro mínimo de sujetos ya existe, de `add-access-evaluator`: este cambio lo completa) | `occupancy/units-and-occupancies`, `occupancy/memberships`, `occupancy/role-access-templates` | D-06, D-07, D-10, D-11 |
 | 10 | `add-resident-onboarding` | `occupancy/resident-registration` | D-07 |
 | 11 | `add-guest-invitations` | `access/invitations`, `occupancy/contact-book`, `access/path-derivation` | D-08, D-09, D-14, D-15, D-23 |
@@ -74,6 +78,7 @@ El estado de cada cambio se ve con `openspec list`. Los nombres son propuestos y
 | 21 | `add-strict-presence-and-capacity` | Antipassback duro y aforo | D-17 |
 | 22 | `add-ble-credentials` | Llave en el celular | |
 | 23 | `add-billing` | Se define con el modelo de cobro | D-20 |
+| 24 | `add-biometric-entry` | Huella y reconocimiento facial: consentimiento expreso, revisión legal, elección de lectores y plantillas que no salen del ámbito del dispositivo | D-40 |
 
 ## Orden recomendado
 

@@ -28,7 +28,7 @@ public class EventsApiTests
         var tower = await SpaceAsync(admin, site, root, "building", "Torre A");
         var gate = await AccessPointApiTests.PointAsync(admin, site, "Portón", root, "gate");
         var hall = await AccessPointApiTests.PointAsync(admin, site, "Hall A", tower);
-        var subject = await IdOf(await admin.PostAsJsonAsync($"/api/v1/sites/{site}/subjects", new { kind = "person", alias = "Ana" }));
+        var subject = await IdOf(await admin.PostAsJsonAsync($"/api/v1/sites/{site}/subjects", PersonData.Subject("Ana")));
         var credential = await IdOf(await admin.PostAsJsonAsync($"/api/v1/sites/{site}/credentials", new { subjectId = subject, type = "card", value = "00A1B2C3" }));
         var policy = await Json(await admin.GetAsync($"/api/v1/access-points/{gate}/policy"));
         var hash = policy.GetProperty("credentials")[0].GetProperty("hash").GetString()!;
@@ -353,7 +353,7 @@ public class EventsApiTests
         {
             var organization = await factory.CreateOrganizationAsync(name);
             using var client = factory.CreateClientFor(organization);
-            var s = await SetupAsync(factory, client, $"Sitio {name}");
+            var s = await SetupAsync(factory, client, $"Propiedad {name}");
             using var device = factory.CreateDeviceClient(s.Device.Certificate);
             await SentAsync(device, Event(s.Gate, s.Hash));
             return organization;

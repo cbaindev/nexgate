@@ -68,7 +68,7 @@ public sealed class Space
     {
         if (siteId == Guid.Empty)
         {
-            throw new DomainValidationException(nameof(SiteId), "El espacio debe pertenecer a un sitio.");
+            throw new DomainValidationException(nameof(SiteId), "El espacio debe pertenecer a una propiedad.");
         }
 
         CheckType(type, isRoot: parent is null);
@@ -83,7 +83,7 @@ public sealed class Space
         {
             if (parent.SiteId != siteId)
             {
-                throw new DomainValidationException(nameof(ParentId), "El padre no existe en el sitio.");
+                throw new DomainValidationException(nameof(ParentId), "El padre no existe en la propiedad.");
             }
 
             if (parent.Depth + 1 > SpaceLimits.MaxDepth)
@@ -142,12 +142,12 @@ public sealed class Space
 
         if (isRoot && type != SpaceType.Site)
         {
-            throw new DomainValidationException(nameof(Type), "La raíz del sitio debe ser de tipo site.");
+            throw new DomainValidationException(nameof(Type), "La raíz de la propiedad debe ser de tipo site.");
         }
 
         if (!isRoot && type == SpaceType.Site)
         {
-            throw new DomainValidationException(nameof(Type), "Solo la raíz del sitio puede ser de tipo site.");
+            throw new DomainValidationException(nameof(Type), "Solo la raíz de la propiedad puede ser de tipo site.");
         }
     }
 

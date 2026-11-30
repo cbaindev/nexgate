@@ -21,7 +21,7 @@ public sealed class AccessPointsController(IAccessPointService points, ISpaceSer
     [HttpGet("sites/{siteId:guid}/access-points")]
     [RequirePermission(Permissions.SpacesRead)]
     [EndpointName("listAccessPoints")]
-    [EndpointSummary("Listar los puntos de acceso de un sitio")]
+    [EndpointSummary("Listar los puntos de acceso de una propiedad")]
     [EndpointDescription("Ordenados por nombre. Con alcance de espacio, solo los que dan acceso a ese espacio o a sus descendientes.")]
     [ProducesResponseType<List<AccessPointDto>>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
@@ -46,7 +46,7 @@ public sealed class AccessPointsController(IAccessPointService points, ISpaceSer
     [RequirePermission(Permissions.SpacesManage)]
     [EndpointName("createAccessPoint")]
     [EndpointSummary("Crear un punto de acceso")]
-    [EndpointDescription("El espacio al que da acceso y el de origen deben ser del mismo sitio; el modo de fallo es obligatorio. " +
+    [EndpointDescription("El espacio al que da acceso y el de origen deben ser de la misma propiedad; el modo de fallo es obligatorio. " +
         "Con alcance de espacio, el espacio al que da acceso tiene que estar en el subárbol del alcance.")]
     [ProducesResponseType<AccessPointDto>(StatusCodes.Status201Created)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
@@ -81,7 +81,7 @@ public sealed class AccessPointsController(IAccessPointService points, ISpaceSer
     [RequirePermission(Permissions.SpacesManage)]
     [EndpointName("updateAccessPoint")]
     [EndpointSummary("Modificar un punto de acceso")]
-    [EndpointDescription("Cambia todos sus atributos salvo el sitio.")]
+    [EndpointDescription("Cambia todos sus atributos salvo la propiedad.")]
     [ProducesResponseType<AccessPointDto>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     [ProblemResponse(StatusCodes.Status409Conflict)]

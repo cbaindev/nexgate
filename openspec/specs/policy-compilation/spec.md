@@ -1,7 +1,7 @@
 # policy-compilation Specification
 
 ## Purpose
-Compilación de la política v1 de cada punto de acceso: credenciales del sitio, entradas de los otorgamientos que lo cubren, ventanas, desplazamientos horarios y hash canónico.
+Compilación de la política v1 de cada punto de acceso: credenciales de la propiedad, entradas de los otorgamientos que lo cubren, ventanas, desplazamientos horarios y hash canónico.
 
 ## Requirements
 

@@ -41,7 +41,7 @@ public class AccessApiTests
     }
 
     private static async Task<Guid> SubjectAsync(HttpClient client, Guid site, string alias = "Empleada del 5B") =>
-        await IdOf(await client.PostAsJsonAsync($"/api/v1/sites/{site}/subjects", new { kind = "person", alias }));
+        await IdOf(await client.PostAsJsonAsync($"/api/v1/sites/{site}/subjects", PersonData.Subject(alias)));
 
     private static async Task<Guid> WeekdaysAsync(HttpClient client, Guid site, string name = "Lunes a viernes de 8 a 17") =>
         await IdOf(await client.PostAsJsonAsync($"/api/v1/sites/{site}/schedules", new
@@ -100,18 +100,30 @@ public class AccessApiTests
         using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
         var site = await SiteAsync(admin);
 
-        var created = await admin.PostAsJsonAsync($"/api/v1/sites/{site}/subjects", new { kind = "anonymous", alias = "Delivery" });
+        var created = await admin.PostAsJsonAsync($"/api/v1/sites/{site}/subjects",
+            PersonData.Subject(lastNames: "Zabala", firstNames: "Bruno"));
         var body = await Json(created);
         var id = body.GetProperty("id").GetGuid();
-        await SubjectAsync(admin, site, "ana");
-        var update = await admin.PutAsJsonAsync($"/api/v1/subjects/{id}", new { kind = "anonymous", alias = "Delivery 14:32" });
-        var list = (await Json(await admin.GetAsync($"/api/v1/sites/{site}/subjects"))).EnumerateArray().Select(s => s.GetProperty("alias").GetString());
+        await admin.PostAsJsonAsync($"/api/v1/sites/{site}/subjects", PersonData.Subject(lastNames: "Álvarez", firstNames: "Carla"));
+        var update = await admin.PutAsJsonAsync($"/api/v1/subjects/{id}", new { alias = "Bruno del 5B" });
+        var list = (await Json(await admin.GetAsync($"/api/v1/sites/{site}/subjects"))).EnumerateArray()
+            .Select(s => s.GetProperty("person").GetProperty("lastNames").GetString());
+        var cleared = await Json(await admin.PutAsJsonAsync($"/api/v1/subjects/{id}", new { alias = (string?)null }));
         var delete = await admin.DeleteAsync($"/api/v1/subjects/{id}");
 
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        Assert.Equal((site, "anonymous", "Delivery"), (body.GetProperty("siteId").GetGuid(), body.GetProperty("kind").GetString(), body.GetProperty("alias").GetString()));
+        Assert.Equal((site, "person", "Zabala, Bruno", true),
+            (body.GetProperty("siteId").GetGuid(), body.GetProperty("kind").GetString(), body.GetProperty("alias").GetString(),
+                body.GetProperty("recordComplete").GetBoolean()));
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("customAlias").ValueKind);
+        var person = body.GetProperty("person");
+        Assert.Equal(("Zabala", "Bruno", "dni", "AR", 8), (person.GetProperty("lastNames").GetString(), person.GetProperty("firstNames").GetString(),
+            person.GetProperty("documentType").GetString(), person.GetProperty("issuingCountry").GetString(),
+            person.GetProperty("documentNumber").GetString()!.Length));
         Assert.Equal(HttpStatusCode.OK, update.StatusCode);
-        Assert.Equal(["ana", "Delivery 14:32"], list);
+        Assert.Equal("Bruno del 5B", (await Json(update)).GetProperty("alias").GetString());
+        Assert.Equal(["Álvarez", "Zabala"], list);
+        Assert.Equal("Zabala, Bruno", cleared.GetProperty("alias").GetString());
         Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/v1/subjects/{id}")).StatusCode);
     }
@@ -126,14 +138,14 @@ public class AccessApiTests
         using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
         var site = await SiteAsync(admin);
 
-        var invalid = await admin.PostAsJsonAsync($"/api/v1/sites/{site}/subjects", new { kind = "robot", alias = new string('x', 101) });
-        var foreign = await admin.PostAsJsonAsync($"/api/v1/sites/{foreignSite}/subjects", new { kind = "person", alias = "X" });
-        var missing = await admin.PostAsJsonAsync($"/api/v1/sites/{Guid.NewGuid()}/subjects", new { kind = "person", alias = "X" });
+        var invalid = await admin.PostAsJsonAsync($"/api/v1/sites/{site}/subjects", new { alias = new string('x', 101) });
+        var foreign = await admin.PostAsJsonAsync($"/api/v1/sites/{foreignSite}/subjects", PersonData.Subject("X"));
+        var missing = await admin.PostAsJsonAsync($"/api/v1/sites/{Guid.NewGuid()}/subjects", PersonData.Subject("X"));
         var foreignGet = await admin.GetAsync($"/api/v1/subjects/{foreignSubject}");
         var missingGet = await admin.GetAsync($"/api/v1/subjects/{Guid.NewGuid()}");
 
         var errors = (await Json(invalid)).GetProperty("errors");
-        Assert.True(errors.TryGetProperty("Kind", out _) && errors.TryGetProperty("Alias", out _));
+        Assert.True(errors.TryGetProperty("Person", out _) && errors.TryGetProperty("Alias", out _));
         Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
         Assert.Equal(await WithoutPerRequestFields(missing), await WithoutPerRequestFields(foreign));
         Assert.Equal(await WithoutPerRequestFields(missingGet), await WithoutPerRequestFields(foreignGet));
@@ -158,7 +170,7 @@ public class AccessApiTests
         Assert.Equal(HttpStatusCode.OK, (await guardClient.GetAsync($"/api/v1/access-points/{b.Gate}/policy")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await guardClient.GetAsync($"/api/v1/sites/{siteB}/grants")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
-            (await guardClient.PostAsJsonAsync($"/api/v1/sites/{b.Site}/subjects", new { kind = "person", alias = "X" })).StatusCode);
+            (await guardClient.PostAsJsonAsync($"/api/v1/sites/{b.Site}/subjects", PersonData.Subject("X"))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await spaceClient.GetAsync($"/api/v1/sites/{b.Site}/subjects")).StatusCode);
         var denied = await residentClient.GetAsync($"/api/v1/sites/{b.Site}/subjects");
         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
@@ -484,7 +496,7 @@ public class AccessApiTests
         {
             var organization = await factory.CreateOrganizationAsync(name);
             using var client = factory.CreateClientFor(organization);
-            var site = await SiteAsync(client, $"Sitio {name}");
+            var site = await SiteAsync(client, $"Propiedad {name}");
             var root = await RootAsync(client, site);
             var subject = await SubjectAsync(client, site);
             await CardAsync(client, site, subject);

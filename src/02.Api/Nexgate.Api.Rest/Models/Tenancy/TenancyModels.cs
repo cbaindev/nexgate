@@ -23,7 +23,7 @@ public sealed record CreateSiteRequest(
     string? Name,
     [Required(ErrorMessage = "El tipo es obligatorio")]
     [AllowedValues(SiteTypeNames.Building, SiteTypeNames.GatedCommunity, SiteTypeNames.Company, SiteTypeNames.House,
-        ErrorMessage = "Tipo de sitio inválido: building, gated_community, company o house")]
+        ErrorMessage = "Tipo de propiedad inválido: building, gated_community, company o house")]
     string? Type,
     [Required(ErrorMessage = "La zona horaria es obligatoria")]
     [IanaTimeZone]

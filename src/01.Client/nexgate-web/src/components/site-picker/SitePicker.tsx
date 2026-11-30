@@ -18,7 +18,7 @@ import { hasPermissionOnSite, useSession } from '@/session/session'
 export type Site = components['schemas']['SiteDto']
 
 /** Parámetro de la dirección con el sitio elegido (design de add-spaces-screens, decisión 1). */
-export const siteParam = 'sitio'
+export const siteParam = 'propiedad'
 
 export type SelectedSite =
   | { status: 'loading' }
@@ -29,7 +29,7 @@ export type SelectedSite =
   | { status: 'ready'; sites: Site[]; site: Site }
 
 /**
- * Sitio elegido en la dirección (`?sitio=`), entre los sitios visibles de la organización activa. Con un solo sitio
+ * Sitio elegido en la dirección (`?propiedad=`), entre los sitios visibles de la organización activa. Con un solo sitio
  * visible lo elige solo. Usa la misma consulta que la pantalla de sitios, así no hay un pedido extra.
  */
 export function useSelectedSite(options: { permission?: string } = {}): SelectedSite & { choose: (siteId: string) => void } {
@@ -150,7 +150,7 @@ export function SiteGate({
               !noSites &&
               hasPermissionOnSite(session, 'sites.manage') && (
                 <Button asChild variant="outline">
-                  <Link to="/sitios">{t('sitePicker.goToSites')}</Link>
+                  <Link to="/propiedades">{t('sitePicker.goToSites')}</Link>
                 </Button>
               )
             }

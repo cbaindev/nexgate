@@ -29,7 +29,7 @@ public sealed class DeviceProtocolController(
     [EndpointName("claimDevice")]
     [EndpointSummary("Reclamar un dispositivo")]
     [EndpointDescription("Con el código de reclamo y una solicitud de certificado PKCS#10 (PEM, clave P-256). Devuelve el " +
-        "certificado de cliente, el de la autoridad, la clave HMAC del sitio (base64) y la clave pública que verifica las " +
+        "certificado de cliente, el de la autoridad, la clave HMAC de la propiedad (base64) y la clave pública que verifica las " +
         "políticas. Un código inexistente, usado o vencido responde 400 invalid_claim.")]
     [ProducesResponseType<DeviceClaim>(StatusCodes.Status200OK)]
     public async Task<IResult> Claim(ClaimRequest request, CancellationToken ct) =>

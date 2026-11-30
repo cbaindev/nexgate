@@ -35,7 +35,7 @@
   },
   "sections": {
     "home": "Inicio",
-    "sites": "Sitios",
+    "sites": "Propiedades",
     "spaces": "Espacios y puertas",
     "access": "Accesos",
     "devices": "Dispositivos",
@@ -93,19 +93,19 @@
     "validation": "Revisá los datos marcados."
   },
   "sites": {
-    "title": "Sitios",
+    "title": "Propiedades",
     "description": "Edificios, barrios, empresas y casas de la organización.",
-    "create": "Nuevo sitio",
+    "create": "Nueva propiedad",
     "edit": "Editar",
-    "empty": "Todavía no hay sitios.",
+    "empty": "Todavía no hay propiedades.",
     "name": "Nombre",
     "type": "Tipo",
     "timeZone": "Zona horaria",
     "save": "Guardar",
     "saving": "Guardando…",
     "cancel": "Cancelar",
-    "createTitle": "Nuevo sitio",
-    "editTitle": "Editar sitio",
+    "createTitle": "Nueva propiedad",
+    "editTitle": "Editar propiedad",
     "nameRequired": "El nombre es obligatorio.",
     "types": {
       "building": "Edificio",
@@ -113,27 +113,27 @@
       "company": "Empresa",
       "house": "Casa"
     },
-    "createFirst": "Crear el primer sitio",
-    "emptyDescription": "Un sitio es un edificio, un barrio, una empresa o una casa. Creá el primero para cargar sus espacios y puertas.",
-    "emptyDescriptionReadOnly": "Cuando tengas acceso a un sitio, lo vas a ver acá.",
-    "formDescription": "Un sitio agrupa sus espacios, puertas y dispositivos.",
+    "createFirst": "Crear la primera propiedad",
+    "emptyDescription": "Una propiedad es un edificio, un barrio, una empresa o una casa. Creá la primera para cargar sus espacios y puertas.",
+    "emptyDescriptionReadOnly": "Cuando tengas acceso a una propiedad, la vas a ver acá.",
+    "formDescription": "Una propiedad agrupa sus espacios, puertas y dispositivos.",
     "namePlaceholder": "Por ejemplo, Torre Alvear",
     "typeHint": "El tipo no se puede cambiar después.",
     "close": "Cerrar"
   },
   "sitePicker": {
-    "label": "Sitio",
-    "placeholder": "Elegí un sitio",
-    "choose": "Elegí un sitio",
-    "chooseDescription": "Esta sección trabaja dentro de un sitio. Elegí uno arriba para ver sus datos.",
-    "unavailable": "Este sitio no está disponible. Elegí otro arriba.",
-    "noSites": "Todavía no hay sitios.",
-    "noSitesDescription": "Los espacios, las puertas y los dispositivos pertenecen a un sitio. Cuando haya uno, lo vas a poder elegir acá.",
-    "goToSites": "Ir a sitios"
+    "label": "Propiedad",
+    "placeholder": "Elegí una propiedad",
+    "choose": "Elegí una propiedad",
+    "chooseDescription": "Esta sección trabaja dentro de una propiedad. Elegí una arriba para ver sus datos.",
+    "unavailable": "Esta propiedad no está disponible. Elegí otra arriba.",
+    "noSites": "Todavía no hay propiedades.",
+    "noSitesDescription": "Los espacios, las puertas y los dispositivos pertenecen a una propiedad. Cuando haya una, la vas a poder elegir acá.",
+    "goToSites": "Ir a propiedades"
   },
   "spaces": {
     "title": "Espacios y puertas",
-    "description": "La estructura de cada sitio y las puertas que dan acceso a cada espacio.",
+    "description": "La estructura de cada propiedad y las puertas que dan acceso a cada espacio.",
     "tabs": {
       "label": "Vista",
       "spaces": "Espacios",
@@ -147,9 +147,9 @@
     "collapse": "Plegar {{name}}",
     "common": "Área común",
     "pick": "Elegí un espacio del árbol para ver su detalle y su camino de acceso.",
-    "empty": "Este sitio todavía no tiene espacios.",
-    "emptyDescription": "Los espacios forman un árbol: el sitio arriba y, adentro, edificios, pisos, unidades y áreas comunes. Empezá por el espacio raíz.",
-    "emptyDescriptionReadOnly": "Cuando se carguen los espacios del sitio, los vas a ver acá.",
+    "empty": "Esta propiedad todavía no tiene espacios.",
+    "emptyDescription": "Los espacios forman un árbol: la propiedad arriba y, adentro, edificios, pisos, unidades y áreas comunes. Empezá por el espacio raíz.",
+    "emptyDescriptionReadOnly": "Cuando se carguen los espacios de la propiedad, los vas a ver acá.",
     "createRoot": "Crear el espacio raíz",
     "addChild": "Agregar adentro",
     "edit": "Editar",
@@ -170,7 +170,7 @@
     "namePlaceholder": "Por ejemplo, Piso 5",
     "nameRequired": "El nombre es obligatorio.",
     "type": "Tipo",
-    "rootTypeHint": "El espacio raíz representa al sitio entero.",
+    "rootTypeHint": "El espacio raíz representa a la propiedad entera.",
     "isCommon": "Es un área común",
     "isCommonHint": "Por ejemplo, el hall, la pileta o el SUM: lugares que comparten todos.",
     "createRootTitle": "Espacio raíz",
@@ -183,7 +183,7 @@
     "cancel": "Cancelar",
     "close": "Cerrar",
     "types": {
-      "site": "Sitio",
+      "site": "Propiedad",
       "building": "Edificio",
       "floor": "Piso",
       "unit": "Unidad",
@@ -195,9 +195,9 @@
     "points": {
       "create": "Nueva puerta",
       "createFirst": "Crear la primera puerta",
-      "empty": "Este sitio todavía no tiene puertas.",
+      "empty": "Esta propiedad todavía no tiene puertas.",
       "emptyDescription": "Una puerta da acceso a un espacio desde otro o desde afuera: portones, puertas, barreras, molinetes y ascensores.",
-      "emptyNoSpaces": "Las puertas dan acceso a espacios. Primero cargá los espacios del sitio.",
+      "emptyNoSpaces": "Las puertas dan acceso a espacios. Primero cargá los espacios de la propiedad.",
       "tableLabel": "Puertas de {{site}}",
       "name": "Nombre",
       "namePlaceholder": "Por ejemplo, Portón principal",
@@ -242,37 +242,29 @@
   "access": {
     "title": "Accesos",
     "description": "Quién puede pasar por dónde y cuándo: personas, credenciales, permisos y horarios.",
-    "noSites": "No hay sitios disponibles para esta sección.",
-    "noSitesDescription": "Los accesos se ven por sitio entero. Cuando tengas acceso a un sitio completo, lo vas a poder elegir acá.",
+    "noSites": "No hay propiedades disponibles para esta sección.",
+    "noSitesDescription": "Los accesos se ven por propiedad entera. Cuando tengas acceso a una propiedad completa, la vas a poder elegir acá.",
     "tabs": {
       "subjects": "Personas",
       "schedules": "Horarios",
       "test": "Probar acceso"
     },
     "subjects": {
-      "listLabel": "Personas del sitio",
-      "filter": "Filtrar personas por alias",
-      "filterPlaceholder": "Buscar por alias…",
+      "listLabel": "Personas de la propiedad",
+      "filter": "Filtrar personas por nombre o documento",
+      "filterPlaceholder": "Buscar por nombre o documento…",
       "noMatches": "Nadie coincide con la búsqueda.",
-      "pick": "Elegí una persona para ver sus credenciales y sus permisos.",
-      "empty": "Todavía no hay personas en este sitio.",
-      "emptyDescription": "Cada persona tiene sus credenciales (tarjeta, llavero o PIN) y sus permisos para pasar por los espacios y puertas del sitio.",
+      "pick": "Elegí una persona para ver su ficha, sus credenciales y sus permisos.",
+      "empty": "Todavía no hay personas en esta propiedad.",
+      "emptyDescription": "Cada persona se registra con su ficha completa y tiene sus credenciales (tarjeta, llavero o PIN) y sus permisos para pasar por los espacios y puertas de la propiedad.",
       "create": "Nueva persona",
       "createFirst": "Cargar la primera persona",
-      "createTitle": "Nueva persona",
-      "editTitle": "Editar persona",
-      "formDescription": "Alcanza con un alias para reconocerla dentro del sitio.",
-      "kind": "Tipo",
-      "kinds": {
-        "person": "Persona",
-        "anonymous": "Anónimo"
-      },
-      "alias": "Alias",
       "aliasPlaceholder": "Por ejemplo, Titular 5B",
-      "aliasHint": "Un nombre para reconocerla, como “Titular 5B” o “Proveedor de limpieza”.",
-      "aliasRequired": "El alias es obligatorio.",
-      "noPersonalData": "No cargues documento, teléfono ni correo: Nexgate no guarda datos personales en los accesos.",
-      "deleteDescription": "Se elimina la persona. Solo se puede si no tiene credenciales ni permisos, y no se puede deshacer."
+      "deleteDescription": "Se elimina la persona de esta propiedad; su ficha queda en el padrón. Solo se puede si no tiene credenciales ni permisos, y no se puede deshacer.",
+      "editAlias": "Alias",
+      "editAliasNamed": "Cambiar el alias de {{name}}",
+      "editAliasTitle": "Cambiar el alias",
+      "editAliasDescription": "Cómo se muestra {{name}} en esta propiedad. Sin alias, se muestra con apellidos y nombres."
     },
     "validity": {
       "label": "Vigencia",
@@ -354,7 +346,7 @@
     "schedules": {
       "listLabel": "Horarios de {{site}}",
       "empty": "Todavía no hay horarios.",
-      "emptyDescription": "Un horario dice en qué días y horas vale un permiso, en la hora del sitio.",
+      "emptyDescription": "Un horario dice en qué días y horas vale un permiso, en la hora de la propiedad.",
       "create": "Nuevo horario",
       "createFirst": "Crear el primer horario",
       "createTitle": "Nuevo horario",
@@ -399,20 +391,102 @@
         "allowed": "Un permiso lo habilita en ese momento.",
         "no_permission": "Ningún permiso vigente lo habilita a esa hora en esta puerta.",
         "explicit_deny": "Una denegación gana sobre cualquier permiso.",
-        "credential_invalid": "La credencial no existe en el sitio, venció o todavía no empieza."
+        "credential_invalid": "La credencial no existe en la propiedad, venció o todavía no empieza."
       },
       "contextNow": "En {{point}}, ahora.",
       "contextAt": "En {{point}}, el {{at}}.",
       "notAnEvent": "La prueba no abre la puerta, no queda registrada y no consume usos."
+    },
+    "person": {
+      "title": "Ficha",
+      "titles": {
+        "create": "Nueva persona",
+        "complete": "Completar la ficha",
+        "correct": "Corregir la ficha"
+      },
+      "descriptions": {
+        "create": "Cargá los datos del documento de la persona. Si ya está registrada en Nexgate, se completan solos.",
+        "complete": "Esta persona se cargó antes del padrón. Cargá los datos de su documento.",
+        "correct": "Revisá los datos y guardá los cambios."
+      },
+      "sharedCorrection": "La ficha es una sola para toda la plataforma: los cambios se ven en todas las organizaciones donde está esta persona.",
+      "existing": "Esta persona ya está registrada en Nexgate. Completamos su ficha; los cambios se aplican en todas las organizaciones donde está.",
+      "lookingUp": "Buscando en el padrón…",
+      "sections": {
+        "document": "Documento",
+        "person": "Persona",
+        "contact": "Contacto",
+        "address": "Domicilio"
+      },
+      "documentType": "Tipo de documento",
+      "documentTypes": {
+        "dni": "DNI",
+        "passport": "Pasaporte",
+        "foreign_id": "Documento extranjero"
+      },
+      "documentShort": {
+        "dni": "DNI",
+        "passport": "Pasaporte",
+        "foreign_id": "Doc."
+      },
+      "issuingCountry": "País emisor",
+      "documentNumber": "Número de documento",
+      "numberHints": {
+        "dni": "De 7 u 8 dígitos, con o sin puntos.",
+        "passport": "De 4 a 20 letras o dígitos.",
+        "foreign_id": "De 4 a 20 letras o dígitos."
+      },
+      "lastNames": "Apellidos",
+      "firstNames": "Nombres",
+      "birthDate": "Fecha de nacimiento",
+      "sex": "Sexo",
+      "sexes": {
+        "F": "Femenino",
+        "M": "Masculino",
+        "X": "X"
+      },
+      "choose": "Elegí una opción",
+      "nationality": "Nacionalidad",
+      "phone": "Teléfono",
+      "phoneHint": "Con código de área, por ejemplo +54 351 555-0101.",
+      "email": "Correo",
+      "address": "Domicilio",
+      "street": "Calle",
+      "number": "Número",
+      "floor": "Piso",
+      "apartment": "Departamento",
+      "floorShort": "piso {{floor}}",
+      "apartmentShort": "depto. {{apartment}}",
+      "city": "Localidad",
+      "province": "Provincia o estado",
+      "postalCode": "Código postal",
+      "country": "País",
+      "optional": "{{label}} (opcional)",
+      "alias": "Cómo se muestra (opcional)",
+      "aliasHint": "Por ejemplo, “Titular 5B”. Sin alias, se muestra con apellidos y nombres.",
+      "shownAs": "se muestra como “{{alias}}”",
+      "incomplete": "Ficha incompleta",
+      "incompleteDescription": "Esta persona se cargó antes del padrón y no tiene los datos de su documento.",
+      "complete": "Completar ficha",
+      "correct": "Corregir",
+      "errors": {
+        "required": "Este dato es obligatorio.",
+        "dni": "El DNI tiene de 7 a 8 dígitos.",
+        "otherDocument": "El número tiene de 4 a 20 letras o dígitos.",
+        "country": "Elegí un país.",
+        "birthDate": "La fecha tiene que estar entre 1900 y hoy.",
+        "phone": "De 6 a 20 caracteres, con dígitos, +, espacios y guiones.",
+        "email": "Revisá el correo."
+      }
     }
   },
   "devices": {
     "title": "Dispositivos",
     "description": "Los controladores de las puertas: estado, conexión, política y qué puertas maneja cada uno.",
-    "noSitesDescription": "Los dispositivos se ven por sitio entero. Cuando tengas acceso a un sitio completo, lo vas a poder elegir acá.",
-    "listLabel": "Dispositivos del sitio",
+    "noSitesDescription": "Los dispositivos se ven por propiedad entera. Cuando tengas acceso a una propiedad completa, la vas a poder elegir acá.",
+    "listLabel": "Dispositivos de la propiedad",
     "pick": "Elegí un dispositivo para ver su estado y sus puertas.",
-    "empty": "Este sitio todavía no tiene dispositivos.",
+    "empty": "Esta propiedad todavía no tiene dispositivos.",
     "emptyDescription": "Un dispositivo controla una o más puertas y decide quién pasa, también sin conexión.",
     "create": "Nuevo dispositivo",
     "createFirst": "Dar de alta el primer dispositivo",
@@ -426,7 +500,7 @@
     "assignTitle": "Puertas de {{name}}",
     "assignDescription": "Marcá las puertas que controla. Una puerta la controla un solo dispositivo.",
     "controlledBy": "La controla {{name}}",
-    "noPoints": "El sitio todavía no tiene puertas.",
+    "noPoints": "La propiedad todavía no tiene puertas.",
     "newCode": "Código nuevo",
     "revoke": "Revocar",
     "status": {
@@ -483,7 +557,7 @@
   "events": {
     "title": "Eventos",
     "description": "Quién pasó y quién fue rechazado en cada puerta, del más reciente al más viejo.",
-    "noSitesDescription": "Los eventos se ven por sitio entero. Cuando tengas acceso a un sitio completo, lo vas a poder elegir acá.",
+    "noSitesDescription": "Los eventos se ven por propiedad entera. Cuando tengas acceso a una propiedad completa, la vas a poder elegir acá.",
     "filters": "Filtros de eventos",
     "point": "Puerta",
     "subject": "Persona",
@@ -505,7 +579,7 @@
       "explicit_deny": "Una denegación ganó sobre los permisos.",
       "credential_invalid": "Credencial desconocida, vencida o todavía no vigente."
     },
-    "empty": "Todavía no hay eventos en este sitio.",
+    "empty": "Todavía no hay eventos en esta propiedad.",
     "emptyFiltered": "Ningún evento coincide con los filtros.",
     "emptyDescription": "Cada vez que alguien presenta una credencial en una puerta, el dispositivo lo registra y aparece acá.",
     "loadMore": "Cargar más eventos",

@@ -17,6 +17,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { subjectsKey } from '@/features/access/model'
+import { subjectName } from '@/features/access/person'
 import { devicesKey } from '@/features/devices/model'
 import { useSiteStructure } from '@/features/spaces/queries'
 import { cn } from '@/lib/utils'
@@ -86,7 +87,11 @@ function SiteEvents({ site }: { site: Site }) {
   const hasFilters = Object.values(filters).some(Boolean)
   const names = {
     point: (id: string) => points.data?.find((p) => p.id === id)?.name ?? '…',
-    subject: (id: string | null) => (id ? (subjects.data?.find((s) => s.id === id)?.alias ?? '…') : t('events.unidentified')),
+    subject: (id: string | null) => {
+      if (!id) return t('events.unidentified')
+      const subject = subjects.data?.find((s) => s.id === id)
+      return subject ? subjectName(subject) : '…'
+    },
     device: (id: string) => (canDevices ? (devices.data?.find((d) => d.id === id)?.name ?? '…') : '—'),
   }
 
@@ -114,7 +119,7 @@ function SiteEvents({ site }: { site: Site }) {
                 <option value="">{t('events.all')}</option>
                 {(subjects.data ?? []).map((subject) => (
                   <option key={subject.id} value={subject.id}>
-                    {subject.alias}
+                    {subjectName(subject)}
                   </option>
                 ))}
               </Select>

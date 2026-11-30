@@ -1,7 +1,7 @@
 # organizations-and-sites Specification
 
 ## Purpose
-Organizaciones (tenants) y sus sitios: alta de organizaciones como operación de plataforma, consulta de la organización activa y alta, listado, consulta y modificación de sitios con sus validaciones de nombre, tipo y zona horaria.
+Organizaciones (tenants) y sus propiedades: alta de organizaciones como operación de plataforma, consulta de la organización activa y alta, listado, consulta y modificación de propiedades con sus validaciones de nombre, tipo y zona horaria.
 
 ## Requirements
 

@@ -65,8 +65,7 @@ public interface ISubjectStore
 internal sealed class SubjectStore(OccupancyDbContext db) : ISubjectStore
 {
     public async Task<IReadOnlyList<Subject>> ListBySiteAsync(Guid siteId, CancellationToken cancellationToken) =>
-        (await db.Subjects.AsNoTracking().Where(s => s.SiteId == siteId).ToListAsync(cancellationToken))
-        .OrderBy(s => s.Alias, StringComparer.InvariantCultureIgnoreCase).ThenBy(s => s.Id).ToList();
+        await db.Subjects.AsNoTracking().Where(s => s.SiteId == siteId).ToListAsync(cancellationToken);
 
     public Task<Subject?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         db.Subjects.SingleOrDefaultAsync(s => s.Id == id, cancellationToken);

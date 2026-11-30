@@ -60,7 +60,8 @@ public static class PermissionCatalog
         [
             Permissions.OrganizationRead, Permissions.SitesRead, Permissions.SitesManage,
             Permissions.MembersRead, Permissions.MembersManage, Permissions.SpacesRead, Permissions.SpacesManage,
-            Permissions.AccessRead, Permissions.AccessManage, Permissions.DevicesRead, Permissions.DevicesManage, Permissions.EventsRead
+            Permissions.AccessRead, Permissions.AccessManage, Permissions.PeopleRead, Permissions.PeopleManage,
+            Permissions.DevicesRead, Permissions.DevicesManage, Permissions.EventsRead
         ],
         [Role.Guard] =
         [

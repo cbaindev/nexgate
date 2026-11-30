@@ -45,7 +45,7 @@ public sealed class AccessPoint
     {
         if (siteId == Guid.Empty)
         {
-            throw new DomainValidationException(nameof(SiteId), "El punto de acceso debe pertenecer a un sitio.");
+            throw new DomainValidationException(nameof(SiteId), "El punto de acceso debe pertenecer a una propiedad.");
         }
 
         var point = new AccessPoint(Guid.CreateVersion7(now), siteId, now);
@@ -68,12 +68,12 @@ public sealed class AccessPoint
 
         if (to.SiteId != SiteId)
         {
-            throw new DomainValidationException(nameof(ToSpaceId), "El espacio no existe en el sitio.");
+            throw new DomainValidationException(nameof(ToSpaceId), "El espacio no existe en la propiedad.");
         }
 
         if (from is not null && from.SiteId != SiteId)
         {
-            throw new DomainValidationException(nameof(FromSpaceId), "El espacio no existe en el sitio.");
+            throw new DomainValidationException(nameof(FromSpaceId), "El espacio no existe en la propiedad.");
         }
 
         if (from is not null && from.Id == to.Id)

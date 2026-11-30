@@ -3,6 +3,7 @@ using Nexgate.Common.BuildingBlocks.Security;
 using Nexgate.Service.Access.Contracts;
 using Nexgate.Service.Identity.Contracts;
 using Nexgate.Service.Occupancy.Contracts;
+using Nexgate.Service.People.Contracts;
 
 namespace Nexgate.Api.Rest.Controllers.Access;
 
@@ -12,7 +13,18 @@ internal static class AccessResults
         result.Error is not { } error ? ok(result.Value!) : Error(error.Kind.ToString(), error.Field, error.Message, error.Code);
 
     public static IResult ToHttp<T>(OccupancyResult<T> result, Func<T, IResult> ok) =>
-        result.Error is not { } error ? ok(result.Value!) : Error(error.Kind.ToString(), error.Field, error.Message, error.Code);
+        result.Error is not { } error ? ok(result.Value!)
+        : error.Fields is { Count: > 0 } fields ? Validation(fields)
+        : Error(error.Kind.ToString(), error.Field, error.Message, error.Code);
+
+    public static IResult ToHttp<T>(PeopleResult<T> result, Func<T, IResult> ok) =>
+        result.Error is not { } error ? ok(result.Value!)
+        : error.Fields is { Count: > 0 } fields ? Validation(fields)
+        : Error(error.Kind.ToString(), null, error.Message, error.Code);
+
+    /// <summary>400 con cada campo inválido (los mensajes nunca incluyen el valor recibido).</summary>
+    private static IResult Validation(IReadOnlyDictionary<string, string> fields) =>
+        Results.ValidationProblem(fields.ToDictionary(f => f.Key, f => new[] { f.Value }), title: "Error de validación");
 
     public static IResult NotFound() => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Recurso no encontrado");
 

@@ -56,12 +56,12 @@ public sealed class Site
     {
         if (organizationId == Guid.Empty)
         {
-            throw new DomainValidationException(nameof(OrganizationId), "El sitio debe pertenecer a una organización.");
+            throw new DomainValidationException(nameof(OrganizationId), "La propiedad debe pertenecer a una organización.");
         }
 
         if (!Enum.IsDefined(type))
         {
-            throw new DomainValidationException(nameof(Type), "Tipo de sitio inválido.");
+            throw new DomainValidationException(nameof(Type), "Tipo de propiedad inválido.");
         }
 
         return new Site(

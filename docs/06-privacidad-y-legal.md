@@ -17,7 +17,7 @@
 
 | Dato | Responsable | Encargado |
 |---|---|---|
-| Padrón global de identidad | La empresa de Nexgate | |
+| Padrón global de identidad, con la ficha completa de cada persona (D-36) | La empresa de Nexgate | |
 | Datos de cada organización (unidades, accesos, eventos) | La organización cliente | La empresa de Nexgate |
 
 La relación con cada organización cliente se formaliza con un **contrato de encargado de tratamiento** (confidencialidad, seguridad, subencargados, destino de los datos al terminar).
@@ -27,10 +27,10 @@ La relación con cada organización cliente se formaliza con un **contrato de en
 | Principio | Cómo lo cumple Nexgate |
 |---|---|
 | **Finalidad** | Solo control de acceso y seguridad. Sin marketing ni cesión a terceros. Se declara en el registro. |
-| **Minimización** | Invitados temporales sin documento. Menores o personas sin documento fuera del padrón. |
-| **Consentimiento informado** | Aviso claro al alta (residentes y empleados) y al recibir el QR o link (invitados), con enlace a la política de privacidad. |
-| **Seguridad** | Cifrado del documento y datos sensibles, HMAC con pepper para búsquedas, RLS, auditoría de consultas a datos personales, backups cifrados. |
-| **Confidencialidad** | Acceso por rol. El administrador no ve datos personales de invitados. |
+| **Minimización** | ~~Invitados sin documento.~~ Por decisión del usuario (D-36) todos se registran con la ficha completa, también invitados: es el punto más delicado frente a este principio y hay que justificarlo en la revisión legal. El guardia ve solo nombre y documento. Menores o personas sin documento: pendiente. |
+| **Consentimiento informado** | Aviso claro al alta de cada persona (también invitados) y al recibir el QR o link, con enlace a la política de privacidad. Tiene que decir que la ficha es compartida entre las organizaciones donde la persona tiene acceso. |
+| **Seguridad** | Ficha cifrada con AES-256-GCM, HMAC con clave fuera de la base para búsquedas, RLS en el vínculo, auditoría de cada lectura, búsqueda, alta y corrección, búsqueda limitada por usuario, ningún dato personal en logs, backups cifrados. |
+| **Confidencialidad** | Acceso por rol: el administrador ve y corrige la ficha completa (`people.read` y `people.manage`); el guardia, solo nombre y documento. |
 | **Conservación limitada** | Retención configurable por organización, con anonimización o borrado automático. |
 | **Datos sensibles** | No se tratan biometría ni datos de salud en esta etapa. Si se agrega biometría, requiere análisis aparte. |
 
@@ -38,8 +38,10 @@ La relación con cada organización cliente se formaliza con un **contrato de en
 
 - **Clave:** tipo de documento + país emisor + número, normalizados.
 - **Búsqueda:** HMAC con pepper (el pepper vive fuera de la base de datos). El valor real se guarda **cifrado**.
-- **Aislamiento:** los tenants nunca consultan el padrón. Trabajan con **Sujetos** locales; solo el módulo People conoce la relación Sujeto↔Persona.
-- **Anti-enumeración:** el owner carga el nombre que él conoce. El sistema vincula en silencio y **no devuelve datos** de la persona si ya existía. El nombre verificado se muestra solo al guardia, en la puerta, con finalidad acotada.
+- **Ficha compartida (D-36, reemplaza el diseño opaco anterior):** cada organización con un sujeto vinculado a una persona ve y corrige su ficha completa, y la corrección vale en todas. Quien gestiona personas puede buscar por documento para reutilizar una ficha existente.
+- **Sin anti-enumeración, con controles:** la búsqueda por documento tiene un límite por usuario (20 por minuto) y queda auditada con usuario, organización e instante. La respuesta nunca dice en qué organizaciones está la persona.
+- **Riesgo a revisar:** una organización puede ver datos que cargó otra y corregirlos. La auditoría registra quién y desde qué organización; la reversión queda manual y de plataforma.
+- **Aislamiento técnico:** solo el módulo People usa el schema `people` (prueba de arquitectura). Un rol de base de datos propio para el padrón queda para un cambio de infraestructura.
 - **Fusión de duplicados** (por ejemplo, DNI y pasaporte de la misma persona): acción manual de la plataforma, nunca automática.
 - **Un tenant nunca ve** en qué otras organizaciones está una persona.
 
@@ -77,7 +79,8 @@ Definir un procedimiento antes del piloto: detección, contención, evaluación,
 - [ ] Canal de derechos de los titulares operativo
 - [ ] Política de retención configurada
 - [ ] Procedimiento de incidentes
-- [ ] Revisión del padrón compartido con abogado
+- [ ] Revisión del padrón compartido con abogado: ficha completa de todos (también invitados), visible y corregible por todas las organizaciones vinculadas, y búsqueda por documento (D-36)
+- [ ] Aviso al alta de cada persona que explique que la ficha es compartida entre organizaciones
 
 ## Fuentes consultadas
 

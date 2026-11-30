@@ -15,7 +15,7 @@ puede_pasar(credencial, punto_acceso, instante):
   1. La credencial debe estar activa y vigente.            → si no, DENEGAR (credential_invalid)
   2. Reunir los otorgamientos del sujeto cuyo destino
      cubre al punto de acceso y que aplican en el instante:
-     vigencia y horario (zona horaria del sitio).
+     vigencia y horario (zona horaria de la propiedad).
   3. Si alguno de ellos tiene efecto DENEGAR.              → DENEGAR (explicit_deny)
   4. Descartar los permisos sin usos restantes.
   5. Descartar los condicionados por morosidad (ver 6).
@@ -38,7 +38,7 @@ El backend no manda "reglas" a las puertas: manda una **política compilada** po
 - Un compilador toma los otorgamientos que no vencieron y calcula, para cada punto de acceso, la lista de credenciales que pueden abrir y en qué ventanas (`add-access-evaluator`). El dispositivo junta las políticas de sus puntos (`add-device-sync-protocol`).
 - Cada política tiene un hash de su contenido canónico. El paquete del dispositivo tiene una **versión monotónica** que avanza solo cuando cambia el contenido, y va **firmado** (ECDSA P-256 sobre los bytes exactos, firma en `X-Nexgate-Signature`). El dispositivo informa su versión en el latido y descarga la nueva cuando la hay; con `If-None-Match` y la versión vigente, la respuesta es "sin cambios" (`vectors/device-policy/`).
 - Por ahora la política se compila al consultarla (latido o descarga). Más adelante se recompila **solo lo afectado**: un evento interno (outbox) como "otorgamiento creado", "ocupación cerrada" o "estado financiero cambiado" dispara la recompilación de los dispositivos involucrados.
-- Las credenciales se guardan como **HMAC con una clave por sitio**, derivada de una clave maestra del backend, nunca en claro. Los dispositivos del sitio reciben la clave del sitio al aprovisionarse y calculan el mismo HMAC sobre lo que leen. Se descartó la clave por dispositivo: obligaba a guardar el valor de las credenciales de forma reversible para recompilar.
+- Las credenciales se guardan como **HMAC con una clave por propiedad**, derivada de una clave maestra del backend, nunca en claro. Los dispositivos de la propiedad reciben la clave de la propiedad al aprovisionarse y calculan el mismo HMAC sobre lo que leen. Se descartó la clave por dispositivo: obligaba a guardar el valor de las credenciales de forma reversible para recompilar.
 
 Formato v1 de la política de un punto de acceso (detalle en `vectors/access-evaluation/README.md`):
 
@@ -53,13 +53,13 @@ Formato v1 de la política de un punto de acceso (detalle en `vectors/access-eva
 }
 ```
 
-`offsets` permite calcular la hora local sin base de zonas horarias; `windows` son horarios (máscara de días, bit 0 = lunes, y minutos locales `[from, to)`); `credentials` son todas las credenciales activas del sitio, así una credencial válida sin permiso en esa puerta se distingue de una desconocida; cada entrada une una credencial con un otorgamiento que cubre el punto, con la intersección de vigencias y los usos restantes.
+`offsets` permite calcular la hora local sin base de zonas horarias; `windows` son horarios (máscara de días, bit 0 = lunes, y minutos locales `[from, to)`); `credentials` son todas las credenciales activas de la propiedad, así una credencial válida sin permiso en esa puerta se distingue de una desconocida; cada entrada une una credencial con un otorgamiento que cubre el punto, con la intersección de vigencias y los usos restantes.
 
 **Descuento de usos.** Al recibir un evento permitido de una credencial conocida, el backend descuenta un uso del otorgamiento limitado que vence antes, salvo que también aplique uno sin límite; un reenvío del mismo evento no descuenta de nuevo. Con varios dispositivos sin conexión, cada uno decide con su política: el límite es **eventual** (pueden pasar más veces que los usos disponibles) y nunca baja de cero. Es una decisión de diseño documentada.
 
 ## 3.1 Credenciales sin lista: QR firmado
 
-Para invitados temporales, el QR contiene un token firmado (id, vencimiento, destino, usos) con la clave del sitio. El dispositivo lo **verifica sin conexión** con la clave pública y revisa una pequeña lista de revocación. Así el delivery entra sin que haya que sincronizar nada antes.
+Para invitados temporales, el QR contiene un token firmado (id, vencimiento, destino, usos) con la clave de la propiedad. El dispositivo lo **verifica sin conexión** con la clave pública y revisa una pequeña lista de revocación. Así el delivery entra sin que haya que sincronizar nada antes.
 
 ## 4. Flujos
 
@@ -118,17 +118,17 @@ Las soluciones grandes fallan con el antipassback global porque alguien entra de
 - Cada `Unidad` tiene `estado_financiero` (`al_dia`, `moroso`). En V1 lo carga el administrador; en el futuro puede integrarse con la administración del consorcio.
 - Cada `Espacio` común tiene el flag `restringir_por_morosidad`.
 - Si la unidad está en mora, el **compilador omite** los otorgamientos con origen `ocupacion` hacia los puntos que dan acceso a esos espacios restringidos. Al cambiar el estado se recompilan los dispositivos afectados.
-- **Nunca se restringe** la puerta de la unidad ni el acceso principal al sitio. Esa regla es fija y no configurable.
+- **Nunca se restringe** la puerta de la unidad ni el acceso principal a la propiedad. Esa regla es fija y no configurable.
 - Las **invitaciones** del owner moroso a esos espacios quedan en suspenso mientras dure la mora.
 - Todo cambio de estado financiero queda auditado.
 
 ## 7. Plantillas de acceso por rol
 
-Una `plantilla_acceso_rol` (por sitio y rol de ocupación) apunta a un **perfil de acceso** y define los derechos: `puede_invitar`, `acceso_puerta_unidad`. Al crear un sitio se siembra un valor por defecto según su tipo (edificio, country, empresa o casa) y el administrador lo ajusta.
+Una `plantilla_acceso_rol` (por propiedad y rol de ocupación) apunta a un **perfil de acceso** y define los derechos: `puede_invitar`, `acceso_puerta_unidad`. Al crear una propiedad se siembra un valor por defecto según su tipo (edificio, country, empresa o casa) y el administrador lo ajusta.
 
 Valor por defecto en edificios:
 
-| Rol de ocupación | Acceso al sitio y comunes | Puerta de la unidad | Puede invitar |
+| Rol de ocupación | Acceso a la propiedad y comunes | Puerta de la unidad | Puede invitar |
 |---|---|---|---|
 | Propietario residente | Sí | Sí | Sí |
 | Inquilino | Sí | Sí | Sí |

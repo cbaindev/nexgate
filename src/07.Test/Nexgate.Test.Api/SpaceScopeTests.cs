@@ -268,16 +268,16 @@ public class SpaceScopeTests
         var organization = await factory.CreateOrganizationAsync();
         using var admin = factory.CreateClientFor(organization);
         var b = await BuildingAsync(admin);
-        var siteB = await SiteAsync(admin, "Sitio B");
+        var siteB = await SiteAsync(admin, "Propiedad B");
         var rootB = await RootAsync(admin, siteB);
-        var siteC = await SiteAsync(admin, "Sitio C");
+        var siteC = await SiteAsync(admin, "Propiedad C");
         var guard = await factory.CreateUserAsync(organization, "guard", "space", spaceId: b.TowerA);
         var assign = await admin.PostAsJsonAsync($"/api/v1/members/{guard.UserId}/role-assignments",
             new { role = "guard", scopeType = "site", siteId = siteB });
         Assert.Equal(HttpStatusCode.Created, assign.StatusCode);
         using var client = factory.CreateClientWithToken(guard.Tokens.AccessToken);
 
-        Assert.Equal(["Edificio", "Sitio B"], await NamesAsync(client, "/api/v1/sites"));
+        Assert.Equal(["Edificio", "Propiedad B"], await NamesAsync(client, "/api/v1/sites"));
         Assert.Equal(["Torre A", "Piso 5", "5B"], await NamesAsync(client, $"/api/v1/sites/{b.Site}/spaces"));
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/v1/spaces/{rootB}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/v1/sites/{siteC}/spaces")).StatusCode);

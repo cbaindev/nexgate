@@ -1,7 +1,7 @@
 # access-grants Specification
 
 ## Purpose
-Horarios, credenciales guardadas como HMAC por sitio y otorgamientos (sujeto, destino, horario, vigencia, efecto, usos) que definen quién puede pasar por dónde.
+Horarios, credenciales guardadas como HMAC por propiedad y otorgamientos (sujeto, destino, horario, vigencia, efecto, usos) que definen quién puede pasar por dónde.
 
 ## Requirements
 

@@ -8,6 +8,9 @@ type Space = components['schemas']['SpaceDto']
 type AccessPoint = components['schemas']['AccessPointDto']
 type AccessPointBody = Omit<AccessPoint, 'id' | 'siteId'>
 type Subject = components['schemas']['SubjectDto']
+export type PersonRecord = components['schemas']['PersonRecordDto']
+/** Persona del padrón simulado (global: no depende de la organización activa). */
+type StoredPerson = { id: string; record: PersonRecord }
 type Schedule = components['schemas']['ScheduleDto']
 type Credential = components['schemas']['CredentialDto']
 type Grant = components['schemas']['GrantDto']
@@ -22,6 +25,51 @@ const publicCredential = (stored: StoredCredential): Credential => {
   return credential as Credential
 }
 
+/** Ficha completa de prueba; cada llamada usa otro DNI salvo que se indique. */
+export function personRecord(overrides: Partial<PersonRecord> = {}): PersonRecord {
+  return {
+    documentType: 'dni',
+    issuingCountry: 'AR',
+    documentNumber: String(10_000_000 + Math.floor(Math.random() * 89_999_999)),
+    lastNames: 'Pérez',
+    firstNames: 'Ana',
+    birthDate: '1985-04-12',
+    sex: 'F',
+    nationality: 'AR',
+    phone: '+54 351 555-0101',
+    email: 'ana@ejemplo.test',
+    address: { street: 'Av. Colón', number: '1234', floor: '5', apartment: 'B', city: 'Córdoba', province: 'Córdoba', postalCode: '5000', country: 'AR' },
+    ...overrides,
+  }
+}
+
+const nameOf = (s: Subject) => (s.person ? `${s.person.lastNames}, ${s.person.firstNames}` : s.alias)
+
+const documentNumber = (type: string | null | undefined, value: string | null | undefined) => {
+  const compact = (value ?? '').replace(/[.\-\s]/g, '').toUpperCase()
+  return type === 'dni' ? compact.replace(/\D/g, '') : compact
+}
+
+const documentKey = (k: { documentType?: string | null; issuingCountry?: string | null; documentNumber?: string | null }) =>
+  `${k.documentType}|${k.issuingCountry}|${documentNumber(k.documentType, k.documentNumber)}`
+
+const normalized = (record: PersonRecord): PersonRecord => ({
+  ...record,
+  documentNumber: documentNumber(record.documentType, record.documentNumber),
+})
+
+/** Validación mínima de la ficha, como la de la API (los campos obligatorios y el DNI). */
+const invalidRecord = (record: PersonRecord, prefix: string): Record<string, string[]> | null => {
+  const errors: Record<string, string[]> = {}
+  if (!record.lastNames?.trim()) errors[`${prefix}LastNames`] = ['Los apellidos son obligatorios.']
+  if (!record.firstNames?.trim()) errors[`${prefix}FirstNames`] = ['Los nombres son obligatorios.']
+  if (record.documentType === 'dni' && !/^\d{7,8}$/.test(documentNumber('dni', record.documentNumber))) {
+    errors[`${prefix}DocumentNumber`] = ['El DNI tiene de 7 a 8 dígitos.']
+  }
+  if (!record.address?.street?.trim()) errors[`${prefix}Address.Street`] = ['La calle es obligatoria.']
+  return Object.keys(errors).length > 0 ? errors : null
+}
+
 const minutes = (time: string) => {
   const [h, m] = time.split(':').map(Number)
   return h! * 60 + m!
@@ -33,7 +81,7 @@ export type Role = 'administrator' | 'guard' | 'resident'
 const permissionsByRole: Record<Role, string[]> = {
   administrator: [
     'access.manage', 'access.read', 'devices.manage', 'devices.read', 'events.read', 'members.manage', 'members.read',
-    'organization.read', 'sites.manage', 'sites.read', 'spaces.manage', 'spaces.read',
+    'organization.read', 'people.manage', 'people.read', 'sites.manage', 'sites.read', 'spaces.manage', 'spaces.read',
   ],
   guard: ['access.read', 'devices.read', 'events.read', 'organization.read', 'sites.read', 'spaces.read'],
   resident: ['organization.read', 'sites.read'],
@@ -67,13 +115,18 @@ export class FakeApi {
   logoutCount = 0
   requests: string[] = []
   failNext: { path: string; status: number; body?: Record<string, unknown> } | null = null
-  /** Si está, el listado de sitios espera a que se resuelva (para ver el estado de carga). */
+  /** Si está, el listado de propiedades espera a que se resuelva (para ver el estado de carga). */
   sitesGate: Promise<void> | null = null
   spaces: Space[] = []
   accessPoints: AccessPoint[] = []
   /** Puertas que controla algún dispositivo: no se pueden eliminar. */
   deviceAccessPoints = new Set<string>()
   subjects: Subject[] = []
+  /** Padrón global simulado y vínculo sujeto → persona (cambio add-people-registry). */
+  people: StoredPerson[] = []
+  personLinks = new Map<string, string>()
+  /** Si está, la búsqueda por documento responde con ese estado (por ejemplo, 429). */
+  lookupStatus: number | null = null
   schedules: Schedule[] = []
   credentials: StoredCredential[] = []
   grants: Grant[] = []
@@ -253,7 +306,7 @@ export class FakeApi {
         }
 
         if (!parent && this.spaces.some((s) => s.siteId === siteId && s.parentId === null)) {
-          return problem(409, 'El sitio ya tiene un espacio raíz.', 'space_root_exists')
+          return problem(409, 'La propiedad ya tiene un espacio raíz.', 'space_root_exists')
         }
 
         if (this.siblingNamed(siteId, body.parentId, body.name)) {
@@ -399,7 +452,7 @@ export class FakeApi {
         const body = (await request.json()) as { name: string }
         if (!body.name?.trim()) return problem(400, 'Datos inválidos', 'validation', { errors: { Name: ['El nombre es obligatorio.'] } })
         if (this.devices.some((d) => d.siteId === siteId && d.name.toLowerCase() === body.name.trim().toLowerCase())) {
-          return problem(409, 'Ya hay un dispositivo con ese nombre en el sitio.', 'device_name_taken')
+          return problem(409, 'Ya hay un dispositivo con ese nombre en la propiedad.', 'device_name_taken')
         }
         return HttpResponse.json(issue(this.addDevice(siteId, body.name.trim())), { status: 201 })
       }),
@@ -520,23 +573,37 @@ export class FakeApi {
         this.requests.push(`GET /sites/${params.siteId as string}/subjects`)
         return (
           this.guard(request, params.siteId as string) ??
-          HttpResponse.json(this.subjects.filter((s) => s.siteId === params.siteId).sort((a, b) => a.alias.localeCompare(b.alias)))
+          HttpResponse.json(
+            this.subjects
+              .filter((s) => s.siteId === params.siteId)
+              .sort((a, b) => Number(!a.recordComplete) - Number(!b.recordComplete) || nameOf(a).localeCompare(nameOf(b), 'es')),
+          )
         )
       }),
       http.post('*/api/v1/sites/:siteId/subjects', async ({ request, params }) => {
         const denied = this.guard(request, params.siteId as string)
         if (denied) return denied
-        const body = (await request.json()) as { kind: string; alias: string }
-        if (!body.alias?.trim()) return invalid({ Alias: ['El alias es obligatorio.'] })
-        return HttpResponse.json(this.addSubject(params.siteId as string, body.alias, body.kind), { status: 201 })
+        if (!this.can('people.manage')) return problem(403, 'Sin permiso', 'permission_denied')
+        const body = (await request.json()) as { alias: string | null; person: PersonRecord | null }
+        this.personBodies.push(body)
+        if (!body.person) return invalid({ Person: ['La ficha de la persona es obligatoria.'] })
+        const errors = invalidRecord(body.person, 'Person.')
+        if (errors) return invalid(errors)
+        const holder = this.findPerson(body.person)
+        if (holder && this.subjects.some((x) => x.siteId === params.siteId && this.personLinks.get(x.id) === holder.id)) {
+          return problem(409, 'Esta persona ya tiene un sujeto en la propiedad.', 'person_already_in_site')
+        }
+        const subject = this.addSubject(params.siteId as string, body.alias ?? '', 'person', body.person)
+        return HttpResponse.json(subject, { status: 201 })
       }),
       http.put('*/api/v1/subjects/:id', async ({ request, params }) => {
         const subject = this.subjects.find((s) => s.id === params.id)
         const denied = this.guard(request, subject?.siteId)
         if (denied || !subject) return denied ?? notFound()
-        const body = (await request.json()) as { kind: string; alias: string }
-        if (!body.alias?.trim()) return invalid({ Alias: ['El alias es obligatorio.'] })
-        Object.assign(subject, { kind: body.kind, alias: body.alias })
+        const body = (await request.json()) as { alias: string | null }
+        if ((body.alias ?? '').length > 100) return invalid({ Alias: ['El alias no puede superar 100 caracteres.'] })
+        const custom = body.alias?.trim() || null
+        Object.assign(subject, { customAlias: custom, alias: custom ?? (subject.person ? nameOf(subject) : subject.alias) })
         return HttpResponse.json(subject)
       }),
       http.delete('*/api/v1/subjects/:id', ({ request, params }) => {
@@ -547,7 +614,49 @@ export class FakeApi {
           return problem(409, 'El sujeto tiene credenciales o permisos.', 'subject_in_use')
         }
         this.subjects = this.subjects.filter((s) => s.id !== subject.id)
+        this.personLinks.delete(subject.id)
         return new HttpResponse(null, { status: 204 })
+      }),
+
+      http.get('*/api/v1/subjects/:id/person', ({ request, params }) => {
+        const subject = this.subjects.find((s) => s.id === params.id)
+        const denied = this.guard(request, subject?.siteId)
+        if (denied || !subject) return denied ?? notFound()
+        if (!this.can('people.read')) return problem(403, 'Sin permiso', 'permission_denied')
+        this.requests.push(`GET /subjects/${subject.id}/person`)
+        const person = this.people.find((x) => x.id === this.personLinks.get(subject.id))
+        return person ? HttpResponse.json(person.record) : notFound()
+      }),
+      http.put('*/api/v1/subjects/:id/person', async ({ request, params }) => {
+        const subject = this.subjects.find((s) => s.id === params.id)
+        const denied = this.guard(request, subject?.siteId)
+        if (denied || !subject) return denied ?? notFound()
+        if (!this.can('people.manage')) return problem(403, 'Sin permiso', 'permission_denied')
+        const record = (await request.json()) as PersonRecord
+        this.personBodies.push(record)
+        const errors = invalidRecord(record, '')
+        if (errors) return invalid(errors)
+        const linked = this.personLinks.get(subject.id)
+        const holder = this.findPerson(record)
+        if (linked && holder && holder.id !== linked) {
+          return problem(409, 'El documento corresponde a otra persona del padrón.', 'person_document_in_use')
+        }
+        if (linked) {
+          this.people.find((x) => x.id === linked)!.record = normalized(record)
+        } else {
+          this.linkPerson(subject, record)
+        }
+        this.refreshSummaries()
+        return HttpResponse.json(subject)
+      }),
+      http.post('*/api/v1/people/lookup', async ({ request }) => {
+        if (!this.authorized(request)) return problem(401, 'Se requiere autenticación', 'authentication_required')
+        if (!this.can('people.manage')) return problem(403, 'Sin permiso', 'permission_denied')
+        const key = (await request.json()) as { documentType: string; issuingCountry: string; documentNumber: string }
+        this.lookups.push(key)
+        if (this.lookupStatus === 429) return problem(429, 'Demasiados intentos. Probá de nuevo en un minuto.', 'too_many_requests')
+        const person = this.findPerson(key)
+        return person ? HttpResponse.json(person.record) : notFound()
       }),
 
       http.get('*/api/v1/sites/:siteId/schedules', ({ request, params }) => {
@@ -599,7 +708,7 @@ export class FakeApi {
         if (!body.value) return invalid({ Value: ['El valor es obligatorio.'] })
         if (!this.subjects.some((s) => s.id === body.subjectId && s.siteId === siteId)) return invalid({ SubjectId: ['Sujeto inválido.'] })
         if (this.credentials.some((c) => c.siteId === siteId && c.type === body.type && c.value === body.value)) {
-          return problem(409, 'Ya hay una credencial con ese valor en el sitio.', 'credential_taken')
+          return problem(409, 'Ya hay una credencial con ese valor en la propiedad.', 'credential_taken')
         }
         const credential = this.addCredential(body.subjectId, body.type, body.value, body.validFrom, body.validUntil)
         return HttpResponse.json(publicCredential(credential), { status: 201 })
@@ -706,15 +815,73 @@ export class FakeApi {
     }
     const wanted = body.name.trim().toLowerCase()
     if (this.schedules.some((s) => s.siteId === siteId && s.id !== except && s.name.toLowerCase() === wanted)) {
-      return problem(409, 'Ya hay un horario con ese nombre en el sitio.', 'schedule_name_taken')
+      return problem(409, 'Ya hay un horario con ese nombre en la propiedad.', 'schedule_name_taken')
     }
     return null
   }
 
-  addSubject(siteId: string, alias: string, kind = 'person'): Subject {
-    const subject: Subject = { id: crypto.randomUUID(), siteId, kind, alias }
+  /** Cuerpos recibidos con fichas (para verificar qué se mandó) y búsquedas por documento. */
+  personBodies: unknown[] = []
+  lookups: { documentType: string; issuingCountry: string; documentNumber: string }[] = []
+
+  /**
+   * Sujeto de la propiedad. Sin ficha queda como un sujeto anterior al padrón (ficha incompleta) y se muestra por su alias; con
+   * ficha, se vincula a la persona del padrón (la reutiliza si el documento ya existe).
+   */
+  addSubject(siteId: string, alias: string, kind = 'person', person?: PersonRecord): Subject {
+    const custom = alias.trim() || null
+    const subject: Subject = {
+      id: crypto.randomUUID(),
+      siteId,
+      kind,
+      alias: custom ?? 'Sujeto sin ficha',
+      customAlias: person ? custom : null,
+      person: null,
+      recordComplete: false,
+    }
     this.subjects.push(subject)
+    if (person) {
+      this.linkPerson(subject, person)
+      this.refreshSummaries()
+    }
     return subject
+  }
+
+  private can(permission: string) {
+    return this.permissions().some((p) => p.name === permission)
+  }
+
+  private findPerson(key: { documentType?: string | null; issuingCountry?: string | null; documentNumber?: string | null }) {
+    const wanted = documentKey(key)
+    return this.people.find((p) => documentKey(p.record) === wanted)
+  }
+
+  private linkPerson(subject: Subject, record: PersonRecord) {
+    let person = this.findPerson(record)
+    if (person) person.record = normalized(record)
+    else {
+      person = { id: crypto.randomUUID(), record: normalized(record) }
+      this.people.push(person)
+    }
+    this.personLinks.set(subject.id, person.id)
+  }
+
+  /** Como la API: cada sujeto muestra el resumen actual de su persona y su alias o "Apellidos, Nombres". */
+  private refreshSummaries() {
+    for (const subject of this.subjects) {
+      const person = this.people.find((p) => p.id === this.personLinks.get(subject.id))
+      if (!person) continue
+      const r = person.record
+      subject.person = {
+        lastNames: r.lastNames!,
+        firstNames: r.firstNames!,
+        documentType: r.documentType!,
+        issuingCountry: r.issuingCountry!,
+        documentNumber: r.documentNumber!,
+      }
+      subject.recordComplete = true
+      subject.alias = subject.customAlias ?? `${r.lastNames}, ${r.firstNames}`
+    }
   }
 
   addSchedule(siteId: string, name: string, windows: Schedule['windows']): Schedule {
@@ -749,7 +916,7 @@ export class FakeApi {
     return grant
   }
 
-  /** 401 sin sesión y 404 si el sitio no es de la organización activa o no existe. */
+  /** 401 sin sesión y 404 si la propiedad no es de la organización activa o no existe. */
   private guard(request: Request, siteId: string | undefined) {
     if (!this.authorized(request)) {
       return problem(401, 'Se requiere autenticación', 'authentication_required')
@@ -775,7 +942,7 @@ export class FakeApi {
 
     const wanted = body.name.trim().toLowerCase()
     if (this.accessPoints.some((a) => a.siteId === siteId && a.id !== except && a.name.toLowerCase() === wanted)) {
-      return problem(409, 'Ya hay una puerta con ese nombre en el sitio.', 'access_point_name_taken')
+      return problem(409, 'Ya hay una puerta con ese nombre en la propiedad.', 'access_point_name_taken')
     }
 
     return null

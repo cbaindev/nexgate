@@ -29,7 +29,7 @@ public class TenantIsolationTests
         {
             var organization = await factory.CreateOrganizationAsync(name);
             using var client = factory.CreateClientFor(organization);
-            var site = await TenancyApiTests.CreateSiteAsync(client, $"Sitio {name}");
+            var site = await TenancyApiTests.CreateSiteAsync(client, $"Propiedad {name}");
             return new Tenant(organization, site.GetProperty("id").GetGuid());
         }
 
@@ -282,7 +282,7 @@ public class TenantDbContextRulesTests
     }
 
     private static Site NewSite(Guid organization) =>
-        Site.Create(organization, "Sitio", SiteType.Building, "UTC", null, DateTimeOffset.UtcNow);
+        Site.Create(organization, "Propiedad", SiteType.Building, "UTC", null, DateTimeOffset.UtcNow);
 
     [Fact]
     public async Task Creating_business_data_without_an_active_organization_fails()

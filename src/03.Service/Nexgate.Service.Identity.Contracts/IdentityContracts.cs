@@ -24,6 +24,12 @@ public static class Permissions
     /// <summary>Crear, modificar y eliminar sujetos, horarios, credenciales y otorgamientos.</summary>
     public const string AccessManage = "access.manage";
 
+    /// <summary>Leer la ficha completa de las personas de los sujetos (cada lectura se audita).</summary>
+    public const string PeopleRead = "people.read";
+
+    /// <summary>Registrar personas, buscarlas por documento y corregir su ficha.</summary>
+    public const string PeopleManage = "people.manage";
+
     /// <summary>Leer dispositivos, su estado y sus puntos de acceso.</summary>
     public const string DevicesRead = "devices.read";
 

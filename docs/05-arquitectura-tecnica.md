@@ -32,7 +32,7 @@ Una sola aplicación .NET con módulos claros. Cada módulo es dueño de su **sc
 
 | Módulo | Responsabilidad |
 |---|---|
-| Tenancy | Organizaciones y sitios |
+| Tenancy | Organizaciones y propiedades |
 | Identity | Usuarios, login, roles por alcance |
 | People | Padrón único, vínculos Sujeto↔Persona, derechos ARCO |
 | Spaces | Árbol de espacios y puntos de acceso |
@@ -54,7 +54,7 @@ src/02.Api/Nexgate.Api.Rest/Controllers/Access/    controllers del módulo
 src/02.Api/Nexgate.Api.Rest/Models/Access/         modelos de solicitud HTTP con su validación
 ```
 
-Tenancy, Identity, Spaces, Occupancy (por ahora solo sujetos), Access, Devices y Events ya siguen esta estructura (`integrate-modules-into-layers`, `add-spaces-and-access-points`, `add-access-evaluator`, `add-device-sync-protocol`). Access depende de los contratos de Tenancy, Spaces y Occupancy, e implementa los puertos de uso de espacios, puntos de acceso y sujetos. Devices depende de los contratos de Access (compilar, clave del sitio), Spaces y Tenancy, e implementa el puerto de uso de puntos de acceso. Events depende de los contratos de Access (credencial por hash, descuento de usos), Spaces y Tenancy. Ningún módulo anterior depende de Devices ni de Events.
+Tenancy, Identity, Spaces, Occupancy (por ahora solo sujetos), Access, Devices y Events ya siguen esta estructura (`integrate-modules-into-layers`, `add-spaces-and-access-points`, `add-access-evaluator`, `add-device-sync-protocol`). Access depende de los contratos de Tenancy, Spaces y Occupancy, e implementa los puertos de uso de espacios, puntos de acceso y sujetos. Devices depende de los contratos de Access (compilar, clave de la propiedad), Spaces y Tenancy, e implementa el puerto de uso de puntos de acceso. Events depende de los contratos de Access (credencial por hash, descuento de usos), Spaces y Tenancy. Ningún módulo anterior depende de Devices ni de Events.
 
 Sentido de dependencias: `Api → Service → Data → Domain`, con `Common` disponible para `Service`, `Data` y los procesos. Cualquier capa de un módulo puede usar el `Contracts` de su propio módulo (por ejemplo, `Domain.Identity` usa los nombres de roles y permisos); `Contracts` no referencia nada. Entre módulos, solo `Service.<M> → Service.<Otro>.Contracts`: `Domain` y `Data` no ven a otros módulos. La persistencia de un módulo solo la usa su capa de servicio. Cuando un store necesita verificar algo de otro módulo dentro de su transacción, define un puerto propio que implementa su servicio con los contratos del otro módulo (por ejemplo, `IOrganizationReferences` en `Data.Identity`). Al revés, cuando un módulo necesita saber si otros usan uno de sus datos, define el puerto en su `Contracts` y los demás lo implementan (por ejemplo, `ISpaceUsage` de Spaces, que implementa Identity para no eliminar un espacio usado como alcance de un rol). Ningún proyecto de módulo usa el framework web. La API referencia las capas internas únicamente para componerlas (`Extensions/ModuleExtensions.cs`, la autenticación y el límite de intentos); sus controllers solo usan los contratos y sus propios modelos de solicitud (D-33).
 
@@ -90,7 +90,7 @@ Las migraciones lo generan con `migrationBuilder.EnableTenantIsolation(schema, t
 - Antes de autenticar no hay usuario ni organización. Las búsquedas de ese momento (cuenta por correo, token de renovación, invitación) usan funciones `SECURITY DEFINER` que devuelven una sola fila por clave exacta, fijan `search_path` y solo las ejecuta `nexgate_app`. La prueba de catálogo rechaza cualquier otra.
 - Los flujos que actúan en nombre de otro usuario u organización (inicio de sesión, aceptar una invitación, nombres del selector) crean un alcance de DI con ese usuario y esa organización (`IContextScopeFactory`), después de verificar que corresponde. RLS hace el resto.
 - El **padrón** (módulo People) es la única excepción: vive fuera de RLS y solo se accede por un servicio con API estrecha (`ResolverSujeto(documento) → sujetoId`), con un rol de base de datos propio.
-- El acceso por **sitio** y por **espacio** se resuelve en la capa de aplicación con las asignaciones de rol: cada permiso efectivo lleva su alcance (organización, sitio entero o espacio con su subárbol) y cada controller lo aplica sobre el recurso (`ICurrentPermissions.ScopeFor`).
+- El acceso por **propiedad** y por **espacio** se resuelve en la capa de aplicación con las asignaciones de rol: cada permiso efectivo lleva su alcance (organización, propiedad entera o espacio con su subárbol) y cada controller lo aplica sobre el recurso (`ICurrentPermissions.ScopeFor`).
 
 ## Identidad y autorización
 
@@ -98,7 +98,7 @@ Las migraciones lo generan con `migrationBuilder.EnableTenantIsolation(schema, t
 - Contraseñas con el hash PBKDF2 de ASP.NET Core Identity, de al menos 12 caracteres. Una cuenta inexistente responde igual que una contraseña equivocada, y los intentos se limitan por IP.
 - Un usuario puede pertenecer a varias organizaciones: con una sola membresía queda elegida al iniciar sesión; con varias, el cliente elige al iniciar sesión o al renovar (`organizationId`).
 - Cada acción de un controller declara exactamente un requisito de acceso con un atributo (`[RequireAuthenticatedUser]`, `[RequirePermission]`, `[RequirePlatformOperator]` o `[AnonymousAccess]`); una prueba de arquitectura lo verifica, así que ninguna acción queda pública por omisión. Los atributos responden 401 `authentication_required`, 403 `organization_context_required` o 403 `permission_denied`.
-- Autorización por **permisos granulares** evaluados en el servidor en cada solicitud a partir de las asignaciones de rol vigentes de la organización activa (`identity.role_assignment`: rol, alcance de organización, sitio o espacio, vigencia). Quitar un rol o una membresía tiene efecto en la solicitud siguiente aunque el token siga vigente. La interfaz solo refleja lo que devuelve `GET /api/v1/me/permissions`.
+- Autorización por **permisos granulares** evaluados en el servidor en cada solicitud a partir de las asignaciones de rol vigentes de la organización activa (`identity.role_assignment`: rol, alcance de organización, propiedad o espacio, vigencia). Quitar un rol o una membresía tiene efecto en la solicitud siguiente aunque el token siga vigente. La interfaz solo refleja lo que devuelve `GET /api/v1/me/permissions`.
 - Estos permisos son administrativos, sobre la API. El acceso físico es exclusivo del motor de Otorgamientos.
 - El operador de plataforma (alta de organizaciones) se marca en la cuenta y se lee de la base en cada solicitud. El primero se crea con `dotnet run --project src/02.Api/Nexgate.Api.Rest -- create-platform-operator --email <correo>`.
 - Los dispositivos usan una autenticación aparte (D-35): **certificado de cliente** emitido por la autoridad de dispositivos de Nexgate (`Devices:CertificateAuthority`) y validado por el esquema `DeviceCertificate` contra esa única raíz y contra la huella vigente del dispositivo. Kestrel suma un endpoint HTTPS para dispositivos que pide certificado (`Kestrel:Endpoints:Devices`); el endpoint principal no lo pide. Las acciones de dispositivo declaran `[RequireDevice]` (401 `device_authentication_required`), la organización activa sale del certificado y el contrato las marca con el esquema `mutualTLS`. Un token de usuario no sirve en ellas ni un certificado en las del panel. Fuera de `Development` la autoridad y la clave de firma de políticas (`Devices:PolicySigningKey`) son obligatorias.
@@ -109,7 +109,7 @@ Las migraciones lo generan con `migrationBuilder.EnableTenantIsolation(schema, t
   - Lo genera el generador oficial de .NET (`Microsoft.AspNetCore.OpenApi`) a partir de los controllers de la API REST (explorador de API de ASP.NET Core) y de los atributos de cada acción: nombre de operación estable, resumen en español, esquemas, todas las respuestas de error (formato estándar con `code` y `correlationId`) y el requisito de token.
   - Una prueba compara el documento generado con el versionado, y otra verifica que toda respuesta producida por las pruebas de integración esté declarada.
   - Swagger UI (`/swagger`) y el documento (`/openapi/v1.json`) se sirven solo en `Development`.
-- **SignalR** para estado de puertas, eventos en vivo y novedades, con un grupo por sitio.
+- **SignalR** para estado de puertas, eventos en vivo y novedades, con un grupo por propiedad.
 - **Ingesta de eventos idempotente** (id de evento generado por el dispositivo).
 - Las operaciones largas (compilación, recálculo masivo) se disparan por eventos y las procesan los workers.
 
@@ -134,7 +134,7 @@ Las migraciones lo generan con `migrationBuilder.EnableTenantIsolation(schema, t
   - La SPA y la API se sirven en el mismo origen: en desarrollo, con el proxy de Vite.
   - Las renovaciones van de a una, también entre pestañas, porque el servidor revoca la sesión si ve dos veces el mismo token.
 - Toda la aplicación web es una sola **SPA progresiva (PWA)**: se instala en el celular o la computadora, carga sin recargar páginas y consume solo la API REST (el backend no renderiza HTML). Navegación y pantallas por permiso:
-  - **Administrador:** sitios, espacios, puertas, dispositivos, unidades, residentes, reglas, novedades, reportes.
+  - **Administrador:** propiedades, espacios, puertas, dispositivos, unidades, residentes, reglas, novedades, reportes.
   - **Guardia:** eventos en vivo, aperturas, visitas, accesos temporales.
   - **Residente o empleado:** mi unidad, mis invitados y libreta, mis accesos, historial.
 - Como PWA, funciona igual para todos los roles; para residentes prioriza lo rápido desde el celular (invitar en segundos, mostrar QR). App nativa más adelante si se necesita BLE.
@@ -146,12 +146,12 @@ Las migraciones lo generan con `migrationBuilder.EnableTenantIsolation(schema, t
   - Logo e íconos generados con `npm run icons`.
   - Componentes compartidos en `src/components/ui`, con una muestra en `/_design` (solo en desarrollo).
 - **Tema claro, oscuro o del sistema:** lo elige el usuario y se guarda en el navegador con la clave `nexgate.theme`. Es lo único que la SPA guarda ahí: es una preferencia de presentación, no un dato de sesión. `public/theme-init.js` lo aplica antes del primer pintado.
-- **Secciones por sitio** (`add-spaces-screens`): espacios y puertas, y después accesos, dispositivos y eventos, trabajan dentro de un sitio que se elige en el encabezado. El sitio va en la dirección (`?sitio=`), así un enlace o una recarga abren el mismo. Las acciones se muestran según el alcance del permiso (organización, sitio o espacio y su subárbol), y el servidor sigue decidiendo cada operación.
+- **Secciones por propiedad** (`add-spaces-screens`): espacios y puertas, y después accesos, dispositivos y eventos, trabajan dentro de una propiedad que se elige en el encabezado. La propiedad va en la dirección (`?propiedad=`), así un enlace o una recarga abren el mismo. Las acciones se muestran según el alcance del permiso (organización, propiedad o espacio y su subárbol), y el servidor sigue decidiendo cada operación.
 - **Accesos** (`add-access-screens`):
   - **Pantalla centrada en la persona:** cada sujeto con sus credenciales y sus permisos, más horarios y la prueba de acceso, que también se ofrece desde cada puerta.
-  - **Fechas y horas** en la zona horaria del sitio.
+  - **Fechas y horas** en la zona horaria de la propiedad.
   - **Valor de una credencial:** se escribe una vez y la SPA no lo guarda en ningún lado.
-  - **Selector de sitio:** ofrece solo los sitios que el permiso de accesos cubre entero.
+  - **Selector de propiedad:** ofrece solo las propiedades que el permiso de accesos cubre entero.
 - **Dispositivos y eventos** (`add-device-and-event-screens`):
   - **Dispositivos:** alta y asignación de puertas. El código de reclamo se muestra una sola vez, en texto y QR, y la SPA no lo guarda.
   - **Estado de cada dispositivo:** conexión, política y certificado, refrescado cada 30 s.

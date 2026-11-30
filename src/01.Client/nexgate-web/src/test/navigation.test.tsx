@@ -16,21 +16,21 @@ describe('Navegación por permisos', () => {
     signedInAs('administrator')
     renderApp()
 
-    expect(await navigationNames()).toEqual(['Inicio', 'Sitios', 'Espacios y puertas', 'Accesos', 'Dispositivos', 'Eventos', 'Miembros'])
+    expect(await navigationNames()).toEqual(['Inicio', 'Propiedades', 'Espacios y puertas', 'Accesos', 'Dispositivos', 'Eventos', 'Miembros'])
   })
 
   it('el guardia no ve miembros', async () => {
     signedInAs('guard')
     renderApp()
 
-    expect(await navigationNames()).toEqual(['Inicio', 'Sitios', 'Espacios y puertas', 'Accesos', 'Dispositivos', 'Eventos'])
+    expect(await navigationNames()).toEqual(['Inicio', 'Propiedades', 'Espacios y puertas', 'Accesos', 'Dispositivos', 'Eventos'])
   })
 
-  it('el residente ve solo el inicio y los sitios', async () => {
+  it('el residente ve solo el inicio y las propiedades', async () => {
     signedInAs('resident')
     renderApp()
 
-    expect(await navigationNames()).toEqual(['Inicio', 'Sitios'])
+    expect(await navigationNames()).toEqual(['Inicio', 'Propiedades'])
   })
 
   it('el operador de plataforma ve plataforma', async () => {

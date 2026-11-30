@@ -34,7 +34,7 @@ internal sealed class AccessEventIngestion(
     IGrantUses uses,
     TimeProvider clock) : IAccessEventIngestion
 {
-    private const string UnknownPoint = "El punto de acceso no existe en el sitio del dispositivo.";
+    private const string UnknownPoint = "El punto de acceso no existe en la propiedad del dispositivo.";
 
     public async Task<EventsResult<IngestResult>> IngestAsync(Guid deviceId, Guid siteId, IReadOnlyList<AccessEventInput>? events,
         CancellationToken cancellationToken)

@@ -33,7 +33,7 @@ internal sealed class DeviceService(
     public const int MaxAccessPoints = 50;
 
     private static readonly DevicesError NameConflict = new(DevicesErrorKind.Conflict, null,
-        "Ya hay un dispositivo con ese nombre en el sitio.", DevicesErrorCodes.DeviceNameConflict);
+        "Ya hay un dispositivo con ese nombre en la propiedad.", DevicesErrorCodes.DeviceNameConflict);
 
     private static readonly DevicesError PointAssigned = new(DevicesErrorKind.Conflict, null,
         "Alguno de los puntos de acceso ya lo controla otro dispositivo.", DevicesErrorCodes.AccessPointAssigned);
@@ -136,7 +136,7 @@ internal sealed class DeviceService(
             // Lo de otro sitio, de otra organización o inexistente responde igual.
             if (await spaces.GetAccessPointAsync(pointId, cancellationToken) is not { } point || point.SiteId != device.SiteId)
             {
-                return DevicesResult<DeviceDto>.Invalid("AccessPointIds", "Algún punto de acceso no existe en el sitio del dispositivo.");
+                return DevicesResult<DeviceDto>.Invalid("AccessPointIds", "Algún punto de acceso no existe en la propiedad del dispositivo.");
             }
         }
 

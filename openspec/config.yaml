@@ -27,8 +27,8 @@ context: |
   - Módulos: Tenancy, Identity, People, Spaces, Occupancy, Access, Devices, Events, Notifications, Admin.
 
   # Modelo de dominio (resumen)
-  - Organización (tenant raíz) → Sitio → Espacio (árbol) → Punto de acceso → Dispositivo.
-  - Persona (padrón global, cifrado) vs Sujeto (representación local por sitio). Los datos de negocio
+  - Organización (tenant raíz) → Propiedad (`Site` en el código, D-37) → Espacio (árbol) → Punto de acceso → Dispositivo.
+  - Persona (padrón global, cifrado) vs Sujeto (representación local por propiedad). Los datos de negocio
     solo referencian SujetoId, nunca el documento.
   - Unidad ↔ Espacio por Ocupación (rol: propietario, inquilino, residente). Persona/Sujeto ↔ Unidad por Membresía.
   - Todo permiso es un Otorgamiento (Sujeto → Destino → Horario → Vigencia → Efecto → Origen). Gana siempre la denegación.
@@ -38,7 +38,7 @@ context: |
   - Todo dato de negocio lleva organizacion_id y está protegido por RLS. Excepción única: el padrón del módulo People.
   - Los módulos solo se referencian por sus proyectos *.Contracts y se comunican por eventos de integración (outbox).
   - Evaluador de acceso: el mismo algoritmo corre en backend (C#) y firmware; se prueban con vectores de prueba compartidos.
-  - Nunca restringir por morosidad la puerta de la unidad ni el acceso principal al sitio.
+  - Nunca restringir por morosidad la puerta de la unidad ni el acceso principal a la propiedad.
   - La puerta siempre debe poder abrirse desde adentro. Cada punto de acceso define su modo de fallo.
 
   # Privacidad

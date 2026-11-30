@@ -16,7 +16,7 @@ public class ArchitectureTests
         Assert.Contains(projects, p => p.Name == "Nexgate.Api.Rest");
         Assert.Contains(projects, p => p.Name == "Nexgate.Api.Workers");
         Assert.Contains(projects, p => p.Name == "Nexgate.Common.BuildingBlocks");
-        foreach (var module in new[] { "Tenancy", "Identity", "Spaces", "Occupancy", "Access", "Devices", "Events" })
+        foreach (var module in new[] { "Tenancy", "Identity", "Spaces", "Occupancy", "People", "Access", "Devices", "Events" })
         {
             foreach (var layer in new[] { "Contracts", "Service", "Data", "Domain" })
             {
@@ -198,6 +198,22 @@ public class ArchitectureTests
         };
 
         Assert.Contains(ArchitectureRules.Violations(projects), v => v.Contains("Nexgate.Service.Billing") && v.Contains("Nexgate.Data.Access"));
+    }
+
+    [Fact]
+    public void Only_the_People_module_uses_the_registry()
+    {
+        // El padrón (spec person-registry, "Other modules"): fuera de People, solo la raíz de composición lo referencia.
+        var projects = ProjectGraph.LoadSolution();
+        var internals = new[] { "Nexgate.Data.People", "Nexgate.Service.People", "Nexgate.Domain.People" };
+
+        var users = projects.Where(p => p.Module != "People" && p.ProjectReferences.Any(internals.Contains)).Select(p => p.Name);
+        Assert.Equal(["Nexgate.Api.Rest"], users);
+
+        var tampered = projects
+            .Select(p => p.Name == "Nexgate.Service.Occupancy" ? p with { ProjectReferences = [.. p.ProjectReferences, "Nexgate.Data.People"] } : p)
+            .ToList();
+        Assert.Contains(ArchitectureRules.Violations(tampered), v => v.Contains("Nexgate.Service.Occupancy") && v.Contains("Nexgate.Data.People"));
     }
 
     [Theory]
