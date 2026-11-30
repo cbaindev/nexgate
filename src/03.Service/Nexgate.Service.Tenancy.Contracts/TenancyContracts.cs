@@ -42,8 +42,42 @@ public interface ISiteDirectory
     Task<string?> GetTimeZoneAsync(Guid siteId, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// Lo que otros módulos hacen cuando nace, se renombra o se elimina una propiedad (D-38: Spaces mantiene su raíz). Tenancy
+/// llama a todas las implementaciones registradas con la organización activa, después de validar y sin transacción
+/// compartida: si un gancho falla, Tenancy compensa lo que ya hizo.
+/// </summary>
+public interface ISiteLifecycle
+{
+    /// <summary>La propiedad ya está guardada. Si falla, Tenancy la elimina.</summary>
+    Task SiteCreatedAsync(SiteDto site, CancellationToken cancellationToken);
+
+    /// <summary>Se llama antes de guardar el nombre nuevo; si no se guarda, se vuelve a llamar con el anterior.</summary>
+    Task SiteRenamedAsync(SiteDto site, CancellationToken cancellationToken);
+
+    /// <summary>La propiedad está vacía y se va a eliminar a continuación.</summary>
+    Task SiteDeletingAsync(Guid siteId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Deja lo del módulo como si la propiedad se hubiera creado y renombrado con los ganchos (reparación de datos
+    /// anteriores, idempotente). Devuelve true si cambió algo.
+    /// </summary>
+    Task<bool> SiteRepairedAsync(SiteDto site, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Lo que un módulo tiene en una propiedad, para no eliminar una que no está vacía. Cada módulo con datos por propiedad
+/// lo implementa y lo registra. Se evalúa con la organización activa (RLS).
+/// </summary>
+public interface ISiteUsage
+{
+    /// <summary>Lo que el módulo tiene, en plural y en español ("espacios", "dispositivos"); vacío si no tiene nada.</summary>
+    Task<IReadOnlyList<string>> GetUsageAsync(Guid siteId, CancellationToken cancellationToken);
+}
+
 /// <summary>Códigos de error estables del módulo.</summary>
 public static class TenancyErrorCodes
 {
     public const string SiteNameConflict = "site_name_conflict";
+    public const string SiteNotEmpty = "site_not_empty";
 }

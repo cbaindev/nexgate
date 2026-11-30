@@ -6,22 +6,22 @@
 ## Requirements
 
 ### Requirement: Space creation
-The system SHALL allow creating spaces inside a site of the active organization, forming one tree per site: the root space has the site type and no parent, and every other space has a parent in the same site and one of the types building, floor, unit, common area, parking, lot or zone. Each space SHALL have a name of 1 to 200 characters that is unique among its siblings ignoring case, a flag that marks it as common, and SHALL be at most 10 levels below the root.
+The system SHALL allow creating spaces inside a site of the active organization, forming one tree per site whose root is created, renamed and deleted only with its site. Every other space SHALL have a parent in the same site, a type among building, floor, unit, common area, parking, lot or zone, a name of 1 to 200 characters unique among its siblings ignoring case, a common flag, and SHALL be at most 10 levels below the root.
 
 #### Scenario: Create the root space
-- **WHEN** a caller with permission to manage spaces creates a space of the site type without a parent in a site that has no root yet
-- **THEN** the system responds with HTTP 201 and the space identifier, site identifier, type, name, common flag, a null parent and depth 0
+- **WHEN** a caller creates a site
+- **THEN** the site has a root space of the site type with the name of the site, without a parent and with depth 0, created without any spaces operation
 
 #### Scenario: Create a child space
 - **WHEN** a caller creates a space of the building type whose parent is the root of the same site
 - **THEN** the system responds with HTTP 201, the parent identifier and depth 1
 
 #### Scenario: Second root in a site
-- **WHEN** a caller creates a space without a parent in a site that already has a root
-- **THEN** the system responds with HTTP 409, a problem details document with a stable error code, and no space is created
+- **WHEN** a caller creates a space without a parent, of any type
+- **THEN** the system responds with HTTP 400, a problem details document that lists the parent field, and no space is created
 
 #### Scenario: Space without a parent that is not the site type
-- **WHEN** a caller creates a space without a parent and with a type other than site, or a space with a parent and the site type
+- **WHEN** a caller creates a space with a parent and the site type
 - **THEN** the system responds with HTTP 400 and a problem details document that lists the type field
 
 #### Scenario: Parent in another site or that does not exist
@@ -53,11 +53,11 @@ The system SHALL list the spaces of a site of the active organization in tree or
 
 #### Scenario: List the spaces of a site
 - **WHEN** a caller with permission to read spaces lists the spaces of a site
-- **THEN** the system responds with HTTP 200 and all the spaces of that site, each with its parent and depth, in tree order
+- **THEN** the system responds with HTTP 200 and all the spaces of that site, each with its parent and depth, in tree order, starting with the root
 
 #### Scenario: Site without spaces
-- **WHEN** a caller lists the spaces of a site that has none
-- **THEN** the system responds with HTTP 200 and an empty list
+- **WHEN** a caller lists the spaces of a site that was just created
+- **THEN** the system responds with HTTP 200 and only the root space
 
 #### Scenario: Read a space
 - **WHEN** a caller with permission to read spaces requests a space of a visible site
@@ -68,22 +68,34 @@ The system SHALL list the spaces of a site of the active organization in tree or
 - **THEN** the system responds with HTTP 404, the same response as for a space that does not exist
 
 ### Requirement: Space modification
-The system SHALL allow changing the name, the type and the common flag of a space, keeping the rules of creation, and SHALL NOT allow changing its site or its parent.
+The system SHALL allow changing the name, the type and the common flag of a space, keeping the rules of creation, and SHALL NOT allow changing its site or its parent. Of the root space, only the common flag SHALL be changeable through the spaces operations: its name is the name of its site and its type is always site.
 
 #### Scenario: Rename a space
-- **WHEN** a caller with permission to manage spaces changes the name and the common flag of a space
+- **WHEN** a caller with permission to manage spaces changes the name and the common flag of a space that is not the root
 - **THEN** the system responds with HTTP 200 and the updated space
+
+#### Scenario: Change the common flag of the root
+- **WHEN** a caller with permission to manage spaces marks the root space as common and keeps its name and type
+- **THEN** the system responds with HTTP 200 and the root is marked as common
+
+#### Scenario: Rename the root
+- **WHEN** a caller changes the name of the root space
+- **THEN** the system responds with HTTP 400, a problem details document that lists the name field and says that the name is changed from the site, and the root keeps its name
 
 #### Scenario: Change the type of the root
 - **WHEN** a caller changes the type of the root space to a type other than site, or the type of a non-root space to site
 - **THEN** the system responds with HTTP 400 and a problem details document that lists the type field
 
 ### Requirement: Space deletion
-The system SHALL allow deleting a space only when it has no child spaces, no access point gives access to it or is entered from it, no role assignment or pending invitation has it as scope, and no grant has it as target.
+The system SHALL allow deleting a space only when it is not the root of its site, has no child spaces, no access point gives access to it or is entered from it, no role assignment or pending invitation has it as scope, and no grant has it as target. The root space SHALL be deleted only together with its site.
 
 #### Scenario: Delete a leaf space
 - **WHEN** a caller with permission to manage spaces deletes a space without children and without related access points, role assignments, pending invitations or grants
 - **THEN** the system responds with HTTP 204 and the space no longer exists
+
+#### Scenario: Delete the root
+- **WHEN** a caller with permission to manage spaces deletes the root space of a site, even one without children
+- **THEN** the system responds with HTTP 409, a problem details document with a stable error code that is different from the one for a space in use, and the root is kept
 
 #### Scenario: Delete a space with children or access points
 - **WHEN** a caller deletes a space that has child spaces or related access points

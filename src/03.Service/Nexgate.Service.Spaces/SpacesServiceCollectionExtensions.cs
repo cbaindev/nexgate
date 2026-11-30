@@ -24,6 +24,9 @@ internal sealed class SpaceDirectory(ISpaceStore spaces, IAccessPointStore point
     public async Task<AccessPointDto?> GetAccessPointAsync(Guid accessPointId, CancellationToken cancellationToken) =>
         await points.FindAsync(accessPointId, cancellationToken) is { } point ? SpacesMapping.ToDto(point) : null;
 
+    public async Task<IReadOnlyList<Guid>> GetSiteSpaceIdsAsync(Guid siteId, CancellationToken cancellationToken) =>
+        (await spaces.ListBySiteAsync(siteId, cancellationToken)).Select(s => s.Id).ToList();
+
     public Task<IReadOnlyList<AccessPathEntryDto>?> GetAccessPathAsync(Guid spaceId, CancellationToken cancellationToken) =>
         paths.GetAsync(spaceId, cancellationToken);
 
@@ -53,6 +56,8 @@ public static class SpacesServiceCollectionExtensions
         services.AddScoped<ISpaceService, SpaceService>();
         services.AddScoped<IAccessPointService, AccessPointService>();
         services.AddScoped<ISpaceDirectory, SpaceDirectory>();
+        services.AddScoped<ISiteLifecycle, RootSpaceLifecycle>();
+        services.AddScoped<ISiteUsage, SpacesSiteUsage>();
         services.TryAddSingleton(TimeProvider.System);
         return services;
     }

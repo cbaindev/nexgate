@@ -31,8 +31,13 @@ public class SpacesApiTests
         return (await Json(response)).GetProperty("id").GetGuid();
     }
 
-    internal static Task<Guid> RootAsync(HttpClient client, Guid siteId, string name = "Edificio") =>
-        SpaceAsync(client, siteId, null, "site", name);
+    /// <summary>La raíz que nace con la propiedad (D-38): es el primer espacio de la lista.</summary>
+    internal static async Task<Guid> RootAsync(HttpClient client, Guid siteId)
+    {
+        var spaces = await Json(await client.GetAsync($"/api/v1/sites/{siteId}/spaces"));
+        var root = Assert.Single(spaces.EnumerateArray(), s => s.GetProperty("parentId").ValueKind == JsonValueKind.Null);
+        return root.GetProperty("id").GetGuid();
+    }
 
     // --- Alta ---
 
@@ -41,19 +46,17 @@ public class SpacesApiTests
     {
         using var factory = new NexgateFactory();
         using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
-        var site = await SiteAsync(admin);
+        var site = await SiteAsync(admin, "Edificio Centro");
 
-        var response = await PostSpaceAsync(admin, site, new { name = "Edificio Centro", type = "site" });
-        var body = await Json(response);
+        var spaces = (await Json(await admin.GetAsync($"/api/v1/sites/{site}/spaces"))).EnumerateArray().ToList();
 
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Equal(site, body.GetProperty("siteId").GetGuid());
-        Assert.Equal(JsonValueKind.Null, body.GetProperty("parentId").ValueKind);
-        Assert.Equal("site", body.GetProperty("type").GetString());
-        Assert.Equal("Edificio Centro", body.GetProperty("name").GetString());
-        Assert.False(body.GetProperty("isCommon").GetBoolean());
-        Assert.Equal(0, body.GetProperty("depth").GetInt32());
-        Assert.Equal($"/api/v1/spaces/{body.GetProperty("id").GetGuid()}", response.Headers.Location?.ToString());
+        var root = Assert.Single(spaces);
+        Assert.Equal(site, root.GetProperty("siteId").GetGuid());
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("parentId").ValueKind);
+        Assert.Equal("site", root.GetProperty("type").GetString());
+        Assert.Equal("Edificio Centro", root.GetProperty("name").GetString());
+        Assert.False(root.GetProperty("isCommon").GetBoolean());
+        Assert.Equal(0, root.GetProperty("depth").GetInt32());
     }
 
     [Fact]
@@ -73,34 +76,23 @@ public class SpacesApiTests
     }
 
     [Fact]
-    public async Task A_site_has_a_single_root()
-    {
-        using var factory = new NexgateFactory();
-        using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
-        var site = await SiteAsync(admin);
-        await RootAsync(admin, site);
-
-        var response = await PostSpaceAsync(admin, site, new { name = "Otra raíz", type = "site" });
-
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal("space_root_exists", (await Json(response)).GetProperty("code").GetString());
-    }
-
-    [Fact]
-    public async Task Two_roots_created_at_the_same_time_leave_only_one()
+    public async Task A_space_without_a_parent_is_rejected_for_any_type()
     {
         using var factory = new NexgateFactory();
         using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
         var site = await SiteAsync(admin);
 
-        var responses = await Task.WhenAll(Enumerable.Range(0, 4)
-            .Select(i => PostSpaceAsync(admin, site, new { name = $"Raíz {i}", type = "site" })));
+        foreach (var type in new[] { "site", "building" })
+        {
+            var response = await PostSpaceAsync(admin, site, new { name = "Otra raíz", type });
 
-        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Created);
-        Assert.All(responses.Where(r => r.StatusCode != HttpStatusCode.Created),
-            r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode));
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.True((await Json(response)).GetProperty("errors").TryGetProperty("ParentId", out _));
+        }
+
         Assert.Single((await Json(await admin.GetAsync($"/api/v1/sites/{site}/spaces"))).EnumerateArray());
     }
+
 
     [Fact]
     public async Task The_site_type_is_only_for_the_root()
@@ -108,13 +100,10 @@ public class SpacesApiTests
         using var factory = new NexgateFactory();
         using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
         var site = await SiteAsync(admin);
-
-        var rootNotSite = await PostSpaceAsync(admin, site, new { name = "Torre", type = "building" });
         var root = await RootAsync(admin, site);
+
         var childSite = await PostSpaceAsync(admin, site, new { name = "Sub", type = "site", parentId = root });
 
-        Assert.Equal(HttpStatusCode.BadRequest, rootNotSite.StatusCode);
-        Assert.True((await Json(rootNotSite)).GetProperty("errors").TryGetProperty("Type", out _));
         Assert.Equal(HttpStatusCode.BadRequest, childSite.StatusCode);
         Assert.True((await Json(childSite)).GetProperty("errors").TryGetProperty("Type", out _));
     }
@@ -225,7 +214,8 @@ public class SpacesApiTests
         Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
         Assert.Equal(await WithoutPerRequestFields(missing), await WithoutPerRequestFields(foreign));
         Assert.Equal(HttpStatusCode.NotFound, foreignList.StatusCode);
-        Assert.Empty((await Json(await other.GetAsync($"/api/v1/sites/{foreignSite}/spaces"))).EnumerateArray());
+        // Sus dueños siguen viendo solo la raíz: nada se creó.
+        Assert.Single((await Json(await other.GetAsync($"/api/v1/sites/{foreignSite}/spaces"))).EnumerateArray());
     }
 
     // --- Listado y consulta ---
@@ -249,7 +239,7 @@ public class SpacesApiTests
     }
 
     [Fact]
-    public async Task A_site_without_spaces_lists_none()
+    public async Task A_new_site_lists_only_its_root()
     {
         using var factory = new NexgateFactory();
         using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
@@ -258,7 +248,7 @@ public class SpacesApiTests
         var response = await admin.GetAsync($"/api/v1/sites/{site}/spaces");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Empty((await Json(response)).EnumerateArray());
+        Assert.Equal("site", Assert.Single((await Json(response)).EnumerateArray()).GetProperty("type").GetString());
     }
 
     [Fact]
@@ -325,6 +315,39 @@ public class SpacesApiTests
         Assert.True((await Json(rootToBuilding)).GetProperty("errors").TryGetProperty("Type", out _));
         Assert.Equal(HttpStatusCode.BadRequest, towerToSite.StatusCode);
         Assert.True((await Json(towerToSite)).GetProperty("errors").TryGetProperty("Type", out _));
+    }
+
+    [Fact]
+    public async Task The_root_keeps_the_name_of_its_site_and_only_its_common_flag_changes()
+    {
+        using var factory = new NexgateFactory();
+        using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
+        var site = await SiteAsync(admin, "Torre Alvear");
+        var root = await RootAsync(admin, site);
+
+        var rename = await admin.PutAsJsonAsync($"/api/v1/spaces/{root}", new { name = "Otro nombre", type = "site" });
+        var common = await admin.PutAsJsonAsync($"/api/v1/spaces/{root}", new { name = "Torre Alvear", type = "site", isCommon = true });
+
+        Assert.Equal(HttpStatusCode.BadRequest, rename.StatusCode);
+        Assert.Contains("propiedad", (await Json(rename)).GetProperty("errors").GetProperty("Name")[0].GetString());
+        Assert.Equal(HttpStatusCode.OK, common.StatusCode);
+        var body = await Json(await admin.GetAsync($"/api/v1/spaces/{root}"));
+        Assert.Equal(("Torre Alvear", true), (body.GetProperty("name").GetString(), body.GetProperty("isCommon").GetBoolean()));
+    }
+
+    [Fact]
+    public async Task The_root_is_not_deleted_from_spaces()
+    {
+        using var factory = new NexgateFactory();
+        using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
+        var site = await SiteAsync(admin);
+        var root = await RootAsync(admin, site);
+
+        var response = await admin.DeleteAsync($"/api/v1/spaces/{root}");
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("space_root_managed", (await Json(response)).GetProperty("code").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/v1/spaces/{root}")).StatusCode);
     }
 
     [Fact]
@@ -411,7 +434,7 @@ public class SpacesApiTests
         var delete = await client.DeleteAsync($"/api/v1/spaces/{rootA}");
         Assert.All([create, update, delete], r => Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode));
         Assert.Single((await Json(await admin.GetAsync($"/api/v1/sites/{siteA}/spaces"))).EnumerateArray());
-        Assert.Equal("Edificio", (await Json(await admin.GetAsync($"/api/v1/spaces/{rootA}"))).GetProperty("name").GetString());
+        Assert.Equal("A", (await Json(await admin.GetAsync($"/api/v1/spaces/{rootA}"))).GetProperty("name").GetString());
     }
 
     [Fact]

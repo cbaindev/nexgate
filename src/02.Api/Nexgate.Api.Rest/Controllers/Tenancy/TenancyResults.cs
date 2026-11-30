@@ -13,7 +13,7 @@ internal static class TenancyResults
         { Error.Kind: TenancyErrorKind.Conflict } => Results.Problem(
             statusCode: StatusCodes.Status409Conflict,
             title: result.Error.Message,
-            extensions: new Dictionary<string, object?> { ["code"] = TenancyErrorCodes.SiteNameConflict }),
+            extensions: new Dictionary<string, object?> { ["code"] = result.Error.Code ?? TenancyErrorCodes.SiteNameConflict }),
         // Lo inexistente y lo de otra organización responden igual (no revelar existencia).
         _ => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Recurso no encontrado")
     };

@@ -14,6 +14,8 @@ public sealed record CreateSpaceRequest(
         SpaceTypeNames.CommonArea, SpaceTypeNames.Parking, SpaceTypeNames.Lot, SpaceTypeNames.Zone,
         ErrorMessage = "Tipo de espacio inválido: site, building, floor, unit, common_area, parking, lot o zone")]
     string? Type,
+    // Obligatorio (la raíz nace con la propiedad, D-38), pero se verifica en el controller después del alcance: quien no
+    // puede gestionar la propiedad entera recibe 403 antes que un 400.
     Guid? ParentId,
     bool? IsCommon);
 

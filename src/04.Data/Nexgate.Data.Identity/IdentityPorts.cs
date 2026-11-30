@@ -120,6 +120,12 @@ public interface IAccessQueries
     /// vencida, en la organización activa.
     /// </summary>
     Task<bool> IsSpaceScopeInUseAsync(Guid spaceId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// La propiedad, o alguno de los espacios indicados, es alcance de alguna asignación de rol (de cualquier vigencia) o
+    /// de una invitación ni aceptada ni vencida, en la organización activa.
+    /// </summary>
+    Task<bool> IsSiteScopeInUseAsync(Guid siteId, IReadOnlyCollection<Guid> spaceIds, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 /// <summary>

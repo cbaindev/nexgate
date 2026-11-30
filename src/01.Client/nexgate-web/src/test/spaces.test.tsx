@@ -188,20 +188,49 @@ describe('Árbol de espacios', () => {
     expect(await within(card).findByText('Portón principal')).toBeInTheDocument()
   })
 
-  it('una propiedad sin espacios ofrece crear el espacio raíz', async () => {
+  it('una propiedad nueva muestra su raíz y ofrece agregar adentro, sin crear otra raíz (D-38)', async () => {
     signedInAs('administrator')
-    fake.addSite('Torre Sur')
-    const { user } = renderApp('/espacios')
+    const { user } = renderApp('/propiedades')
+    await screen.findByText('Todavía no hay propiedades.')
+    await user.click(screen.getByRole('button', { name: 'Nueva propiedad' }))
+    const siteForm = screen.getByRole('form', { name: 'Nueva propiedad' })
+    await user.type(within(siteForm).getByLabelText('Nombre'), 'Torre Sur')
+    await user.click(within(siteForm).getByRole('button', { name: 'Guardar' }))
+    await screen.findByRole('heading', { name: 'Torre Sur' })
+    const site = fake.sites.find((s) => s.name === 'Torre Sur')!
+    const root = fake.spaces.find((s) => s.siteId === site.id)!
 
-    expect(await screen.findByText('Esta propiedad todavía no tiene espacios.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Crear el espacio raíz' }))
-    const form = screen.getByRole('form', { name: 'Espacio raíz' })
-    expect(within(form).getByLabelText('Nombre')).toHaveValue('Torre Sur')
-    await user.click(within(form).getByRole('button', { name: 'Guardar' }))
+    renderApp(`/espacios?propiedad=${site.id}&espacio=${root.id}`)
 
     expect(await node('Propiedad Torre Sur')).toBeInTheDocument()
-    expect(fake.spaces).toHaveLength(1)
-    expect(fake.spaces[0]).toMatchObject({ type: 'site', parentId: null })
+    expect(await screen.findAllByRole('button', { name: 'Agregar adentro' })).not.toHaveLength(0)
+    expect(screen.queryByRole('button', { name: /raíz/ })).not.toBeInTheDocument()
+  })
+
+  it('la raíz no se renombra ni se elimina: solo cambia si es área común', async () => {
+    signedInAs('administrator')
+    const { site, root } = towers()
+    const { user } = renderApp(`/espacios?propiedad=${site.id}&espacio=${root.id}`)
+
+    await detail('Torre Norte')
+    expect(screen.queryByRole('button', { name: 'Eliminar Torre Norte' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Editar Torre Norte' }))
+    const form = screen.getByRole('form', { name: 'Editar espacio' })
+    expect(within(form).getByLabelText('Nombre')).toHaveAttribute('readonly')
+    expect(within(form).getByText('Es el nombre de la propiedad: se cambia desde Propiedades.')).toBeInTheDocument()
+    await user.click(within(form).getByLabelText('Es un área común'))
+    await user.click(within(form).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(fake.spaces.find((s) => s.id === root.id)).toMatchObject({ name: 'Torre Norte', isCommon: true }))
+  })
+
+  it('una propiedad sin raíz lo explica y no ofrece crear espacios', async () => {
+    signedInAs('administrator')
+    fake.addSite('Torre Sur')
+    renderApp('/espacios')
+
+    expect(await screen.findByText('Esta propiedad todavía no tiene su árbol de espacios.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Crear|Agregar/ })).not.toBeInTheDocument()
   })
 
   it('agregar un piso dentro de un edificio lo muestra sin recargar', async () => {

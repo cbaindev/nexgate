@@ -297,12 +297,14 @@ public class SpaceScopeTests
         var assigned = await SpaceAsync(admin, site, root, "zone", "Asignada");
         var invited = await SpaceAsync(admin, site, root, "zone", "Invitada");
         var leaf = await SpaceAsync(admin, site, root, "zone", "Hoja");
+        var parent = await SpaceAsync(admin, site, root, "building", "Con hijos");
+        await SpaceAsync(admin, site, parent, "floor", "Hijo");
         var guard = await factory.CreateUserAsync(organization, "guard", "space", spaceId: assigned);
         await factory.InviteAsync(organization, NexgateFactory.NewEmail(), "guard", "space", spaceId: invited);
 
         var withAssignment = await admin.DeleteAsync($"/api/v1/spaces/{assigned}");
         var withInvitation = await admin.DeleteAsync($"/api/v1/spaces/{invited}");
-        var withChildren = await admin.DeleteAsync($"/api/v1/spaces/{root}");
+        var withChildren = await admin.DeleteAsync($"/api/v1/spaces/{parent}");
 
         Assert.Equal(HttpStatusCode.Conflict, withAssignment.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, withInvitation.StatusCode);

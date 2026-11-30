@@ -268,6 +268,8 @@ export class FakeApi {
           updatedAt: new Date().toISOString(),
         }
         this.sites.push(site)
+        // La raíz nace con la propiedad (D-38).
+        this.addSpace(site.id, site.name, 'site')
         return HttpResponse.json(site, { status: 201 })
       }),
       http.put('*/api/v1/sites/:id', async ({ request, params }) => {
@@ -282,7 +284,34 @@ export class FakeApi {
 
         const body = (await request.json()) as { name: string; timeZone: string }
         Object.assign(site, { name: body.name, timeZone: body.timeZone, updatedAt: new Date().toISOString() })
+        for (const root of this.spaces.filter((s) => s.siteId === site.id && s.parentId === null)) {
+          root.name = body.name
+        }
+
         return HttpResponse.json(site)
+      }),
+      http.delete('*/api/v1/sites/:id', ({ request, params }) => {
+        if (!this.authorized(request)) {
+          return problem(401, 'Se requiere autenticación', 'authentication_required')
+        }
+
+        const site = this.sites.find((s) => s.id === params.id && s.organizationId === this.activeOrganization)
+        if (!site) {
+          return problem(404, 'No encontrado', 'not_found')
+        }
+
+        const has: string[] = []
+        if (this.spaces.some((s) => s.siteId === site.id && s.parentId !== null)) has.push('espacios')
+        if (this.accessPoints.some((a) => a.siteId === site.id)) has.push('puertas')
+        if (this.devices.some((d) => d.siteId === site.id)) has.push('dispositivos')
+        if (has.length > 0) {
+          const list = has.length === 1 ? has[0] : `${has.slice(0, -1).join(', ')} y ${has.at(-1)}`
+          return problem(409, `La propiedad tiene ${list}. Para eliminarla tiene que estar vacía.`, 'site_not_empty')
+        }
+
+        this.sites = this.sites.filter((s) => s.id !== site.id)
+        this.spaces = this.spaces.filter((s) => s.siteId !== site.id)
+        return new HttpResponse(null, { status: 204 })
       }),
       http.get('*/api/v1/sites/:siteId/spaces', ({ request, params }) => {
         this.requests.push(`GET /sites/${params.siteId as string}/spaces`)
@@ -301,19 +330,16 @@ export class FakeApi {
         }
 
         const parent = body.parentId ? this.spaces.find((s) => s.id === body.parentId && s.siteId === siteId) : null
-        if (body.parentId && !parent) {
-          return problem(400, 'Datos inválidos', 'validation', { errors: { ParentId: ['El espacio padre no existe.'] } })
-        }
-
-        if (!parent && this.spaces.some((s) => s.siteId === siteId && s.parentId === null)) {
-          return problem(409, 'La propiedad ya tiene un espacio raíz.', 'space_root_exists')
+        if (!parent) {
+          const message = body.parentId ? 'El espacio padre no existe.' : 'El padre es obligatorio: la raíz se crea con la propiedad.'
+          return problem(400, 'Datos inválidos', 'validation', { errors: { ParentId: [message] } })
         }
 
         if (this.siblingNamed(siteId, body.parentId, body.name)) {
           return problem(409, 'Ya hay un espacio con ese nombre en el mismo lugar.', 'space_name_taken')
         }
 
-        const space = this.addSpace(siteId, body.name, body.type, parent ?? null, body.isCommon)
+        const space = this.addSpace(siteId, body.name, body.type, parent, body.isCommon)
         return HttpResponse.json(space, { status: 201 })
       }),
       http.put('*/api/v1/spaces/:id', async ({ request, params }) => {
@@ -328,6 +354,12 @@ export class FakeApi {
           return problem(400, 'Datos inválidos', 'validation', { errors: { Name: ['El nombre es obligatorio.'] } })
         }
 
+        if (space.parentId === null && body.name.trim() !== space.name) {
+          return problem(400, 'Datos inválidos', 'validation', {
+            errors: { Name: ['El nombre de la raíz es el de la propiedad: cambialo desde la propiedad.'] },
+          })
+        }
+
         if (this.siblingNamed(space.siteId, space.parentId, body.name, space.id)) {
           return problem(409, 'Ya hay un espacio con ese nombre en el mismo lugar.', 'space_name_taken')
         }
@@ -340,6 +372,10 @@ export class FakeApi {
         const denied = this.guard(request, space?.siteId)
         if (denied || !space) {
           return denied ?? problem(404, 'No encontrado', 'not_found')
+        }
+
+        if (space.parentId === null) {
+          return problem(409, 'La raíz se elimina solo junto con su propiedad.', 'space_root_managed')
         }
 
         const used =

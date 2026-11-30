@@ -33,7 +33,8 @@ export function SpaceDetail({
   onSelect: (id: string) => void
   onAddChild: () => void
   onEdit: () => void
-  onDelete: () => void
+  /** Sin función no se ofrece eliminar (la raíz se elimina solo con su propiedad, D-38). */
+  onDelete?: () => void
 }) {
   const { t } = useTranslation()
   const session = useSession()
@@ -69,15 +70,17 @@ export function SpaceDetail({
               <Pencil />
               {t('spaces.edit')}
             </Button>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-              onClick={onDelete}
-              aria-label={t('spaces.deleteNamed', { name: space.name })}
-            >
-              <Trash2 />
-            </Button>
+            {onDelete && (
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                onClick={onDelete}
+                aria-label={t('spaces.deleteNamed', { name: space.name })}
+              >
+                <Trash2 />
+              </Button>
+            )}
           </div>
         )}
       </div>

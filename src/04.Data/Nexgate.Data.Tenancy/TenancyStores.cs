@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Nexgate.Common.BuildingBlocks.Persistence;
 using Nexgate.Domain.Tenancy;
@@ -6,7 +7,7 @@ using Npgsql;
 
 namespace Nexgate.Data.Tenancy;
 
-internal sealed class OrganizationStore(TenancyDbContext db) : IOrganizationStore
+internal sealed class OrganizationStore(TenancyDbContext db, IConfiguration configuration) : IOrganizationStore
 {
     public async Task AddAsPlatformOperationAsync(Organization organization, CancellationToken cancellationToken)
     {
@@ -17,6 +18,23 @@ internal sealed class OrganizationStore(TenancyDbContext db) : IOrganizationStor
         db.Organizations.Add(organization);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Guid>> ListIdsForMaintenanceAsync(CancellationToken cancellationToken)
+    {
+        // Política organization_owner_select: solo el rol owner lista las organizaciones.
+        var connectionString = configuration.GetConnectionString(PersistenceExtensions.MigrationsConnectionName)
+            ?? throw new InvalidOperationException($"Falta la cadena de conexión '{PersistenceExtensions.MigrationsConnectionName}' (rol owner).");
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        await using var command = dataSource.CreateCommand("SELECT id FROM tenancy.organization ORDER BY id");
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var ids = new List<Guid>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            ids.Add(reader.GetGuid(0));
+        }
+
+        return ids;
     }
 
     public Task<Organization?> FindActiveAsync(CancellationToken cancellationToken) =>
@@ -50,6 +68,8 @@ internal sealed class SiteStore(TenancyDbContext db) : ISiteStore
     }
 
     public void Add(Site site) => db.Sites.Add(site);
+
+    public void Remove(Site site) => db.Sites.Remove(site);
 
     public async Task<bool> SaveChangesAsync(CancellationToken cancellationToken)
     {

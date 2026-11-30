@@ -80,7 +80,7 @@ public static class SpaceLimits
 /// <summary>Códigos de error estables del módulo.</summary>
 public static class SpacesErrorCodes
 {
-    public const string SpaceRootExists = "space_root_exists";
+    public const string SpaceRootManaged = "space_root_managed";
     public const string SpaceNameConflict = "space_name_conflict";
     public const string SpaceHasDependents = "space_has_dependents";
     public const string AccessPointNameConflict = "access_point_name_conflict";
@@ -100,6 +100,9 @@ public interface ISpaceDirectory
     Task<IReadOnlyList<SpaceDto>> GetSpacesAsync(IReadOnlyCollection<Guid> spaceIds, CancellationToken cancellationToken);
 
     Task<AccessPointDto?> GetAccessPointAsync(Guid accessPointId, CancellationToken cancellationToken);
+
+    /// <summary>Identificadores de todos los espacios de la propiedad, raíz incluida.</summary>
+    Task<IReadOnlyList<Guid>> GetSiteSpaceIdsAsync(Guid siteId, CancellationToken cancellationToken);
 
     /// <summary>
     /// El espacio y todos sus descendientes; null si el espacio no existe. Un otorgamiento a cualquiera de ellos cubre un

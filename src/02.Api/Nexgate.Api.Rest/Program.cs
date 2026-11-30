@@ -28,11 +28,12 @@ builder.Services.AddModules();
 var app = builder.Build();
 
 // `dotnet run --project src/02.Api/Nexgate.Api.Rest -- migrate`: aplica las migraciones con el rol owner
-// (ConnectionStrings:Migrations) y termina. La API nunca migra al arrancar.
+// (ConnectionStrings:Migrations), repara las raíces de las propiedades (D-38) y termina. La API nunca migra al arrancar.
 if (args.Contains("migrate"))
 {
     await using var scope = app.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<DatabaseMigrator>().MigrateAsync();
+    await ActivatorUtilities.CreateInstance<SiteRootRepair>(app.Services).RunAsync();
     return;
 }
 

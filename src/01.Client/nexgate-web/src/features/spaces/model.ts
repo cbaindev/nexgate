@@ -15,7 +15,7 @@ import {
   Columns3,
 } from 'lucide-react'
 import type { components } from '@/api/schema'
-import { hasPermissionOnSite, hasPermissionOnSpace, type Session } from '@/session/session'
+import { hasPermissionOnSpace, type Session } from '@/session/session'
 
 export type Space = components['schemas']['SpaceDto']
 export type AccessPoint = components['schemas']['AccessPointDto']
@@ -137,10 +137,6 @@ export function normalize(text: string): string {
 
 export function canManageSpace(session: Session, space: Space) {
   return hasPermissionOnSpace(session, 'spaces.manage', space)
-}
-
-export function canCreateRoot(session: Session, siteId: string) {
-  return hasPermissionOnSite(session, 'spaces.manage', siteId)
 }
 
 /** Una puerta se maneja con permiso sobre el espacio al que da; el origen puede estar fuera del alcance (spec access-points). */

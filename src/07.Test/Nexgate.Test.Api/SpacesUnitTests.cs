@@ -9,7 +9,7 @@ public class SpacesUnitTests
     private static readonly DateTimeOffset Now = new(2026, 11, 22, 12, 0, 0, TimeSpan.Zero);
     private static readonly Guid SiteId = Guid.NewGuid();
 
-    private static Space Root(Guid? site = null) => Space.Create(site ?? SiteId, null, SpaceType.Site, "Edificio", false, Now);
+    private static Space Root(Guid? site = null) => Space.CreateRoot(site ?? SiteId, "Edificio", Now);
 
     [Fact]
     public void The_root_has_depth_zero_and_its_own_label_as_path()
@@ -34,16 +34,13 @@ public class SpacesUnitTests
         Assert.Equal([root.Id, tower.Id, floor.Id], floor.PathIds);
     }
 
-    [Theory]
-    [InlineData(SpaceType.Building, true)]
-    [InlineData(SpaceType.Site, false)]
-    public void Only_the_root_has_the_site_type(SpaceType type, bool isRoot)
+    [Fact]
+    public void Only_the_root_has_the_site_type()
     {
         var root = Root();
 
-        var error = Assert.Throws<DomainValidationException>(() =>
-            Space.Create(SiteId, isRoot ? null : root, type, "X", false, Now));
-
+        Assert.Equal(SpaceType.Site, root.Type);
+        var error = Assert.Throws<DomainValidationException>(() => Space.Create(SiteId, root, SpaceType.Site, "X", false, Now));
         Assert.Equal("Type", error.Field);
     }
 
@@ -76,7 +73,7 @@ public class SpacesUnitTests
     [InlineData(null)]
     public void A_name_is_required(string? name)
     {
-        var error = Assert.Throws<DomainValidationException>(() => Space.Create(SiteId, null, SpaceType.Site, name!, false, Now));
+        var error = Assert.Throws<DomainValidationException>(() => Space.Create(SiteId, Root(), SpaceType.Building, name!, false, Now));
         Assert.Equal("Name", error.Field);
     }
 
@@ -87,10 +84,26 @@ public class SpacesUnitTests
         var tower = Space.Create(SiteId, root, SpaceType.Building, "Torre", false, Now);
 
         Assert.Equal("Type", Assert.Throws<DomainValidationException>(() => root.Update("Edificio", SpaceType.Building, false, Now)).Field);
+        Assert.Equal("Name", Assert.Throws<DomainValidationException>(() => root.Update("Otro nombre", SpaceType.Site, false, Now)).Field);
+
+        root.Update(" Edificio ", SpaceType.Site, true, Now);
+        Assert.Equal(("Edificio", true), (root.Name, root.IsCommon));
         Assert.Equal("Type", Assert.Throws<DomainValidationException>(() => tower.Update("Torre", SpaceType.Site, false, Now)).Field);
 
         tower.Update(" Torre Norte ", SpaceType.Zone, true, Now);
         Assert.Equal(("Torre Norte", SpaceType.Zone, true), (tower.Name, tower.Type, tower.IsCommon));
+    }
+
+    [Fact]
+    public void The_root_takes_the_name_of_its_site_and_only_the_root_does()
+    {
+        var root = Root();
+        var tower = Space.Create(SiteId, root, SpaceType.Building, "Torre", false, Now);
+
+        root.RenameRoot(" Torre Alvear ", Now);
+
+        Assert.Equal("Torre Alvear", root.Name);
+        Assert.Throws<InvalidOperationException>(() => tower.RenameRoot("Otra", Now));
     }
 
     [Fact]

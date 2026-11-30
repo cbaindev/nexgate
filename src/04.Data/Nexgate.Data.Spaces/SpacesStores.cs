@@ -20,8 +20,11 @@ internal sealed class SpaceStore(SpacesDbContext db) : ISpaceStore
         return await db.Spaces.AsNoTracking().Where(s => list.Contains(s.Id)).ToListAsync(cancellationToken);
     }
 
-    public Task<bool> RootExistsAsync(Guid siteId, CancellationToken cancellationToken) =>
-        db.Spaces.AnyAsync(s => s.SiteId == siteId && s.ParentId == null, cancellationToken);
+    public Task<Space?> FindRootAsync(Guid siteId, CancellationToken cancellationToken) =>
+        db.Spaces.SingleOrDefaultAsync(s => s.SiteId == siteId && s.ParentId == null, cancellationToken);
+
+    public Task<bool> AnyAccessPointAsync(Guid siteId, CancellationToken cancellationToken) =>
+        db.AccessPoints.AnyAsync(p => p.SiteId == siteId, cancellationToken);
 
     public Task<bool> SiblingNameInUseAsync(Guid parentId, string name, Guid? exceptSpaceId, CancellationToken cancellationToken)
     {

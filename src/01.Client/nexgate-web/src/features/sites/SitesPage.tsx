@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Briefcase, Building2, Globe, House, type LucideIcon, Pencil, Plus, Trees } from 'lucide-react'
+import { Briefcase, Building2, Globe, House, type LucideIcon, Pencil, Plus, Trash2, Trees } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/api/client'
@@ -10,6 +10,7 @@ import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import { FieldError, FieldHint, Input, Label, Select } from '@/components/ui/form'
 import { PageHeader } from '@/components/ui/page-header'
@@ -56,11 +57,22 @@ export function SitesPage() {
   // El formulario vive en un panel lateral; `editing` se conserva al cerrar para que el panel salga con su contenido.
   const [editing, setEditing] = useState<Editing>({ mode: 'create' })
   const [open, setOpen] = useState(false)
+  const [deleting, setDeleting] = useState<Site | null>(null)
+  const queryClient = useQueryClient()
   const sites = useQuery({
     queryKey: sitesKey(organizationId),
     queryFn: async () => unwrap(await api.GET('/api/v1/sites')),
   })
   const canCreate = hasPermissionOnSite(session, 'sites.manage')
+  // Eliminar exige, como el alta, gestionar propiedades en toda la organización; el servidor decide si está vacía (D-38).
+  const remove = useMutation({
+    mutationFn: async (site: Site) => unwrap(await api.DELETE('/api/v1/sites/{id}', { params: { path: { id: site.id } } })),
+    onSuccess: async (_, site) => {
+      queryClient.removeQueries({ queryKey: [...sitesKey(organizationId), site.id] })
+      await queryClient.invalidateQueries({ queryKey: sitesKey(organizationId), exact: true })
+      setDeleting(null)
+    },
+  })
 
   function edit(next: Editing) {
     setEditing(next)
@@ -106,11 +118,35 @@ export function SitesPage() {
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {sites.data.map((site) => (
             <li key={site.id}>
-              <SiteCard site={site} session={session} onEdit={() => edit({ mode: 'edit', site })} />
+              <SiteCard
+                site={site}
+                session={session}
+                onEdit={() => edit({ mode: 'edit', site })}
+                onDelete={
+                  canCreate
+                    ? () => {
+                        remove.reset()
+                        setDeleting(site)
+                      }
+                    : undefined
+                }
+              />
             </li>
           ))}
         </ul>
       )}
+
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(next) => !next && setDeleting(null)}
+        title={t('sites.deleteTitle', { name: deleting?.name ?? '' })}
+        description={t('sites.deleteDescription')}
+        confirmLabel={t('sites.delete')}
+        cancelLabel={t('sites.cancel')}
+        pending={remove.isPending}
+        error={remove.error ? describeError(remove.error, t) : null}
+        onConfirm={() => deleting && remove.mutate(deleting)}
+      />
 
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent closeLabel={t('sites.close')}>
@@ -150,7 +186,7 @@ function SitesSkeleton() {
   )
 }
 
-function SiteCard({ site, session, onEdit }: { site: Site; session: Session; onEdit: () => void }) {
+function SiteCard({ site, session, onEdit, onDelete }: { site: Site; session: Session; onEdit: () => void; onDelete?: () => void }) {
   const { t } = useTranslation()
   const Icon = siteIcons[site.type] ?? Building2
   return (
@@ -159,24 +195,31 @@ function SiteCard({ site, session, onEdit }: { site: Site; session: Session; onE
         <Icon className="size-5" aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1 space-y-2">
-        <h2 className="truncate pr-8 font-semibold leading-snug">{site.name}</h2>
+        <h2 className="truncate pr-16 font-semibold leading-snug">{site.name}</h2>
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <Globe className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate tabular-nums">{site.timeZone}</span>
         </p>
         <Badge variant="secondary">{t(`sites.types.${site.type}`, { defaultValue: site.type })}</Badge>
       </div>
-      {hasPermissionOnSite(session, 'sites.manage', site.id) && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="absolute top-3 right-3 text-muted-foreground"
-          aria-label={`${t('sites.edit')} ${site.name}`}
-          onClick={onEdit}
-        >
-          <Pencil />
-        </Button>
-      )}
+      <div className="absolute top-3 right-3 flex gap-0.5">
+        {hasPermissionOnSite(session, 'sites.manage', site.id) && (
+          <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`${t('sites.edit')} ${site.name}`} onClick={onEdit}>
+            <Pencil />
+          </Button>
+        )}
+        {onDelete && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            aria-label={t('sites.deleteNamed', { name: site.name })}
+            onClick={onDelete}
+          >
+            <Trash2 />
+          </Button>
+        )}
+      </div>
     </Card>
   )
 }

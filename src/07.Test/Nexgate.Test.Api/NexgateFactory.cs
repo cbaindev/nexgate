@@ -86,6 +86,9 @@ public sealed class NexgateFactory(TestDatabase? database = null) : WebApplicati
     /// <summary>Reclamos de dispositivos por minuto. Alto por defecto para que las pruebas no lo choquen.</summary>
     public int ClaimPermits { get; init; } = 100_000;
 
+    /// <summary>Servicios propios de una prueba (por ejemplo, un gancho que falla), registrados al final.</summary>
+    public Action<IServiceCollection>? ExtraServices { get; init; }
+
     public static string NewEmail(string prefix = "usuario") => $"{prefix}-{Guid.NewGuid():N}@nexgate.test";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -140,6 +143,8 @@ public sealed class NexgateFactory(TestDatabase? database = null) : WebApplicati
                 services.RemoveAll<ICurrentOrganization>();
                 services.AddSingleton<ICurrentOrganization>(new FixedOrganization(id));
             }
+
+            ExtraServices?.Invoke(services);
         });
     }
 

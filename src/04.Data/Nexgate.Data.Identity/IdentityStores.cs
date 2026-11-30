@@ -353,6 +353,19 @@ internal sealed class AccessQueries(IdentityDbContext db) : IAccessQueries
         await db.RoleAssignments.AnyAsync(r => r.ScopeType == ScopeType.Space && r.ScopeId == spaceId, cancellationToken)
         || await db.Invitations.AnyAsync(
             i => i.ScopeType == ScopeType.Space && i.ScopeId == spaceId && i.AcceptedAt == null && i.ExpiresAt > now, cancellationToken);
+
+    public async Task<bool> IsSiteScopeInUseAsync(Guid siteId, IReadOnlyCollection<Guid> spaceIds, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var spaces = spaceIds.ToList();
+        return await db.RoleAssignments.AnyAsync(
+                   r => (r.ScopeType == ScopeType.Site && r.ScopeId == siteId) || (r.ScopeType == ScopeType.Space && spaces.Contains(r.ScopeId!.Value)),
+                   cancellationToken)
+               || await db.Invitations.AnyAsync(
+                   i => ((i.ScopeType == ScopeType.Site && i.ScopeId == siteId) || (i.ScopeType == ScopeType.Space && spaces.Contains(i.ScopeId!.Value)))
+                        && i.AcceptedAt == null && i.ExpiresAt > now,
+                   cancellationToken);
+    }
 }
 
 public static class IdentityDataServiceCollectionExtensions

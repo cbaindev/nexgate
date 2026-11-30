@@ -36,11 +36,23 @@ internal sealed class OrganizationService(IOrganizationStore store, TimeProvider
             ? TenancyResult<OrganizationDto>.Ok(ToDto(organization))
             : TenancyResult<OrganizationDto>.Fail(TenancyErrorKind.NotFound);
 
+    public Task<IReadOnlyList<Guid>> ListIdsForMaintenanceAsync(CancellationToken cancellationToken) =>
+        store.ListIdsForMaintenanceAsync(cancellationToken);
+
     public static OrganizationDto ToDto(Organization organization) =>
         new(organization.Id, organization.Name, organization.Status.ToString().ToLowerInvariant());
 }
 
-internal sealed class SiteService(ISiteStore store, TimeProvider clock) : ISiteService
+/// <summary>
+/// Propiedades de la organización activa. Los ganchos <see cref="ISiteLifecycle"/> mantienen lo que otros módulos atan a
+/// la propiedad (su raíz, D-38) y <see cref="ISiteUsage"/> dice si está vacía. No hay transacción compartida entre módulos:
+/// si un gancho falla, se compensa lo ya hecho (design de add-property-root-space, decisión 2).
+/// </summary>
+internal sealed class SiteService(
+    ISiteStore store,
+    IEnumerable<ISiteLifecycle> lifecycles,
+    IEnumerable<ISiteUsage> usages,
+    TimeProvider clock) : ISiteService
 {
     public async Task<IReadOnlyList<SiteDto>> ListAsync(IReadOnlyCollection<Guid>? onlySites, CancellationToken cancellationToken) =>
         (await store.ListAsync(onlySites, cancellationToken)).Select(ToDto).ToList();
@@ -78,7 +90,28 @@ internal sealed class SiteService(ISiteStore store, TimeProvider clock) : ISiteS
         }
 
         store.Add(site);
-        return await store.SaveChangesAsync(cancellationToken) ? TenancyResult<SiteDto>.Ok(ToDto(site)) : NameConflict();
+        if (!await store.SaveChangesAsync(cancellationToken))
+        {
+            return NameConflict();
+        }
+
+        var created = ToDto(site);
+        try
+        {
+            foreach (var lifecycle in lifecycles)
+            {
+                await lifecycle.SiteCreatedAsync(created, cancellationToken);
+            }
+        }
+        catch
+        {
+            // Sin la raíz, la propiedad no queda creada.
+            store.Remove(site);
+            await store.SaveChangesAsync(CancellationToken.None);
+            throw;
+        }
+
+        return TenancyResult<SiteDto>.Ok(created);
     }
 
     public async Task<TenancyResult<SiteDto>> UpdateAsync(Guid id, SiteUpdate update, CancellationToken cancellationToken)
@@ -93,6 +126,7 @@ internal sealed class SiteService(ISiteStore store, TimeProvider clock) : ISiteS
             return TenancyResult<SiteDto>.Fail(TenancyErrorKind.Validation, nameof(SiteUpdate.TimeZone), "Zona horaria IANA inválida.");
         }
 
+        var before = ToDto(site);
         try
         {
             site.Update(update.Name, update.TimeZone, update.Configuration, clock.GetUtcNow());
@@ -107,7 +141,71 @@ internal sealed class SiteService(ISiteStore store, TimeProvider clock) : ISiteS
             return NameConflict();
         }
 
-        return await store.SaveChangesAsync(cancellationToken) ? TenancyResult<SiteDto>.Ok(ToDto(site)) : NameConflict();
+        var after = ToDto(site);
+        var renamed = after.Name != before.Name;
+        if (renamed)
+        {
+            await NotifyRenamedAsync(after, cancellationToken);
+        }
+
+        if (await store.SaveChangesAsync(cancellationToken))
+        {
+            return TenancyResult<SiteDto>.Ok(after);
+        }
+
+        if (renamed)
+        {
+            // El nombre se tomó en paralelo: la raíz vuelve al nombre que la propiedad conserva.
+            await NotifyRenamedAsync(before, CancellationToken.None);
+        }
+
+        return NameConflict();
+    }
+
+    public async Task<TenancyResult<Guid>> DeleteAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (await store.FindAsync(id, cancellationToken) is not { } site)
+        {
+            return TenancyResult<Guid>.Fail(TenancyErrorKind.NotFound);
+        }
+
+        var found = new List<string>();
+        foreach (var usage in usages)
+        {
+            found.AddRange(await usage.GetUsageAsync(id, cancellationToken));
+        }
+
+        if (found.Count > 0)
+        {
+            return TenancyResult<Guid>.Fail(TenancyErrorKind.Conflict, null, NotEmptyMessage(found), TenancyErrorCodes.SiteNotEmpty);
+        }
+
+        foreach (var lifecycle in lifecycles)
+        {
+            await lifecycle.SiteDeletingAsync(id, cancellationToken);
+        }
+
+        store.Remove(site);
+        await store.SaveChangesAsync(cancellationToken);
+        return TenancyResult<Guid>.Ok(id);
+    }
+
+    /// <summary>"La propiedad tiene espacios, personas y dispositivos."</summary>
+    internal static string NotEmptyMessage(IReadOnlyList<string> found)
+    {
+        var distinct = found.Distinct().ToList();
+        var list = distinct.Count == 1
+            ? distinct[0]
+            : string.Join(", ", distinct.Take(distinct.Count - 1)) + " y " + distinct[^1];
+        return $"La propiedad tiene {list}. Para eliminarla tiene que estar vacía.";
+    }
+
+    private async Task NotifyRenamedAsync(SiteDto site, CancellationToken cancellationToken)
+    {
+        foreach (var lifecycle in lifecycles)
+        {
+            await lifecycle.SiteRenamedAsync(site, cancellationToken);
+        }
     }
 
     public static SiteDto ToDto(Site site)

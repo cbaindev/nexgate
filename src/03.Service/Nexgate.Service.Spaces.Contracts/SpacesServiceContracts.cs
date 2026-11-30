@@ -20,6 +20,7 @@ public sealed record SpacesResult<T>(T? Value, SpacesError? Error)
     public static SpacesResult<T> NotFound() => new(default, new SpacesError(SpacesErrorKind.NotFound));
 }
 
+/// <summary>Alta de un espacio debajo de <see cref="ParentId"/>, que es obligatorio: la raíz se crea con la propiedad (D-38).</summary>
 public sealed record SpaceInput(string Name, string Type, Guid? ParentId, bool IsCommon);
 
 public sealed record SpaceUpdate(string Name, string Type, bool IsCommon);

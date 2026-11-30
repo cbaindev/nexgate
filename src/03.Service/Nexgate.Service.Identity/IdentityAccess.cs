@@ -54,6 +54,18 @@ internal sealed class IdentitySpaceUsage(IAccessQueries queries, TimeProvider cl
         queries.IsSpaceScopeInUseAsync(spaceId, clock.GetUtcNow(), cancellationToken);
 }
 
+/// <summary>Roles e invitaciones pendientes con alcance en una propiedad o en sus espacios, para no eliminarla (D-38).</summary>
+internal sealed class IdentitySiteUsage(IAccessQueries queries, ISpaceDirectory spaces, TimeProvider clock) : ISiteUsage
+{
+    public async Task<IReadOnlyList<string>> GetUsageAsync(Guid siteId, CancellationToken cancellationToken)
+    {
+        var spaceIds = await spaces.GetSiteSpaceIdsAsync(siteId, cancellationToken);
+        return await queries.IsSiteScopeInUseAsync(siteId, spaceIds, clock.GetUtcNow(), cancellationToken)
+            ? ["roles o invitaciones"]
+            : [];
+    }
+}
+
 /// <summary>El operador de plataforma se lee de la base en cada solicitud, no del token.</summary>
 internal sealed class IdentityPlatformAccess(IAccessQueries queries, ICurrentUser user) : IPlatformAccess
 {

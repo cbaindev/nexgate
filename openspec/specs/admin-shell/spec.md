@@ -124,7 +124,7 @@ The web application SHALL present the errors of the API in Spanish: validation e
 - **THEN** the application says there is no connection and lets the user retry
 
 ### Requirement: Sites screen
-The web application SHALL let users list the sites of the active organization they can see, and let users with permission to manage sites create and modify them.
+The web application SHALL let users list the sites of the active organization they can see, let users with permission to manage sites create and modify them, and let users with permission to manage sites in the whole organization delete a site after confirming, showing the message of the server when the site is not empty.
 
 #### Scenario: List sites
 - **WHEN** a user with permission to read sites opens the sites section
@@ -136,11 +136,23 @@ The web application SHALL let users list the sites of the active organization th
 
 #### Scenario: Read-only users
 - **WHEN** a user without permission to manage sites opens the sites section
-- **THEN** the application shows no action to create or modify sites
+- **THEN** the application shows no action to create, modify or delete sites
 
 #### Scenario: Invalid site
 - **WHEN** an administrator creates a site with an empty name
 - **THEN** the form shows the server's message next to the name field
+
+#### Scenario: Delete an empty site
+- **WHEN** an administrator with organization scope deletes an empty site and confirms
+- **THEN** the site disappears from the list without reloading the page, and nothing is deleted if the administrator cancels
+
+#### Scenario: Site that is not empty
+- **WHEN** an administrator deletes a site that has spaces or devices and confirms
+- **THEN** the confirmation shows the message of the server and the site stays in the list
+
+#### Scenario: Manager scoped to a site
+- **WHEN** a user who can manage only one site opens the sites section
+- **THEN** the application offers to modify that site and offers no action to delete it
 
 ### Requirement: Spanish interface
 The web application SHALL show every text of its interface in Spanish from a translation catalog, so that other languages can be added without changing the screens.
@@ -249,11 +261,11 @@ The web application SHALL let the user choose, in every section that works insid
 - **THEN** the application offers only site A and requests no devices or events of site B
 
 ### Requirement: Space tree screen
-The web application SHALL show the spaces of the chosen site as a tree that can be expanded and collapsed and filtered by name, SHALL show for the chosen space its details, the access points that lead to it and its access path from outside in order, and SHALL let users with permission to manage spaces create the root space, add child spaces, modify and delete spaces, offering each action only on the spaces the user can manage.
+The web application SHALL show the spaces of the chosen site as a tree that starts at its root and can be expanded, collapsed and filtered by name, SHALL show for the chosen space its details, the access points that lead to it and its access path, and SHALL let users who can manage spaces add, modify and delete spaces only where they can manage them. It SHALL NOT offer to create, rename or delete the root.
 
 #### Scenario: Show the tree
 - **WHEN** a user with permission to read spaces opens a site whose spaces are a building with floors and units
-- **THEN** the application shows the building, its floors under it and the units under each floor, each one with the name of its type
+- **THEN** the application shows the site at the top, the building under it, its floors under the building and the units under each floor, each one with the name of its type
 
 #### Scenario: Filter by name
 - **WHEN** a user writes part of the name of a unit in the filter
@@ -264,8 +276,12 @@ The web application SHALL show the spaces of the chosen site as a tree that can 
 - **THEN** the application shows its type, whether it is a common area, the access points that lead to it, and the access points of its access path from outside to the unit in order
 
 #### Scenario: Site without spaces
-- **WHEN** an administrator opens a site without spaces
-- **THEN** the application shows an empty state that explains the space tree and offers to create the root space
+- **WHEN** an administrator opens a site that has only its root space
+- **THEN** the application shows the root and offers to add a space under it, without offering to create a root
+
+#### Scenario: Root space actions
+- **WHEN** an administrator chooses the root space
+- **THEN** the application offers to add a child space and to change whether it is a common area, shows its name as changed from the site, and offers neither to rename it nor to delete it
 
 #### Scenario: Add a child space
 - **WHEN** an administrator adds a floor under a building with a valid name
@@ -283,13 +299,17 @@ The web application SHALL show the spaces of the chosen site as a tree that can 
 - **WHEN** an administrator deletes a space that has children or access points
 - **THEN** the application shows the message of the server and the space stays in the tree
 
+#### Scenario: Site without a root
+- **WHEN** a user opens a site whose root space is missing
+- **THEN** the application says that the site has no space tree yet and offers no action to create spaces
+
 #### Scenario: Read-only users
 - **WHEN** a guard opens the spaces and access points section
 - **THEN** the application shows the tree, the details and the access paths without any action to create, modify or delete
 
 #### Scenario: Manager scoped to a space
 - **WHEN** a user who can manage spaces only in building A opens the site
-- **THEN** the application shows the whole tree of the site, offers to modify and add spaces only inside building A, and does not offer to create the root space
+- **THEN** the application shows the whole tree of the site and offers to modify and add spaces only inside building A
 
 ### Requirement: Access points screen
 The web application SHALL list the access points of the chosen site with their type, the space they lead to, the space they are entered from and their fail mode, and SHALL let users with permission to manage spaces create, modify and delete them, offering each action only on the access points whose target space the user can manage.

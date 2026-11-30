@@ -27,6 +27,7 @@ SPA progresiva (PWA) de Nexgate (D-29): una sola aplicación web, instalable, co
   - Cambiar de organización es renovar con `organizationId` y vacía toda la caché de datos.
 - **Navegación** (`src/app/sections.ts`): una tabla única de secciones con el permiso que exige cada una. De ahí salen el menú lateral, el menú inferior en celular y las rutas. Una sección sin permiso muestra "sin permiso" sin pedir datos. Es solo presentación: el servidor verifica cada operación.
 - **Pantallas** en `src/features/<sección>`, con sus consultas de TanStack Query. Las claves empiezan por `['org', organizationId]`; las de una propiedad, por `['org', organizationId, 'sites', siteId]`, así invalidar la propiedad refresca todo lo suyo.
+- **Raíz del árbol** (cambio `add-property-root-space`, D-38): la raíz nace, se renombra y se elimina con la propiedad. Espacios no ofrece crearla, renombrarla ni eliminarla (de la raíz solo cambia el área común), y Propiedades ofrece eliminar una propiedad vacía con confirmación.
 - **Secciones por propiedad** (cambio `add-spaces-screens`):
   - `src/components/site-picker` tiene `useSelectedSite()`, `SitePicker` (el desplegable del encabezado) y `SiteGate` (carga, error, sin propiedades, elegir una o propiedad no disponible).
   - La propiedad elegida va en la dirección (`?propiedad=`) y se elige sola cuando hay una. Lo que se elige dentro de la propiedad también va en la dirección: en espacios, `?espacio=` y `?vista=puertas`.

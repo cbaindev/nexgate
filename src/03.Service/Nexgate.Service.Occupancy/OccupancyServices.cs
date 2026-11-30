@@ -219,6 +219,13 @@ internal sealed class SubjectDirectory(ISubjectStore store) : ISubjectDirectory
 }
 
 /// <summary>Módulo Occupancy: por ahora, los sujetos de los sitios. Requiere Tenancy y People.</summary>
+/// <summary>Lo que Occupancy tiene en una propiedad, para no eliminar una que no está vacía (D-38).</summary>
+internal sealed class OccupancySiteUsage(ISubjectStore subjects) : ISiteUsage
+{
+    public async Task<IReadOnlyList<string>> GetUsageAsync(Guid siteId, CancellationToken cancellationToken) =>
+        (await subjects.ListBySiteAsync(siteId, cancellationToken)).Count > 0 ? ["personas"] : [];
+}
+
 public static class OccupancyServiceCollectionExtensions
 {
     public static IServiceCollection AddOccupancyService(this IServiceCollection services)
@@ -227,6 +234,7 @@ public static class OccupancyServiceCollectionExtensions
         services.AddScoped<ISiteReferences, SiteReferences>();
         services.AddScoped<ISubjectService, SubjectService>();
         services.AddScoped<ISubjectDirectory, SubjectDirectory>();
+        services.AddScoped<ISiteUsage, OccupancySiteUsage>();
         services.TryAddSingleton(TimeProvider.System);
         return services;
     }

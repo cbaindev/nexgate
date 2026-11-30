@@ -40,7 +40,7 @@ public sealed class SpacesController(ISpaceService spaces, ICurrentPermissions p
     [RequirePermission(Permissions.SpacesManage)]
     [EndpointName("createSpace")]
     [EndpointSummary("Crear un espacio")]
-    [EndpointDescription("Sin padre es la raíz de la propiedad y debe ser de tipo site; una propiedad tiene una sola raíz. Con alcance de " +
+    [EndpointDescription("El padre es obligatorio: la raíz se crea, se renombra y se elimina con la propiedad. Con alcance de " +
         "espacio, el padre tiene que estar en el subárbol del alcance.")]
     [ProducesResponseType<SpaceDto>(StatusCodes.Status201Created)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
@@ -85,7 +85,8 @@ public sealed class SpacesController(ISpaceService spaces, ICurrentPermissions p
     [RequirePermission(Permissions.SpacesManage)]
     [EndpointName("updateSpace")]
     [EndpointSummary("Modificar un espacio")]
-    [EndpointDescription("Cambia nombre, tipo y marca de espacio común; la propiedad y el padre no cambian.")]
+    [EndpointDescription("Cambia nombre, tipo y marca de espacio común; la propiedad y el padre no cambian. De la raíz solo cambia la " +
+        "marca de espacio común: su nombre es el de la propiedad.")]
     [ProducesResponseType<SpaceDto>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     [ProblemResponse(StatusCodes.Status409Conflict)]
@@ -110,7 +111,7 @@ public sealed class SpacesController(ISpaceService spaces, ICurrentPermissions p
     [EndpointName("deleteSpace")]
     [EndpointSummary("Eliminar un espacio")]
     [EndpointDescription("Solo sin espacios hijos, puntos de acceso relacionados ni roles o invitaciones pendientes que lo " +
-        "tengan como alcance.")]
+        "tengan como alcance. La raíz se elimina solo con su propiedad (409 space_root_managed).")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     [ProblemResponse(StatusCodes.Status409Conflict)]

@@ -1,6 +1,7 @@
 using Nexgate.Data.Spaces;
 using Nexgate.Domain.Spaces;
 using Nexgate.Service.Spaces.Contracts;
+using Nexgate.Service.Tenancy.Contracts;
 
 namespace Nexgate.Service.Spaces;
 
@@ -23,8 +24,8 @@ internal static class SpacesMapping
     public static readonly SpacesError NameConflict =
         Conflict(SpacesErrorCodes.SpaceNameConflict, "Ya existe un espacio con ese nombre bajo el mismo padre.");
 
-    public static readonly SpacesError RootExists =
-        Conflict(SpacesErrorCodes.SpaceRootExists, "La propiedad ya tiene un espacio raíz.");
+    public static readonly SpacesError RootManaged =
+        Conflict(SpacesErrorCodes.SpaceRootManaged, "La raíz se elimina solo junto con su propiedad.");
 
     public static readonly SpacesError HasDependents =
         Conflict(SpacesErrorCodes.SpaceHasDependents, "El espacio tiene espacios hijos o puntos de acceso relacionados.");
@@ -92,14 +93,16 @@ internal sealed class SpaceService(
             return SpacesResult<SpaceDto>.Fail(SpacesMapping.Validation(nameof(SpaceInput.Type), "Tipo de espacio inválido."));
         }
 
-        Space? parent = null;
-        if (input.ParentId is { } parentId)
+        if (input.ParentId is not { } parentId)
         {
-            parent = await store.FindAsync(parentId, cancellationToken);
-            if (parent is null || parent.SiteId != siteId)
-            {
-                return SpacesResult<SpaceDto>.Fail(SpacesMapping.Validation(nameof(SpaceInput.ParentId), "El padre no existe en la propiedad."));
-            }
+            return SpacesResult<SpaceDto>.Fail(SpacesMapping.Validation(nameof(SpaceInput.ParentId),
+                "El padre es obligatorio: la raíz se crea con la propiedad."));
+        }
+
+        var parent = await store.FindAsync(parentId, cancellationToken);
+        if (parent is null || parent.SiteId != siteId)
+        {
+            return SpacesResult<SpaceDto>.Fail(SpacesMapping.Validation(nameof(SpaceInput.ParentId), "El padre no existe en la propiedad."));
         }
 
         Space space;
@@ -112,12 +115,7 @@ internal sealed class SpaceService(
             return SpacesResult<SpaceDto>.Fail(SpacesMapping.Validation(e));
         }
 
-        if (parent is null && await store.RootExistsAsync(siteId, cancellationToken))
-        {
-            return SpacesResult<SpaceDto>.Fail(SpacesMapping.RootExists);
-        }
-
-        if (parent is not null && await store.SiblingNameInUseAsync(parent.Id, space.Name, null, cancellationToken))
+        if (await store.SiblingNameInUseAsync(parent.Id, space.Name, null, cancellationToken))
         {
             return SpacesResult<SpaceDto>.Fail(SpacesMapping.NameConflict);
         }
@@ -162,6 +160,11 @@ internal sealed class SpaceService(
             return SpacesResult<Guid>.NotFound();
         }
 
+        if (space.IsRoot)
+        {
+            return SpacesResult<Guid>.Fail(SpacesMapping.RootManaged);
+        }
+
         if (await store.HasDependentsAsync(id, cancellationToken) || await UsedByOtherModulesAsync(id, cancellationToken))
         {
             return SpacesResult<Guid>.Fail(SpacesMapping.HasDependents);
@@ -197,11 +200,87 @@ internal sealed class SpaceService(
         await store.SaveChangesAsync(cancellationToken) switch
         {
             SpaceSaveOutcome.Saved => SpacesResult<SpaceDto>.Ok(SpacesMapping.ToDto(space)),
-            SpaceSaveOutcome.RootExists => SpacesResult<SpaceDto>.Fail(SpacesMapping.RootExists),
             SpaceSaveOutcome.NameConflict => SpacesResult<SpaceDto>.Fail(SpacesMapping.NameConflict),
             // El padre se eliminó en paralelo: igual que un padre inexistente.
             _ => SpacesResult<SpaceDto>.Fail(SpacesMapping.Validation(nameof(SpaceInput.ParentId), "El padre no existe en la propiedad."))
         };
+}
+
+/// <summary>
+/// La raíz del árbol nace, se renombra y se elimina con su propiedad (D-38). Tenancy llama a este gancho; desde espacios
+/// la raíz no se crea, no se renombra ni se elimina.
+/// </summary>
+internal sealed class RootSpaceLifecycle(ISpaceStore store, TimeProvider clock) : ISiteLifecycle
+{
+    public async Task SiteCreatedAsync(SiteDto site, CancellationToken cancellationToken)
+    {
+        store.Add(Space.CreateRoot(site.Id, site.Name, clock.GetUtcNow()));
+        await SaveOrThrowAsync(cancellationToken);
+    }
+
+    public async Task SiteRenamedAsync(SiteDto site, CancellationToken cancellationToken)
+    {
+        if (await store.FindRootAsync(site.Id, cancellationToken) is { } root && root.Name != site.Name)
+        {
+            root.RenameRoot(site.Name, clock.GetUtcNow());
+            await SaveOrThrowAsync(cancellationToken);
+        }
+    }
+
+    public async Task<bool> SiteRepairedAsync(SiteDto site, CancellationToken cancellationToken)
+    {
+        if (await store.FindRootAsync(site.Id, cancellationToken) is not { } root)
+        {
+            await SiteCreatedAsync(site, cancellationToken);
+            return true;
+        }
+
+        if (root.Name == site.Name)
+        {
+            return false;
+        }
+
+        root.RenameRoot(site.Name, clock.GetUtcNow());
+        await SaveOrThrowAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task SiteDeletingAsync(Guid siteId, CancellationToken cancellationToken)
+    {
+        if (await store.FindRootAsync(siteId, cancellationToken) is { } root)
+        {
+            store.Remove(root);
+            await SaveOrThrowAsync(cancellationToken);
+        }
+    }
+
+    private async Task SaveOrThrowAsync(CancellationToken cancellationToken)
+    {
+        if (await store.SaveChangesAsync(cancellationToken) is not SpaceSaveOutcome.Saved and var outcome)
+        {
+            throw new InvalidOperationException($"No se pudo actualizar la raíz de la propiedad: {outcome}.");
+        }
+    }
+}
+
+/// <summary>Lo que Spaces tiene en una propiedad aparte de su raíz: espacios y puertas.</summary>
+internal sealed class SpacesSiteUsage(ISpaceStore spaces) : ISiteUsage
+{
+    public async Task<IReadOnlyList<string>> GetUsageAsync(Guid siteId, CancellationToken cancellationToken)
+    {
+        var found = new List<string>();
+        if ((await spaces.ListBySiteAsync(siteId, cancellationToken)).Any(s => !s.IsRoot))
+        {
+            found.Add("espacios");
+        }
+
+        if (await spaces.AnyAccessPointAsync(siteId, cancellationToken))
+        {
+            found.Add("puertas");
+        }
+
+        return found;
+    }
 }
 
 internal sealed class AccessPointService(

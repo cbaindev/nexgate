@@ -43,7 +43,8 @@ public sealed class SitesController(ISiteService sites, ICurrentPermissions perm
     [RequirePermission(Permissions.SitesManage, AtOrganization = true)]
     [EndpointName("createSite")]
     [EndpointSummary("Crear una propiedad")]
-    [EndpointDescription("Exige sites.manage con alcance de organización.")]
+    [EndpointDescription("Exige sites.manage con alcance de organización. Crea también la raíz de su árbol de espacios, con el mismo " +
+        "nombre.")]
     [ProducesResponseType<SiteDto>(StatusCodes.Status201Created)]
     [ProblemResponse(StatusCodes.Status409Conflict)]
     public async Task<IResult> Create(CreateSiteRequest request, CancellationToken ct)
@@ -57,7 +58,8 @@ public sealed class SitesController(ISiteService sites, ICurrentPermissions perm
     [RequirePermission(Permissions.SitesManage)]
     [EndpointName("updateSite")]
     [EndpointSummary("Modificar una propiedad")]
-    [EndpointDescription("Una propiedad visible pero fuera del alcance de sites.manage responde 403; una no visible, 404.")]
+    [EndpointDescription("Una propiedad visible pero fuera del alcance de sites.manage responde 403; una no visible, 404. Un nombre " +
+        "nuevo también renombra la raíz de su árbol de espacios.")]
     [ProducesResponseType<SiteDto>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     [ProblemResponse(StatusCodes.Status409Conflict)]
@@ -72,6 +74,18 @@ public sealed class SitesController(ISiteService sites, ICurrentPermissions perm
         var update = new SiteUpdate(request.Name!, request.TimeZone!, ConfigurationText(request.Configuration));
         return TenancyResults.ToHttp(await sites.UpdateAsync(id, update, ct), Results.Ok);
     }
+
+    [HttpDelete("{id:guid}")]
+    [RequirePermission(Permissions.SitesManage, AtOrganization = true)]
+    [EndpointName("deleteSite")]
+    [EndpointSummary("Eliminar una propiedad")]
+    [EndpointDescription("Exige sites.manage con alcance de organización. Solo una propiedad vacía, que no tenga nada más que su " +
+        "raíz en ningún módulo; se elimina con su raíz. Si tiene algo, 409 site_not_empty con lo que tiene.")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProblemResponse(StatusCodes.Status404NotFound)]
+    [ProblemResponse(StatusCodes.Status409Conflict)]
+    public async Task<IResult> Delete(Guid id, CancellationToken ct) =>
+        TenancyResults.ToHttp(await sites.DeleteAsync(id, ct), _ => Results.NoContent());
 
     /// <summary>Sitios que alcanza el permiso: enteros o por alguno de sus espacios; null es toda la organización.</summary>
     private static IReadOnlyCollection<Guid>? ReachableSites(PermissionScope scope) =>

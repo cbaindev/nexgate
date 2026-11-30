@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { DoorClosed, Network, Plus } from 'lucide-react'
+import { DoorClosed, Network } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
@@ -7,7 +7,6 @@ import { api } from '@/api/client'
 import { describeError, unwrap } from '@/api/errors'
 import { ErrorNotice } from '@/app/ErrorNotice'
 import { type Site, SiteGate, SitePicker, useSelectedSite } from '@/components/site-picker/SitePicker'
-import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -17,7 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useSession } from '@/session/session'
 import { AccessPointsTab } from './AccessPointsTab'
-import { type AccessPoint, accessPointsKey, canCreateRoot, type Space, SpaceTree, spacesKey } from './model'
+import { type AccessPoint, accessPointsKey, type Space, SpaceTree, spacesKey } from './model'
 import { SpaceDetail } from './SpaceDetail'
 import { type SpaceEditing, SpaceForm } from './SpaceForm'
 import { SpaceTreeView } from './SpaceTreeView'
@@ -131,7 +130,7 @@ function SpacesTab({ site, tree, points }: { site: Site; tree: SpaceTree; points
   const selectedId = params.get(spaceParam)
   const selected = selectedId ? (tree.byId.get(selectedId) ?? null) : null
   // El formulario vive en un panel lateral; `editing` se conserva al cerrar para que el panel salga con su contenido.
-  const [editing, setEditing] = useState<SpaceEditing>({ mode: 'root' })
+  const [editing, setEditing] = useState<SpaceEditing | null>(null)
   const [formOpen, setFormOpen] = useState(false)
   const [deleting, setDeleting] = useState<Space | null>(null)
 
@@ -162,28 +161,14 @@ function SpacesTab({ site, tree, points }: { site: Site; tree: SpaceTree; points
     },
   })
 
-  const canRoot = canCreateRoot(session, site.id)
   if (tree.roots.length === 0) {
+    // La raíz nace con la propiedad (D-38); sin raíz es un dato a medio reparar y no se ofrece crear nada.
     return (
-      <>
-        <div className="rounded-2xl border border-dashed bg-card/50">
-          <EmptyState
-            icon={Network}
-            title={t('spaces.empty')}
-            action={
-              canRoot && (
-                <Button variant="outline" onClick={() => edit({ mode: 'root' })}>
-                  <Plus />
-                  {t('spaces.createRoot')}
-                </Button>
-              )
-            }
-          >
-            {canRoot ? t('spaces.emptyDescription') : t('spaces.emptyDescriptionReadOnly')}
-          </EmptyState>
-        </div>
-        <FormSheet site={site} tree={tree} editing={editing} open={formOpen} onOpenChange={setFormOpen} onSaved={select} />
-      </>
+      <div className="rounded-2xl border border-dashed bg-card/50">
+        <EmptyState icon={Network} title={t('spaces.noRoot')}>
+          {t('spaces.noRootDescription')}
+        </EmptyState>
+      </div>
     )
   }
 
@@ -203,10 +188,14 @@ function SpacesTab({ site, tree, points }: { site: Site; tree: SpaceTree; points
             onSelect={select}
             onAddChild={() => edit({ mode: 'child', parent: selected })}
             onEdit={() => edit({ mode: 'edit', space: selected })}
-            onDelete={() => {
-              remove.reset()
-              setDeleting(selected)
-            }}
+            onDelete={
+              selected.parentId === null
+                ? undefined
+                : () => {
+                    remove.reset()
+                    setDeleting(selected)
+                  }
+            }
           />
         ) : (
           <div className="rounded-xl border border-dashed bg-card/50 px-6 py-12 text-center text-sm text-muted-foreground">
@@ -240,26 +229,28 @@ function FormSheet({
 }: {
   site: Site
   tree: SpaceTree
-  editing: SpaceEditing
+  editing: SpaceEditing | null
   open: boolean
   onOpenChange: (open: boolean) => void
   onSaved: (id: string) => void
 }) {
   const { t } = useTranslation()
-  const key = editing.mode === 'edit' ? editing.space.id : editing.mode === 'child' ? `child-${editing.parent.id}` : 'root'
+  const key = editing?.mode === 'edit' ? editing.space.id : editing ? `child-${editing.parent.id}` : 'none'
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent closeLabel={t('spaces.close')}>
-        <SpaceForm
-          key={key}
-          site={site}
-          tree={tree}
-          editing={editing}
-          onDone={(saved) => {
-            onOpenChange(false)
-            if (saved) onSaved(saved.id)
-          }}
-        />
+        {editing && (
+          <SpaceForm
+            key={key}
+            site={site}
+            tree={tree}
+            editing={editing}
+            onDone={(saved) => {
+              onOpenChange(false)
+              if (saved) onSaved(saved.id)
+            }}
+          />
+        )}
       </SheetContent>
     </Sheet>
   )

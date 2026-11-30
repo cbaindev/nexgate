@@ -6,10 +6,36 @@ using Nexgate.Domain.Access;
 using Nexgate.Service.Access.Contracts;
 using Nexgate.Service.Occupancy.Contracts;
 using Nexgate.Service.Spaces.Contracts;
+using Nexgate.Service.Tenancy.Contracts;
 
 namespace Nexgate.Service.Access;
 
 /// <summary>Un espacio destino de un otorgamiento no se elimina.</summary>
+/// <summary>Lo que Access tiene en una propiedad, para no eliminar una que no está vacía (D-38).</summary>
+internal sealed class AccessSiteUsage(IScheduleStore schedules, ICredentialStore credentials, IGrantStore grants) : ISiteUsage
+{
+    public async Task<IReadOnlyList<string>> GetUsageAsync(Guid siteId, CancellationToken cancellationToken)
+    {
+        var found = new List<string>();
+        if ((await schedules.ListBySiteAsync(siteId, cancellationToken)).Count > 0)
+        {
+            found.Add("horarios");
+        }
+
+        if ((await credentials.ListBySiteAsync(siteId, null, cancellationToken)).Count > 0)
+        {
+            found.Add("credenciales");
+        }
+
+        if ((await grants.ListBySiteAsync(siteId, null, cancellationToken)).Count > 0)
+        {
+            found.Add("permisos");
+        }
+
+        return found;
+    }
+}
+
 internal sealed class GrantSpaceUsage(IGrantStore grants) : ISpaceUsage
 {
     public Task<bool> IsUsedAsync(Guid spaceId, CancellationToken cancellationToken) =>
@@ -54,6 +80,7 @@ public static class AccessServiceCollectionExtensions
         services.AddScoped<ISpaceUsage, GrantSpaceUsage>();
         services.AddScoped<IAccessPointUsage, GrantAccessPointUsage>();
         services.AddScoped<ISubjectUsage, AccessSubjectUsage>();
+        services.AddScoped<ISiteUsage, AccessSiteUsage>();
         return services;
     }
 }

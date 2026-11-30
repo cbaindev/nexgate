@@ -18,11 +18,12 @@ function suggestedChildType(parentType: string): SpaceType {
   return childTypeByParent[parentType] ?? 'zone'
 }
 
-export type SpaceEditing ={ mode: 'root' } | { mode: 'child'; parent: Space } | { mode: 'edit'; space: Space }
+export type SpaceEditing = { mode: 'child'; parent: Space } | { mode: 'edit'; space: Space }
 
 /**
- * Alta y edición de un espacio (design de add-spaces-screens, decisión 6). El padre no se cambia; la raíz es siempre
- * de tipo sitio. Los errores del servidor quedan en el formulario sin perder lo cargado.
+ * Alta y edición de un espacio (design de add-spaces-screens, decisión 6). El padre no se cambia. La raíz nace con la
+ * propiedad (D-38): no se crea desde acá, y al editarla solo cambia la marca de área común, porque su nombre es el de la
+ * propiedad y su tipo es siempre sitio. Los errores del servidor quedan en el formulario sin perder lo cargado.
  */
 export function SpaceForm({
   site,
@@ -40,10 +41,10 @@ export function SpaceForm({
   const organizationId = session.status === 'active' ? session.organizationId : null
   const queryClient = useQueryClient()
   const existing = editing.mode === 'edit' ? editing.space : null
-  const isRoot = editing.mode === 'root' || existing?.parentId === null
-  const [name, setName] = useState(existing?.name ?? (editing.mode === 'root' ? site.name : ''))
+  const isRoot = existing?.parentId === null
+  const [name, setName] = useState(existing?.name ?? '')
   const [type, setType] = useState<SpaceType>(
-    (existing?.type as SpaceType | undefined) ?? (isRoot ? 'site' : suggestedChildType(editing.mode === 'child' ? editing.parent.type : 'site')),
+    (existing?.type as SpaceType | undefined) ?? suggestedChildType(editing.mode === 'child' ? editing.parent.type : 'site'),
   )
   const [isCommon, setIsCommon] = useState(existing?.isCommon ?? false)
   const [nameRequired, setNameRequired] = useState(false)
@@ -80,7 +81,7 @@ export function SpaceForm({
     save.mutate()
   }
 
-  const title = existing ? t('spaces.editTitle') : isRoot ? t('spaces.createRootTitle') : t('spaces.createChildTitle')
+  const title = existing ? t('spaces.editTitle') : t('spaces.createChildTitle')
   const location = editing.mode === 'child' ? tree.path(editing.parent.id) : existing?.parentId ? tree.path(existing.parentId) : null
   return (
     <form aria-label={title} className="flex min-h-0 flex-1 flex-col" onSubmit={submit} noValidate>
@@ -98,11 +99,13 @@ export function SpaceForm({
             id="space-name"
             value={name}
             maxLength={200}
+            readOnly={isRoot}
             placeholder={t('spaces.namePlaceholder')}
             aria-invalid={!!nameError}
-            aria-describedby={nameError ? 'space-name-error' : undefined}
+            aria-describedby={nameError ? 'space-name-error' : isRoot ? 'space-name-hint' : undefined}
             onChange={(e) => setName(e.target.value)}
           />
+          {isRoot && <FieldHint id="space-name-hint">{t('spaces.rootNameHint')}</FieldHint>}
           <FieldError id="space-name-error" message={nameError} />
         </div>
         <div className="space-y-2">

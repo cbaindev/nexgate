@@ -368,6 +368,14 @@ internal sealed class DeviceAccessPointUsage(IDeviceStore store) : IAccessPointU
 /// Módulo Devices: alta, reclamo con certificado de cliente, política firmada por dispositivo y latido. Requiere los
 /// módulos Tenancy, Spaces y Access registrados.
 /// </summary>
+/// <summary>Lo que Devices tiene en una propiedad, para no eliminar una que no está vacía (D-38).</summary>
+internal sealed class DevicesSiteUsage(IDeviceStore devices) : ISiteUsage
+{
+    // También los revocados: un dispositivo nunca se elimina, y sus eventos son de la propiedad.
+    public async Task<IReadOnlyList<string>> GetUsageAsync(Guid siteId, CancellationToken cancellationToken) =>
+        (await devices.ListBySiteAsync(siteId, cancellationToken)).Count > 0 ? ["dispositivos"] : [];
+}
+
 public static class DevicesServiceCollectionExtensions
 {
     public static IServiceCollection AddDevicesService(this IServiceCollection services)
@@ -384,6 +392,7 @@ public static class DevicesServiceCollectionExtensions
         services.AddScoped<IDeviceAuthenticator, DeviceAuthenticator>();
         services.AddScoped<IDevicePolicyService, DevicePolicyService>();
         services.AddScoped<IAccessPointUsage, DeviceAccessPointUsage>();
+        services.AddScoped<ISiteUsage, DevicesSiteUsage>();
         return services;
     }
 }

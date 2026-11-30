@@ -50,6 +50,8 @@ public sealed record EventFilter(Guid SiteId, Guid? AccessPointId, Guid? Subject
 /// <summary>Persistencia de eventos. Toda lectura y escritura está acotada a la organización activa.</summary>
 public interface IAccessEventStore
 {
+    Task<bool> AnyForSiteAsync(Guid siteId, CancellationToken cancellationToken);
+
     /// <summary>Inserta el evento si el dispositivo no lo había enviado antes. Devuelve false si ya existía.</summary>
     Task<bool> TryInsertAsync(AccessEvent accessEvent, CancellationToken cancellationToken);
 
@@ -64,6 +66,9 @@ public interface IAccessEventStore
 
 internal sealed class AccessEventStore(EventsDbContext db) : IAccessEventStore
 {
+    public Task<bool> AnyForSiteAsync(Guid siteId, CancellationToken cancellationToken) =>
+        db.AccessEvents.AnyAsync(e => e.SiteId == siteId, cancellationToken);
+
     public async Task<bool> TryInsertAsync(AccessEvent e, CancellationToken cancellationToken)
     {
         var organization = db.CurrentOrganizationId

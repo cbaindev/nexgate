@@ -103,6 +103,71 @@ describe('Pantalla de propiedades', () => {
   })
 })
 
+describe('Eliminar una propiedad (D-38)', () => {
+  it('una propiedad vacía se elimina tras confirmar; cancelar no la elimina', async () => {
+    signedInAs('administrator')
+    const site = fake.addSite('Torre Alvear')
+    fake.addSpace(site.id, 'Torre Alvear', 'site')
+    const { user } = renderApp('/propiedades')
+    await siteCard('Torre Alvear')
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar Torre Alvear' }))
+    let dialog = screen.getByRole('alertdialog', { name: '¿Eliminar Torre Alvear?' })
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+    expect(fake.sites.some((s) => s.id === site.id)).toBe(true)
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar Torre Alvear' }))
+    dialog = screen.getByRole('alertdialog', { name: '¿Eliminar Torre Alvear?' })
+    await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }))
+
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Torre Alvear' })).not.toBeInTheDocument())
+    expect(fake.sites.some((s) => s.id === site.id)).toBe(false)
+    expect(fake.spaces.some((s) => s.siteId === site.id)).toBe(false)
+  })
+
+  it('una propiedad con contenido no se elimina y el mensaje del servidor queda en el diálogo', async () => {
+    signedInAs('administrator')
+    const site = fake.addSite('Torre Alvear')
+    const root = fake.addSpace(site.id, 'Torre Alvear', 'site')
+    fake.addSpace(site.id, 'Torre A', 'building', root)
+    const { user } = renderApp('/propiedades')
+    await siteCard('Torre Alvear')
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar Torre Alvear' }))
+    const dialog = screen.getByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }))
+
+    expect(await within(dialog).findByText('La propiedad tiene espacios. Para eliminarla tiene que estar vacía.')).toBeInTheDocument()
+    expect(fake.sites.some((s) => s.id === site.id)).toBe(true)
+  })
+
+  it('sin permiso de gestión no ofrece eliminar', async () => {
+    signedInAs('resident')
+    fake.addSite('Torre Alvear')
+    renderApp('/propiedades')
+
+    await siteCard('Torre Alvear')
+    expect(screen.queryByRole('button', { name: /Eliminar/ })).not.toBeInTheDocument()
+  })
+
+  it('renombrar la propiedad renombra su raíz', async () => {
+    signedInAs('administrator')
+    const site = fake.addSite('Torre Alvear')
+    const root = fake.addSpace(site.id, 'Torre Alvear', 'site')
+    const { user } = renderApp('/propiedades')
+    await siteCard('Torre Alvear')
+
+    await user.click(screen.getByRole('button', { name: 'Editar Torre Alvear' }))
+    const form = screen.getByRole('form', { name: 'Editar propiedad' })
+    await user.clear(within(form).getByLabelText('Nombre'))
+    await user.type(within(form).getByLabelText('Nombre'), 'Torre Alvear II')
+    await user.click(within(form).getByRole('button', { name: 'Guardar' }))
+
+    await screen.findByRole('heading', { name: 'Torre Alvear II' })
+    expect(fake.spaces.find((s) => s.id === root.id)?.name).toBe('Torre Alvear II')
+  })
+})
+
 describe('Estados de carga y vacíos', () => {
   it('mientras llega el listado muestra esqueletos y anuncia la carga', async () => {
     signedInAs('administrator')

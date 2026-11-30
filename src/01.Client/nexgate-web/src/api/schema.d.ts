@@ -599,7 +599,7 @@ export interface paths {
         put?: never;
         /**
          * Crear una propiedad
-         * @description Exige sites.manage con alcance de organización.
+         * @description Exige sites.manage con alcance de organización. Crea también la raíz de su árbol de espacios, con el mismo nombre.
          */
         post: operations["createSite"];
         delete?: never;
@@ -622,11 +622,15 @@ export interface paths {
         get: operations["getSite"];
         /**
          * Modificar una propiedad
-         * @description Una propiedad visible pero fuera del alcance de sites.manage responde 403; una no visible, 404.
+         * @description Una propiedad visible pero fuera del alcance de sites.manage responde 403; una no visible, 404. Un nombre nuevo también renombra la raíz de su árbol de espacios.
          */
         put: operations["updateSite"];
         post?: never;
-        delete?: never;
+        /**
+         * Eliminar una propiedad
+         * @description Exige sites.manage con alcance de organización. Solo una propiedad vacía, que no tenga nada más que su raíz en ningún módulo; se elimina con su raíz. Si tiene algo, 409 site_not_empty con lo que tiene.
+         */
+        delete: operations["deleteSite"];
         options?: never;
         head?: never;
         patch?: never;
@@ -784,7 +788,7 @@ export interface paths {
         put?: never;
         /**
          * Crear un espacio
-         * @description Sin padre es la raíz de la propiedad y debe ser de tipo site; una propiedad tiene una sola raíz. Con alcance de espacio, el padre tiene que estar en el subárbol del alcance.
+         * @description El padre es obligatorio: la raíz se crea, se renombra y se elimina con la propiedad. Con alcance de espacio, el padre tiene que estar en el subárbol del alcance.
          */
         post: operations["createSpace"];
         delete?: never;
@@ -831,13 +835,13 @@ export interface paths {
         get: operations["getSpace"];
         /**
          * Modificar un espacio
-         * @description Cambia nombre, tipo y marca de espacio común; la propiedad y el padre no cambian.
+         * @description Cambia nombre, tipo y marca de espacio común; la propiedad y el padre no cambian. De la raíz solo cambia la marca de espacio común: su nombre es el de la propiedad.
          */
         put: operations["updateSpace"];
         post?: never;
         /**
          * Eliminar un espacio
-         * @description Solo sin espacios hijos, puntos de acceso relacionados ni roles o invitaciones pendientes que lo tengan como alcance.
+         * @description Solo sin espacios hijos, puntos de acceso relacionados ni roles o invitaciones pendientes que lo tengan como alcance. La raíz se elimina solo con su propiedad (409 space_root_managed).
          */
         delete: operations["deleteSpace"];
         options?: never;
@@ -4049,6 +4053,71 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
+            };
+            /** @description Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description El recurso no existe o no es visible para el usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflicto con el estado actual; el código indica cuál. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Error inesperado; el identificador de correlación sirve para buscarlo en los logs. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    deleteSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operación correcta, sin contenido. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas. */
             401: {

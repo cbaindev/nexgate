@@ -6,6 +6,7 @@ using Nexgate.Common.BuildingBlocks.Security;
 using Nexgate.Data.Identity;
 using Nexgate.Service.Identity.Contracts;
 using Nexgate.Service.Spaces.Contracts;
+using Nexgate.Service.Tenancy.Contracts;
 
 namespace Nexgate.Service.Identity;
 
@@ -54,6 +55,7 @@ public static class IdentityServiceCollectionExtensions
         services.AddScoped<IPlatformAccess, IdentityPlatformAccess>();
         services.AddScoped<ScopeReferences>();
         services.AddScoped<ISpaceUsage, IdentitySpaceUsage>();
+        services.AddScoped<ISiteUsage, IdentitySiteUsage>();
         return services;
     }
 }

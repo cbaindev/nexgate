@@ -43,7 +43,7 @@ erDiagram
 
 ## Árbol de espacios y puntos de acceso
 
-- `Espacio` es un árbol por propiedad (tabla con `padre_id` y un `path` tipo `ltree`). La raíz es de tipo propiedad y sin padre, y la crea el administrador como primer espacio de la propiedad; los puntos del perímetro dan acceso a la raíz. Tipos: propiedad (solo la raíz), torre, piso, unidad, área común, estacionamiento, lote y zona. Hasta 10 niveles debajo de la raíz.
+- `Espacio` es un árbol por propiedad (tabla con `padre_id` y un `path` tipo `ltree`). La raíz es de tipo propiedad y sin padre, y nace, se renombra y se elimina con la propiedad, con su mismo nombre (D-38): desde espacios no se crea, no se renombra ni se elimina. Una propiedad solo se elimina vacía; los puntos del perímetro dan acceso a la raíz. Tipos: propiedad (solo la raíz), torre, piso, unidad, área común, estacionamiento, lote y zona. Hasta 10 niveles debajo de la raíz.
 - Un `PuntoAcceso` (puerta, portón, barrera, molinete, ascensor) tiene un solo atributo espacial importante: **hacia qué espacio da acceso**. El modo de fallo se elige siempre de forma explícita.
 - **Derivación del camino a un destino:** los puntos permitidos para llegar al espacio *E* son todos los puntos cuyo `hacia` sea *E* o alguno de sus **ancestros**. Es una consulta sobre el árbol, sin grafos: el `path` de *E* ya tiene los identificadores de sus ancestros (`GET /api/v1/spaces/{id}/access-path`).
 

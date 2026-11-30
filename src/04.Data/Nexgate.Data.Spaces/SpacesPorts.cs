@@ -28,7 +28,10 @@ public interface ISpaceStore
 
     Task<IReadOnlyList<Space>> FindManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 
-    Task<bool> RootExistsAsync(Guid siteId, CancellationToken cancellationToken);
+    /// <summary>Raíz del árbol de la propiedad, con seguimiento de cambios; null si no tiene.</summary>
+    Task<Space?> FindRootAsync(Guid siteId, CancellationToken cancellationToken);
+
+    Task<bool> AnyAccessPointAsync(Guid siteId, CancellationToken cancellationToken);
 
     /// <summary>Otro hijo del mismo padre ya usa el nombre (sin distinguir mayúsculas).</summary>
     Task<bool> SiblingNameInUseAsync(Guid parentId, string name, Guid? exceptSpaceId, CancellationToken cancellationToken);

@@ -212,6 +212,13 @@ internal sealed class AccessEventService(IAccessEventStore store, ISiteDirectory
 }
 
 /// <summary>Módulo Events: por ahora, eventos de acceso de los dispositivos. Requiere Tenancy, Spaces y Access.</summary>
+/// <summary>Lo que Events tiene en una propiedad, para no eliminar una que no está vacía (D-38).</summary>
+internal sealed class EventsSiteUsage(IAccessEventStore events) : ISiteUsage
+{
+    public async Task<IReadOnlyList<string>> GetUsageAsync(Guid siteId, CancellationToken cancellationToken) =>
+        await events.AnyForSiteAsync(siteId, cancellationToken) ? ["eventos"] : [];
+}
+
 public static class EventsServiceCollectionExtensions
 {
     public static IServiceCollection AddEventsService(this IServiceCollection services)
@@ -220,6 +227,7 @@ public static class EventsServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IAccessEventIngestion, AccessEventIngestion>();
         services.AddScoped<IAccessEventService, AccessEventService>();
+        services.AddScoped<ISiteUsage, EventsSiteUsage>();
         return services;
     }
 }
