@@ -28,10 +28,22 @@ SPA progresiva (PWA) de Nexgate (D-29): una sola aplicación web, instalable, co
 - **Navegación** (`src/app/sections.ts`): una tabla única de secciones con el permiso que exige cada una. De ahí salen el menú lateral, el menú inferior en celular y las rutas. Una sección sin permiso muestra "sin permiso" sin pedir datos. Es solo presentación: el servidor verifica cada operación.
 - **Pantallas** en `src/features/<sección>`, con sus consultas de TanStack Query. Las claves empiezan por `['org', organizationId]`; las de una propiedad, por `['org', organizationId, 'sites', siteId]`, así invalidar la propiedad refresca todo lo suyo.
 - **Raíz del árbol** (cambio `add-property-root-space`, D-38): la raíz nace, se renombra y se elimina con la propiedad. Espacios no ofrece crearla, renombrarla ni eliminarla (de la raíz solo cambia el área común), y Propiedades ofrece eliminar una propiedad vacía con confirmación.
-- **Secciones por propiedad** (cambio `add-spaces-screens`):
-  - `src/components/site-picker` tiene `useSelectedSite()`, `SitePicker` (el desplegable del encabezado) y `SiteGate` (carga, error, sin propiedades, elegir una o propiedad no disponible).
-  - La propiedad elegida va en la dirección (`?propiedad=`) y se elige sola cuando hay una. Lo que se elige dentro de la propiedad también va en la dirección: en espacios, `?espacio=` y `?vista=puertas`.
-  - `useSelectedSite({ permission })` ofrece solo las propiedades que ese permiso cubre entero. Accesos pasa `access.read`, porque un alcance de espacio no da acceso a esos datos y la API respondería 404.
+- **Navegación por propiedad** (cambio `add-property-navigation`, D-39):
+  - Dos tablas en `src/app/sections.ts`:
+    - `sections`, de la organización: inicio, propiedades, miembros y plataforma;
+    - `propertySections`, de cada propiedad: espacios, accesos, dispositivos y eventos, en `/propiedades/{id}/<sección>`.
+  - `allowsInSite` decide si una sección de la propiedad se ve. Accesos, dispositivos y eventos exigen el permiso sobre la propiedad entera; espacios acepta también un alcance de espacio. La misma regla arma la barra, la entrada a `/propiedades/{id}` y la página "sin permiso".
+  - `src/components/property` tiene:
+    - `PropertyLayout`, que resuelve la propiedad de la ruta (o muestra "no disponible" sin pedir datos);
+    - `useCurrentSite()`, para las pantallas;
+    - `useRouteSite()`, para el marco;
+    - `useSites()`, que es la misma consulta de la lista.
+  - Dentro de una propiedad, la barra lateral muestra:
+    - su bloque, con el nombre, el tipo, el selector (que lleva a la misma sección de otra propiedad) y "Todas las propiedades";
+    - sus secciones y, abajo, las de la organización.
+  - En el celular, el menú inferior muestra "Propiedades" y las secciones, y el selector va en el encabezado.
+  - Lo que se elige dentro de una sección sigue en la consulta: `?espacio=`, `?vista=`, `?sujeto=`, `?dispositivo=` y los filtros de eventos.
+  - Las direcciones viejas (`/espacios?propiedad=X`) redirigen.
 - **Hora de la propiedad** (`src/lib/zoned-time.ts`): las fechas y horas se cargan y se muestran en la zona horaria de la propiedad, no en la del navegador (`toSiteInstant`, `toSiteLocal` y `formatSiteDateTime`, solo con `Intl`). Las pruebas corren con `TZ=Asia/Tokyo` para que nada dependa de la zona del proceso.
 - **Valor de las credenciales**: se escribe una sola vez, vive solo en el estado del formulario y se descarta al guardar. Nunca va a la dirección, al navegador, a una clave de consulta ni a la consola. Lo mismo vale para el valor de la prueba de acceso.
 - **Ficha de la persona** (cambio `add-people-registry`, `src/features/access/PersonForm.tsx` y `person.ts`):

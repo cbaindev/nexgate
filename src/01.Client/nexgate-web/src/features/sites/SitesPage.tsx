@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Briefcase, Building2, Globe, House, type LucideIcon, Pencil, Plus, Trash2, Trees } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
+import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/api/client'
 import { ApiError, describeError, unwrap } from '@/api/errors'
@@ -22,7 +23,7 @@ type Site = components['schemas']['SiteDto']
 
 export const siteTypes = ['building', 'gated_community', 'company', 'house'] as const
 
-const siteIcons: Record<string, LucideIcon> = { building: Building2, gated_community: Trees, company: Briefcase, house: House }
+export const siteIcons: Record<string, LucideIcon> = { building: Building2, gated_community: Trees, company: Briefcase, house: House }
 
 /** Zonas horarias IANA, las de Argentina primero (design de add-admin-panel-shell, decisión 9). */
 export const timeZones = [
@@ -190,19 +191,24 @@ function SiteCard({ site, session, onEdit, onDelete }: { site: Site; session: Se
   const { t } = useTranslation()
   const Icon = siteIcons[site.type] ?? Building2
   return (
-    <Card className="relative flex h-full items-start gap-4 p-5 transition-[border-color,box-shadow] hover:border-primary/30 hover:shadow-md">
+    <Card className="relative flex h-full items-start gap-4 p-5 transition-[border-color,box-shadow] focus-within:ring-2 focus-within:ring-ring hover:border-primary/30 hover:shadow-md">
       <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
         <Icon className="size-5" aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1 space-y-2">
-        <h2 className="truncate pr-16 font-semibold leading-snug">{site.name}</h2>
+        <h2 className="truncate pr-16 font-semibold leading-snug">
+          {/* El enlace cubre la tarjeta (design de add-property-navigation, decisión 7); las acciones quedan encima. */}
+          <Link to={`/propiedades/${site.id}`} className="outline-none after:absolute after:inset-0 after:rounded-xl">
+            {site.name}
+          </Link>
+        </h2>
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <Globe className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate tabular-nums">{site.timeZone}</span>
         </p>
         <Badge variant="secondary">{t(`sites.types.${site.type}`, { defaultValue: site.type })}</Badge>
       </div>
-      <div className="absolute top-3 right-3 flex gap-0.5">
+      <div className="absolute top-3 right-3 z-10 flex gap-0.5">
         {hasPermissionOnSite(session, 'sites.manage', site.id) && (
           <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`${t('sites.edit')} ${site.name}`} onClick={onEdit}>
             <Pencil />

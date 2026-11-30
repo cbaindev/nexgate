@@ -50,7 +50,7 @@ El estado de cada cambio se ve con `openspec list`. Los nombres son propuestos y
 | 7f | `add-members-screen` (agregado): pantalla de miembros con invitaciones y roles con alcance | `admin-shell` | D-05, D-29 |
 | 7g | `rename-site-to-property` (agregado, pedido del usuario; **implementado y archivado**): "Sitio" pasa a ser "Propiedad" en la interfaz, la documentación y los specs; el código y la API siguen con `Site` | `admin-shell`, `organizations-and-sites` | D-37 |
 | 7h | `add-property-root-space` (agregado, pedido del usuario; **implementado y archivado**): la raíz del árbol se crea, se renombra y se elimina con la propiedad; se suma eliminar una propiedad | `organizations-and-sites`, `space-tree` | D-06, D-38 |
-| 7i | `add-property-navigation` (agregado, pedido del usuario): se entra a una propiedad y adentro están espacios y puertas, accesos, dispositivos y eventos, sin elegir el sitio en cada sección | `admin-shell` | D-05, D-39 |
+| 7i | `add-property-navigation` (agregado, pedido del usuario; **implementado y archivado**): se entra a una propiedad y adentro están espacios y puertas, accesos, dispositivos y eventos, sin elegir el sitio en cada sección | `admin-shell` | D-05, D-39 |
 | 7j | `add-entry-methods` (agregado, pedido del usuario): las credenciales pasan a ser métodos de ingreso con todos los tipos previstos, y el número de documento funciona ligado al padrón | `access-grants`, `policy-compilation`, `access-evaluation`, `person-registry`, `admin-shell` | D-36, D-40 |
 
 ### Fase 2: MVP edificios

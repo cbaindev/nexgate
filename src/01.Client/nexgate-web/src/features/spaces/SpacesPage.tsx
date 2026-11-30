@@ -6,7 +6,7 @@ import { useSearchParams } from 'react-router'
 import { api } from '@/api/client'
 import { describeError, unwrap } from '@/api/errors'
 import { ErrorNotice } from '@/app/ErrorNotice'
-import { type Site, SiteGate, SitePicker, useSelectedSite } from '@/components/site-picker/SitePicker'
+import { type Site, useCurrentSite } from '@/components/property/property'
 import { Card } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -27,11 +27,11 @@ const spaceParam = 'espacio'
 
 export function SpacesPage() {
   const { t } = useTranslation()
-  const selected = useSelectedSite()
+  const site = useCurrentSite()
   return (
     <div className="space-y-6">
-      <PageHeader title={t('spaces.title')} description={t('spaces.description')} actions={<SitePicker selected={selected} />} />
-      <SiteGate selected={selected}>{(site) => <SiteSpaces key={site.id} site={site} />}</SiteGate>
+      <PageHeader title={t('spaces.title')} description={t('spaces.description')} />
+      <SiteSpaces key={site.id} site={site} />
     </div>
   )
 }

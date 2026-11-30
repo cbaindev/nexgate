@@ -1,5 +1,5 @@
 import { Building2, CalendarClock, DoorOpen, KeyRound, LayoutDashboard, type LucideIcon, Router, ShieldCheck, Users } from 'lucide-react'
-import type { Session } from '@/session/session'
+import { hasPermissionOnSite, type Session } from '@/session/session'
 
 /** Qué hace falta para ver una sección: un permiso (con cualquier alcance) o ser operador de plataforma. */
 export type Requirement = { permission: string } | { platformOperator: true } | null
@@ -27,19 +27,58 @@ export interface Section {
 }
 
 /**
- * Tabla única de secciones (design de add-admin-panel-shell, decisión 6): de acá salen la navegación y las rutas. Es
- * solo presentación: el servidor verifica cada operación.
+ * Secciones de la organización (design de add-admin-panel-shell, decisión 6, y de add-property-navigation, decisión 2):
+ * de acá salen la navegación y las rutas de fuera de una propiedad. Es solo presentación: el servidor verifica cada
+ * operación.
  */
 export const sections: Section[] = [
   { id: 'home', group: 'main', descriptionKey: 'sections.descriptions.home', path: '/', labelKey: 'sections.home', icon: LayoutDashboard, requirement: null, built: true },
   { id: 'sites', group: 'operation', descriptionKey: 'sections.descriptions.sites', path: '/propiedades', labelKey: 'sections.sites', icon: Building2, requirement: { permission: 'sites.read' }, built: true },
-  { id: 'spaces', group: 'operation', descriptionKey: 'sections.descriptions.spaces', path: '/espacios', labelKey: 'sections.spaces', icon: DoorOpen, requirement: { permission: 'spaces.read' }, built: true },
-  { id: 'access', group: 'operation', descriptionKey: 'sections.descriptions.access', path: '/accesos', labelKey: 'sections.access', icon: KeyRound, requirement: { permission: 'access.read' }, built: true },
-  { id: 'devices', group: 'operation', descriptionKey: 'sections.descriptions.devices', path: '/dispositivos', labelKey: 'sections.devices', icon: Router, requirement: { permission: 'devices.read' }, built: true },
-  { id: 'events', group: 'operation', descriptionKey: 'sections.descriptions.events', path: '/eventos', labelKey: 'sections.events', icon: CalendarClock, requirement: { permission: 'events.read' }, built: true },
   { id: 'members', group: 'administration', descriptionKey: 'sections.descriptions.members', path: '/miembros', labelKey: 'sections.members', icon: Users, requirement: { permission: 'members.read' }, built: false },
   { id: 'platform', group: 'administration', descriptionKey: 'sections.descriptions.platform', path: '/plataforma', labelKey: 'sections.platform', icon: ShieldCheck, requirement: { platformOperator: true }, built: false },
 ]
+
+export interface PropertySection {
+  id: 'spaces' | 'access' | 'devices' | 'events'
+  /** Tramo de la dirección debajo de `/propiedades/{id}/`. */
+  path: string
+  /** Dirección vieja de la sección, con la propiedad en `?propiedad=` (se redirige). */
+  oldPath: string
+  labelKey: string
+  descriptionKey: string
+  icon: LucideIcon
+  permission: string
+  /**
+   * El permiso tiene que cubrir la propiedad entera (organización o propiedad). Sin esta marca alcanza también un alcance
+   * de espacio dentro de ella (espacios y puertas).
+   */
+  whole: boolean
+}
+
+/** Secciones de una propiedad, en el orden de la navegación (design de add-property-navigation, decisión 2). */
+export const propertySections: PropertySection[] = [
+  { id: 'spaces', path: 'espacios', oldPath: '/espacios', labelKey: 'sections.spaces', descriptionKey: 'sections.descriptions.spaces', icon: DoorOpen, permission: 'spaces.read', whole: false },
+  { id: 'access', path: 'accesos', oldPath: '/accesos', labelKey: 'sections.access', descriptionKey: 'sections.descriptions.access', icon: KeyRound, permission: 'access.read', whole: true },
+  { id: 'devices', path: 'dispositivos', oldPath: '/dispositivos', labelKey: 'sections.devices', descriptionKey: 'sections.descriptions.devices', icon: Router, permission: 'devices.read', whole: true },
+  { id: 'events', path: 'eventos', oldPath: '/eventos', labelKey: 'sections.events', descriptionKey: 'sections.descriptions.events', icon: CalendarClock, permission: 'events.read', whole: true },
+]
+
+/**
+ * Si la sección de una propiedad se ve: con el permiso sobre la propiedad entera o, si la sección lo admite, con un
+ * alcance de espacio dentro de ella. La misma regla decide la barra, la redirección de entrada y "sin permiso".
+ */
+export function allowsInSite(session: Session, section: PropertySection, siteId: string): boolean {
+  if (session.status !== 'active') {
+    return false
+  }
+
+  if (hasPermissionOnSite(session, section.permission, siteId)) {
+    return true
+  }
+
+  const grant = session.permissions.find((p) => p.name === section.permission)
+  return !section.whole && !!grant && grant.spaces.some((s) => s.siteId === siteId)
+}
 
 export function allows(session: Session, requirement: Requirement): boolean {
   if (session.status !== 'active') {

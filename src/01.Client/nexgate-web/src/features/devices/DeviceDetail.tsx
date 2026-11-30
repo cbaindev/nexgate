@@ -1,7 +1,7 @@
 import { DoorClosed, RefreshCw, Router, ShieldCheck, Wifi, WifiOff } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Site } from '@/components/site-picker/SitePicker'
+import type { Site } from '@/components/property/property'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'

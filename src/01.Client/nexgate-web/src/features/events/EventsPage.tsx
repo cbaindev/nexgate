@@ -7,7 +7,7 @@ import { api } from '@/api/client'
 import { unwrap } from '@/api/errors'
 import type { components } from '@/api/schema'
 import { ErrorNotice } from '@/app/ErrorNotice'
-import { type Site, SiteGate, SitePicker, useSelectedSite } from '@/components/site-picker/SitePicker'
+import { type Site, useCurrentSite } from '@/components/property/property'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -39,14 +39,12 @@ type Filters = Record<keyof typeof filterParams, string>
 
 export function EventsPage() {
   const { t } = useTranslation()
-  // Los eventos exigen el permiso sobre el sitio entero (spec event-ingestion).
-  const selected = useSelectedSite({ permission: 'events.read' })
+  // La sección se muestra solo con el permiso sobre la propiedad entera (allowsInSite, spec event-ingestion).
+  const site = useCurrentSite()
   return (
     <div className="space-y-6">
-      <PageHeader title={t('events.title')} description={t('events.description')} actions={<SitePicker selected={selected} />} />
-      <SiteGate selected={selected} noSites={{ title: t('access.noSites'), description: t('events.noSitesDescription') }}>
-        {(site) => <SiteEvents key={site.id} site={site} />}
-      </SiteGate>
+      <PageHeader title={t('events.title')} description={t('events.description')} />
+      <SiteEvents key={site.id} site={site} />
     </div>
   )
 }

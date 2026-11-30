@@ -1,7 +1,7 @@
 import { CalendarClock, FlaskConical, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
-import { SiteGate, SitePicker, useSelectedSite } from '@/components/site-picker/SitePicker'
+import { useCurrentSite } from '@/components/property/property'
 import { PageHeader } from '@/components/ui/page-header'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { SchedulesTab } from './SchedulesTab'
@@ -15,8 +15,8 @@ type View = keyof typeof views
 
 export function AccessPage() {
   const { t } = useTranslation()
-  // Los datos de acceso exigen el permiso sobre el sitio entero: un alcance de espacio no alcanza (spec subjects).
-  const selected = useSelectedSite({ permission: 'access.read' })
+  // La sección se muestra solo con el permiso sobre la propiedad entera (allowsInSite, spec subjects).
+  const site = useCurrentSite()
   const [params, setParams] = useSearchParams()
   const raw = params.get(viewParam)
   const view: View = raw === views.schedules ? 'schedules' : raw === views.test ? 'test' : 'subjects'
@@ -33,38 +33,34 @@ export function AccessPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t('access.title')} description={t('access.description')} actions={<SitePicker selected={selected} />} />
-      <SiteGate selected={selected} noSites={{ title: t('access.noSites'), description: t('access.noSitesDescription') }}>
-        {(site) => (
-          <Tabs key={site.id} value={view} onValueChange={setView} className="space-y-5">
-            <TabsList aria-label={t('spaces.tabs.label')} className="max-sm:[&_svg]:hidden">
-              <TabsTrigger value="subjects">
-                <Users aria-hidden="true" />
-                {t('access.tabs.subjects')}
-              </TabsTrigger>
-              <TabsTrigger value="schedules">
-                <CalendarClock aria-hidden="true" />
-                {t('access.tabs.schedules')}
-              </TabsTrigger>
-              <TabsTrigger value="test">
-                <FlaskConical aria-hidden="true" />
-                {t('access.tabs.test')}
-              </TabsTrigger>
-            </TabsList>
-            <TabsContent value="subjects">
-              <SubjectsTab site={site} />
-            </TabsContent>
-            <TabsContent value="schedules">
-              <SchedulesTab site={site} />
-            </TabsContent>
-            <TabsContent value="test">
-              <div className="max-w-2xl rounded-xl border bg-card p-6 shadow-xs">
-                <SimulationForm site={site} />
-              </div>
-            </TabsContent>
-          </Tabs>
-        )}
-      </SiteGate>
+      <PageHeader title={t('access.title')} description={t('access.description')} />
+      <Tabs key={site.id} value={view} onValueChange={setView} className="space-y-5">
+        <TabsList aria-label={t('spaces.tabs.label')} className="max-sm:[&_svg]:hidden">
+          <TabsTrigger value="subjects">
+            <Users aria-hidden="true" />
+            {t('access.tabs.subjects')}
+          </TabsTrigger>
+          <TabsTrigger value="schedules">
+            <CalendarClock aria-hidden="true" />
+            {t('access.tabs.schedules')}
+          </TabsTrigger>
+          <TabsTrigger value="test">
+            <FlaskConical aria-hidden="true" />
+            {t('access.tabs.test')}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="subjects">
+          <SubjectsTab site={site} />
+        </TabsContent>
+        <TabsContent value="schedules">
+          <SchedulesTab site={site} />
+        </TabsContent>
+        <TabsContent value="test">
+          <div className="max-w-2xl rounded-xl border bg-card p-6 shadow-xs">
+            <SimulationForm site={site} />
+          </div>
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

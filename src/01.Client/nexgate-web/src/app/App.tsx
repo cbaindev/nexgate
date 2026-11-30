@@ -1,15 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, Route, Routes, useLocation } from 'react-router'
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import { ApiError } from '@/api/errors'
+import { propertyPath, PropertyLayout, useCurrentSite } from '@/components/property/property'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SitesPage } from '@/features/sites/SitesPage'
 import { onSessionReset, restore, useSession } from '@/session/session'
 import { ChooseOrganizationPage } from './ChooseOrganizationPage'
 import { Layout } from './Layout'
 import { ComingSoonPage, HomePage, LoadingPage, NoPermissionPage, NotFoundPage, OfflinePage } from './pages'
-import { allows, type Section, sections } from './sections'
+import { allows, allowsInSite, propertySections, type PropertySection, type Section, sections } from './sections'
 import { SignInPage } from './SignInPage'
 
 export function createQueryClient() {
@@ -37,6 +38,9 @@ const EventsPage = lazy(() => import('@/features/events/EventsPage').then((m) =>
 
 const screens: Record<string, () => ReactNode> = {
   sites: () => <SitesPage />,
+}
+
+const propertyScreens: Record<PropertySection['id'], () => ReactNode> = {
   spaces: () => <SpacesPage />,
   access: () => <AccessPage />,
   devices: () => <DevicesPage />,
@@ -66,6 +70,60 @@ function RequireSection({ section }: { section: Section }) {
 
   const screen = section.built ? screens[section.id] : undefined
   return screen ? <Suspense fallback={<SectionLoading />}>{screen()}</Suspense> : <ComingSoonPage title={t(section.labelKey)} />
+}
+
+/**
+ * Una sección de la propiedad de la ruta, solo con su permiso en esa propiedad; si no, "sin permiso" sin montar la
+ * pantalla (no pide datos). El título de la pestaña dice la sección y la propiedad.
+ */
+function RequirePropertySection({ section }: { section: PropertySection }) {
+  const { t } = useTranslation()
+  const session = useSession()
+  const site = useCurrentSite()
+  const allowed = allowsInSite(session, section, site.id)
+  useEffect(() => {
+    document.title = `${t(section.labelKey)} · ${site.name} · Nexgate`
+    return () => {
+      document.title = 'Nexgate'
+    }
+  }, [t, section.labelKey, site.name])
+
+  if (!allowed) {
+    return <NoPermissionPage />
+  }
+
+  return <Suspense fallback={<SectionLoading />}>{propertyScreens[section.id]()}</Suspense>
+}
+
+/** `/propiedades/{id}` lleva a la primera sección que el usuario puede ver en esa propiedad. */
+function PropertyEntry() {
+  const session = useSession()
+  const site = useCurrentSite()
+  const first = propertySections.find((section) => allowsInSite(session, section, site.id))
+  return first ? <Navigate replace to={propertyPath(site.id, first.path)} /> : <NoPermissionPage />
+}
+
+/**
+ * Direcciones de antes de add-property-navigation (`/espacios?propiedad=X`): llevan a la sección de esa propiedad con
+ * el resto de la consulta; sin propiedad, a la lista.
+ */
+function OldSectionAddress({ section }: { section: PropertySection }) {
+  const location = useLocation()
+  const params = new URLSearchParams(location.search)
+  const siteId = params.get('propiedad')
+  if (!siteId) {
+    return <Navigate replace to="/propiedades" />
+  }
+
+  params.delete('propiedad')
+  const search = params.toString()
+  return <Navigate replace to={{ pathname: propertyPath(siteId, section.path), search: search ? `?${search}` : '', hash: location.hash }} />
+}
+
+/** Una propiedad con una dirección mal escrita debajo: a su entrada. */
+function PropertyNotFound() {
+  const { siteId } = useParams()
+  return <Navigate replace to={propertyPath(siteId!)} />
 }
 
 /** La sección de propiedades se llamaba "sitios" (D-37): las direcciones guardadas siguen andando, con su consulta. */
@@ -105,6 +163,16 @@ export function AppRoutes() {
               .map((section) => (
                 <Route key={section.id} path={section.path} element={<RequireSection section={section} />} />
               ))}
+            <Route path="/propiedades/:siteId" element={<PropertyLayout />}>
+              <Route index element={<PropertyEntry />} />
+              {propertySections.map((section) => (
+                <Route key={section.id} path={section.path} element={<RequirePropertySection section={section} />} />
+              ))}
+              <Route path="*" element={<PropertyNotFound />} />
+            </Route>
+            {propertySections.map((section) => (
+              <Route key={`old-${section.id}`} path={section.oldPath} element={<OldSectionAddress section={section} />} />
+            ))}
             <Route path="/sitios" element={<OldSitesAddress />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>

@@ -62,7 +62,9 @@
     "welcome": "Hola, {{email}}",
     "organization": "Estás trabajando en {{organization}}.",
     "noOrganization": "Todavía no tenés una organización activa.",
-    "pick": "Accesos rápidos"
+    "pick": "Tu organización",
+    "properties": "Propiedades",
+    "propertiesEmpty": "Todavía no hay propiedades para entrar."
   },
   "pages": {
     "noPermissionTitle": "Sin permiso",
@@ -125,15 +127,13 @@
     "deleteTitle": "¿Eliminar {{name}}?",
     "deleteDescription": "Solo se puede eliminar una propiedad vacía: sin espacios aparte de su raíz, puertas, personas, permisos, dispositivos ni eventos. No se puede deshacer."
   },
-  "sitePicker": {
-    "label": "Propiedad",
-    "placeholder": "Elegí una propiedad",
-    "choose": "Elegí una propiedad",
-    "chooseDescription": "Esta sección trabaja dentro de una propiedad. Elegí una arriba para ver sus datos.",
-    "unavailable": "Esta propiedad no está disponible. Elegí otra arriba.",
-    "noSites": "Todavía no hay propiedades.",
-    "noSitesDescription": "Los espacios, las puertas y los dispositivos pertenecen a una propiedad. Cuando haya una, la vas a poder elegir acá.",
-    "goToSites": "Ir a propiedades"
+  "property": {
+    "allProperties": "Todas las propiedades",
+    "switch": "Cambiar de propiedad",
+    "sections": "Secciones de {{name}}",
+    "enter": "Entrar a {{name}}",
+    "unavailable": "Esta propiedad no está disponible.",
+    "unavailableDescription": "No existe o no tenés acceso a ella. Elegí otra en la lista de propiedades."
   },
   "spaces": {
     "title": "Espacios y puertas",
@@ -244,8 +244,6 @@
   "access": {
     "title": "Accesos",
     "description": "Quién puede pasar por dónde y cuándo: personas, credenciales, permisos y horarios.",
-    "noSites": "No hay propiedades disponibles para esta sección.",
-    "noSitesDescription": "Los accesos se ven por propiedad entera. Cuando tengas acceso a una propiedad completa, la vas a poder elegir acá.",
     "tabs": {
       "subjects": "Personas",
       "schedules": "Horarios",
@@ -485,7 +483,6 @@
   "devices": {
     "title": "Dispositivos",
     "description": "Los controladores de las puertas: estado, conexión, política y qué puertas maneja cada uno.",
-    "noSitesDescription": "Los dispositivos se ven por propiedad entera. Cuando tengas acceso a una propiedad completa, la vas a poder elegir acá.",
     "listLabel": "Dispositivos de la propiedad",
     "pick": "Elegí un dispositivo para ver su estado y sus puertas.",
     "empty": "Esta propiedad todavía no tiene dispositivos.",
@@ -559,7 +556,6 @@
   "events": {
     "title": "Eventos",
     "description": "Quién pasó y quién fue rechazado en cada puerta, del más reciente al más viejo.",
-    "noSitesDescription": "Los eventos se ven por propiedad entera. Cuando tengas acceso a una propiedad completa, la vas a poder elegir acá.",
     "filters": "Filtros de eventos",
     "point": "Puerta",
     "subject": "Persona",

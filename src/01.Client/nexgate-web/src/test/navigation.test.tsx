@@ -16,14 +16,14 @@ describe('Navegación por permisos', () => {
     signedInAs('administrator')
     renderApp()
 
-    expect(await navigationNames()).toEqual(['Inicio', 'Propiedades', 'Espacios y puertas', 'Accesos', 'Dispositivos', 'Eventos', 'Miembros'])
+    expect(await navigationNames()).toEqual(['Inicio', 'Propiedades', 'Miembros'])
   })
 
   it('el guardia no ve miembros', async () => {
     signedInAs('guard')
     renderApp()
 
-    expect(await navigationNames()).toEqual(['Inicio', 'Propiedades', 'Espacios y puertas', 'Accesos', 'Dispositivos', 'Eventos'])
+    expect(await navigationNames()).toEqual(['Inicio', 'Propiedades'])
   })
 
   it('el residente ve solo el inicio y las propiedades', async () => {
@@ -42,10 +42,11 @@ describe('Navegación por permisos', () => {
 
   it('una sección sin permiso por dirección muestra "sin permiso" y no pide datos', async () => {
     signedInAs('resident')
-    renderApp('/dispositivos')
+    const site = fake.addSite('Torre Norte')
+    renderApp(`/propiedades/${site.id}/dispositivos`)
 
     expect(await screen.findByText('No tenés permiso para ver esta sección.')).toBeInTheDocument()
-    expect(fake.requests).toEqual([])
+    expect(fake.requests.filter((r) => !r.endsWith('/sites'))).toEqual([])
   })
 
   it('una sección sin pantallas todavía dice que llega en un próximo cambio', async () => {

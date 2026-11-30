@@ -67,19 +67,19 @@ The web application SHALL work on one active organization at a time, SHALL ask a
 - **THEN** the next renewal fails for that organization and the application asks the user to choose another one or to sign in again
 
 ### Requirement: Navigation by permissions
-The web application SHALL show each section only to users with the read permission of that section in the active organization (sites, spaces and access points, access, devices, events and members), and the platform section only to platform operators. Navigation SHALL only adapt the interface and SHALL NOT replace the checks of the server.
+The web application SHALL show the sections of the organization (home, sites, members and platform) and, inside a site, the sections of that site, each one only to users with the read permission of that section in the active organization, and the platform section only to platform operators. Navigation SHALL only adapt the interface and SHALL NOT replace the checks of the server.
 
 #### Scenario: Administrator
-- **WHEN** an administrator of an organization signs in
-- **THEN** the navigation shows sites, spaces and access points, access, devices, events and members, and not platform
+- **WHEN** an administrator of an organization signs in and enters a site
+- **THEN** the navigation shows home, sites and members, and for the site spaces and access points, access, devices and events, and not platform
 
 #### Scenario: Guard
-- **WHEN** a guard signs in
-- **THEN** the navigation shows sites, spaces and access points, access, devices and events, and not members
+- **WHEN** a guard signs in and enters a site
+- **THEN** the navigation shows home and sites, and for the site spaces and access points, access, devices and events, and not members
 
 #### Scenario: Resident
 - **WHEN** a resident signs in
-- **THEN** the navigation shows only the home and sites
+- **THEN** the navigation shows only the home and sites, and no section inside a site
 
 #### Scenario: Platform operator
 - **WHEN** a platform operator signs in
@@ -228,37 +228,6 @@ The web application SHALL keep a contrast of at least WCAG 2.1 AA for text and c
 #### Scenario: Reduced motion
 - **WHEN** the operating system asks to reduce motion
 - **THEN** panels, menus and navigation appear without animations
-
-### Requirement: Site selection
-The web application SHALL let the user choose, in every section that works inside a site, one of the sites of the active organization that the user can see and that the read permission of that section covers, SHALL keep the chosen site in the address of the page, and SHALL choose it by itself when only one site qualifies. In the access, devices and events sections, only the sites that the read permission of the section covers entirely (organization or site scope) qualify.
-
-#### Scenario: Only one visible site
-- **WHEN** a user who can see only one site opens the spaces and access points section
-- **THEN** the application shows the spaces of that site without asking which site
-
-#### Scenario: Several visible sites
-- **WHEN** a user who can see several sites opens the spaces and access points section without a site in the address
-- **THEN** the application asks the user to choose a site and requests no spaces until the user chooses one
-
-#### Scenario: Chosen site survives a reload
-- **WHEN** a user chooses a site and reloads the page
-- **THEN** the application shows the same site
-
-#### Scenario: Site that is not visible
-- **WHEN** a user opens by address a site that the user cannot see or that does not exist
-- **THEN** the application says the site is not available and lets the user choose another one
-
-#### Scenario: Organization without sites
-- **WHEN** a user opens the spaces and access points section and the organization has no visible sites
-- **THEN** the application explains that spaces belong to a site and, if the user can create sites, offers to go to the sites section
-
-#### Scenario: Access section with a space scope
-- **WHEN** a guard whose access read permission covers site A entirely and only a space of site B opens the access section
-- **THEN** the application offers only site A and requests no access data of site B
-
-#### Scenario: Devices and events with a space scope
-- **WHEN** a guard whose permissions to read devices and events cover site A entirely and only a space of site B opens the devices or the events section
-- **THEN** the application offers only site A and requests no devices or events of site B
 
 ### Requirement: Space tree screen
 The web application SHALL show the spaces of the chosen site as a tree that starts at its root and can be expanded, collapsed and filtered by name, SHALL show for the chosen space its details, the access points that lead to it and its access path, and SHALL let users who can manage spaces add, modify and delete spaces only where they can manage them. It SHALL NOT offer to create, rename or delete the root.
@@ -525,7 +494,7 @@ The web application SHALL list the access events of the chosen site from the mos
 - **THEN** the application marks it as recorded without connection
 
 ### Requirement: Property naming
-The web application SHALL call a site "propiedad" in every text of its interface, including the navigation, the site selector, empty states, error messages and the type of the root space, SHALL serve the sites section at the address `/propiedades`, and SHALL NOT show the word "sitio" anywhere. Identifiers of the API, such as paths, permissions and error codes, SHALL NOT change.
+The web application SHALL call a site "propiedad" in every text of its interface, including the navigation, empty states, error messages and the type of the root space, SHALL serve the sites section at the address `/propiedades` and the sections of a site under `/propiedades/{id}`, and SHALL NOT show the word "sitio" anywhere. Identifiers of the API, such as paths, permissions and error codes, SHALL NOT change.
 
 #### Scenario: Section name
 - **WHEN** a user with permission to read sites looks at the navigation
@@ -536,8 +505,8 @@ The web application SHALL call a site "propiedad" in every text of its interface
 - **THEN** the application shows the properties section at `/propiedades`, keeping the rest of the address
 
 #### Scenario: Chosen property in the address
-- **WHEN** a user chooses a property in a section that works inside a site
-- **THEN** the address carries it in the parameter `propiedad`
+- **WHEN** a user enters a property and opens one of its sections
+- **THEN** the address carries the property in its path, under `/propiedades/{id}`
 
 #### Scenario: Root space type
 - **WHEN** a user looks at the root space of a site in the space tree
@@ -546,3 +515,45 @@ The web application SHALL call a site "propiedad" in every text of its interface
 #### Scenario: Catalog without the old name
 - **WHEN** the verification of the web application runs
 - **THEN** it fails if a text of the Spanish catalog contains the word "sitio"
+
+### Requirement: Property navigation
+The web application SHALL let the user enter a site from the list of sites or from the home, SHALL serve the spaces and access points, access, devices and events sections of a site under the address of that site, SHALL show while inside a site its name, a way to switch to another visible site and a way back to the list, and SHALL NOT ask the user to choose the site again in each section.
+
+#### Scenario: Enter a site
+- **WHEN** a user chooses the site "Torre Alvear" in the list of sites
+- **THEN** the application opens the first section of that site the user can see, at an address under `/propiedades/{id}`, and shows "Torre Alvear" in the navigation
+
+#### Scenario: Move between sections of a site
+- **WHEN** a user inside a site goes from spaces and access points to events
+- **THEN** the application shows the events of the same site without asking which site
+
+#### Scenario: Switch to another site
+- **WHEN** a user viewing the devices of site A switches to site B from the navigation
+- **THEN** the application shows the devices of site B
+
+#### Scenario: Back to the list
+- **WHEN** a user inside a site chooses to see all sites
+- **THEN** the application shows the list of sites
+
+#### Scenario: Site that is not available
+- **WHEN** a user opens by address a site that the user cannot see or that does not exist
+- **THEN** the application says that the site is not available, offers to go to the list of sites, and requests no data of any section of that site
+
+#### Scenario: Old section address
+- **WHEN** a user opens a saved address of a section with the site in the parameter `propiedad`
+- **THEN** the application shows that section of that site under `/propiedades/{id}`, keeping the rest of the address
+
+#### Scenario: Home shows the sites
+- **WHEN** a user with permission to read sites opens the home
+- **THEN** the application shows the visible sites as entries to enter each of them
+
+### Requirement: Sections of a site by permission
+Inside a site, the web application SHALL show the spaces and access points section when the read permission of spaces reaches that site with any scope, and SHALL show the access, devices and events sections only when the read permission of each covers the whole site (organization or site scope). A section of a site that the user cannot see SHALL show the page that says the user has no permission, without requesting its data.
+
+#### Scenario: Space-scoped guard
+- **WHEN** a guard whose permissions cover site A entirely and only a space of site B enters site B
+- **THEN** the navigation of site B shows only spaces and access points, and requests no access data, devices or events of site B
+
+#### Scenario: Section of a site without permission by address
+- **WHEN** that guard opens by address the access section of site B
+- **THEN** the application shows that the user has no permission for that section and requests no access data of site B

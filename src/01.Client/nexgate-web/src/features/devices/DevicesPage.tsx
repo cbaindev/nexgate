@@ -6,7 +6,7 @@ import { useSearchParams } from 'react-router'
 import { api } from '@/api/client'
 import { ApiError, describeError, unwrap } from '@/api/errors'
 import { ErrorNotice } from '@/app/ErrorNotice'
-import { type Site, SiteGate, SitePicker, useSelectedSite } from '@/components/site-picker/SitePicker'
+import { type Site, useCurrentSite } from '@/components/property/property'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -29,14 +29,12 @@ type Confirming = { kind: 'revoke' | 'claim' | 'delete'; device: Device }
 
 export function DevicesPage() {
   const { t } = useTranslation()
-  // Los dispositivos exigen el permiso sobre el sitio entero: un alcance de espacio no alcanza (spec device-provisioning).
-  const selected = useSelectedSite({ permission: 'devices.read' })
+  // La sección se muestra solo con el permiso sobre la propiedad entera (allowsInSite, spec device-provisioning).
+  const site = useCurrentSite()
   return (
     <div className="space-y-6">
-      <PageHeader title={t('devices.title')} description={t('devices.description')} actions={<SitePicker selected={selected} />} />
-      <SiteGate selected={selected} noSites={{ title: t('access.noSites'), description: t('devices.noSitesDescription') }}>
-        {(site) => <SiteDevices key={site.id} site={site} />}
-      </SiteGate>
+      <PageHeader title={t('devices.title')} description={t('devices.description')} />
+      <SiteDevices key={site.id} site={site} />
     </div>
   )
 }
