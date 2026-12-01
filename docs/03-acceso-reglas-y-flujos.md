@@ -67,9 +67,9 @@ Formato v1 de la política de un punto de acceso (detalle en `vectors/access-eva
 
 **Espacios con reserva** (`add-common-space-reservations`, D-43):
 
-- Una reserva aprobada da a sus autorizados (y, con alcance `everyone`, a los integrantes del grupo) un otorgamiento de origen `reservation` al espacio, válido solo durante la franja.
-- Al crear un permiso manual de permitir a un espacio con reserva, o a una puerta que da a él, se rechaza con `reservation_required`: con alcance `everyone`, siempre; con `guests`, si la persona no integra ningún grupo. Las denegaciones se aceptan siempre.
-- Al compilar la política de una puerta que da a un espacio con reserva, solo cuentan las denegaciones, los otorgamientos de origen `reservation` y, con alcance `guests`, los de los integrantes de algún grupo. Así, un permiso anterior a la configuración, o uno a un espacio que contiene al reservado, no abre la puerta.
+- Una reserva aprobada da a sus autorizados (y, con alcance `everyone`, a los integrantes de la ocupación) un otorgamiento de origen `reservation` al espacio, válido solo durante la franja.
+- Al crear un permiso manual de permitir a un espacio con reserva, o a una puerta que da a él, se rechaza con `reservation_required`: con alcance `everyone`, siempre; con `guests`, si la persona no integra ninguna ocupación. Las denegaciones se aceptan siempre.
+- Al compilar la política de una puerta que da a un espacio con reserva, solo cuentan las denegaciones, los otorgamientos de origen `reservation` y, con alcance `guests`, los de los integrantes de alguna ocupación. Así, un permiso anterior a la configuración, o uno a un espacio que contiene al reservado, no abre la puerta.
 - El comando `migrate` vuelve a publicar el acceso de las reservas aprobadas que no terminaron.
 
 **Descuento de usos.** Al recibir un evento permitido de una credencial conocida, el backend descuenta un uso del otorgamiento limitado que vence antes, salvo que también aplique uno sin límite; un reenvío del mismo evento no descuenta de nuevo. Con varios dispositivos sin conexión, cada uno decide con su política: el límite es **eventual** (pueden pasar más veces que los usos disponibles) y nunca baja de cero. Es una decisión de diseño documentada.

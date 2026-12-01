@@ -28,7 +28,7 @@ describe('Métodos de ingreso (D-40)', () => {
   it('el documento aparece primero, automático y abreviado, y no se edita ni se elimina', async () => {
     signedInAs('administrator')
     const { site, owner } = property()
-    renderApp(`/propiedades/${site.id}/accesos?sujeto=${owner.id}`)
+    renderApp(`/propiedades/${site.id}/permisos?sujeto=${owner.id}`)
 
     const list = await methods()
     const [first] = within(list).getAllByRole('listitem')
@@ -42,7 +42,7 @@ describe('Métodos de ingreso (D-40)', () => {
   it('suspender pide confirmación, lo marca y ofrece habilitarlo de nuevo', async () => {
     signedInAs('administrator')
     const { site, owner, document } = property()
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?sujeto=${owner.id}`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?sujeto=${owner.id}`)
 
     await user.click(within(await methods()).getByRole('button', { name: 'Suspender Documento' }))
     const dialog = screen.getByRole('alertdialog', { name: '¿Suspender el documento?' })
@@ -57,7 +57,7 @@ describe('Métodos de ingreso (D-40)', () => {
   it('el alta manual ofrece tarjeta, llavero y PIN, pero no el documento', async () => {
     signedInAs('administrator')
     const { site, owner } = property()
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?sujeto=${owner.id}`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?sujeto=${owner.id}`)
 
     const section = (await screen.findByRole('heading', { name: 'Métodos de ingreso' })).closest('section')!
     await user.click(within(section).getByRole('button', { name: 'Agregar' }))
@@ -70,7 +70,7 @@ describe('Métodos de ingreso (D-40)', () => {
   it('un documento tipeado sin PIN no pasaría y dice que falta el PIN; con el PIN pasaría, y nada queda guardado', async () => {
     signedInAs('administrator')
     const { site, gate } = property()
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?vista=probar`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?vista=probar`)
 
     const simulation = await screen.findByRole('form', { name: 'Probar acceso' })
     await waitFor(() => expect(within(simulation).getAllByRole('option').length).toBeGreaterThan(2))
@@ -98,7 +98,7 @@ describe('Métodos de ingreso (D-40)', () => {
   it('un documento escaneado pasaría solo', async () => {
     signedInAs('administrator')
     const { site, gate } = property()
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?vista=probar`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?vista=probar`)
 
     const simulation = await screen.findByRole('form', { name: 'Probar acceso' })
     await waitFor(() => expect(within(simulation).getAllByRole('option').length).toBeGreaterThan(2))

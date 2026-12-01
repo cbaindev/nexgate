@@ -49,7 +49,7 @@ describe('Ficha de la persona', () => {
   it('el alta pide la ficha en secciones y marca cada dato obligatorio que falta junto al campo', async () => {
     signedInAs('administrator')
     const s = site()
-    const { user } = renderApp(`/propiedades/${s.id}/accesos`)
+    const { user } = renderApp(`/propiedades/${s.id}/permisos`)
 
     const person = await openNewPerson(user)
     for (const name of ['Documento', 'Persona', 'Contacto', 'Domicilio']) {
@@ -73,7 +73,7 @@ describe('Ficha de la persona', () => {
   it('valida el DNI y la fecha de nacimiento antes de enviar', async () => {
     signedInAs('administrator')
     const s = site()
-    const { user } = renderApp(`/propiedades/${s.id}/accesos`)
+    const { user } = renderApp(`/propiedades/${s.id}/permisos`)
     const person = await openNewPerson(user)
 
     await user.type(within(person).getByLabelText('Número de documento'), '30A12')
@@ -87,7 +87,7 @@ describe('Ficha de la persona', () => {
   it('registra a la persona con su ficha completa y la muestra con "Apellidos, Nombres" y su documento', async () => {
     signedInAs('administrator')
     const s = site()
-    const { user } = renderApp(`/propiedades/${s.id}/accesos`)
+    const { user } = renderApp(`/propiedades/${s.id}/permisos`)
     const person = await openNewPerson(user)
     const record = personRecord({ lastNames: 'Quiroga', firstNames: 'Juan Martín', sex: 'M', documentNumber: '28.555.111' })
 
@@ -114,7 +114,7 @@ describe('Ficha de la persona', () => {
     const s = site()
     const other = fake.addSite('Barrio Las Lomas')
     fake.addSubject(other.id, '', 'person', personRecord({ lastNames: 'Ríos', firstNames: 'Marta', documentNumber: '20111222', phone: '+54 11 4000-0000' }))
-    const { user } = renderApp(`/propiedades/${s.id}/accesos`)
+    const { user } = renderApp(`/propiedades/${s.id}/permisos`)
     const person = await openNewPerson(user)
 
     await user.type(within(person).getByLabelText('Número de documento'), '20.111.222')
@@ -135,7 +135,7 @@ describe('Ficha de la persona', () => {
     signedInAs('administrator')
     const s = site()
     fake.lookupStatus = 429
-    const { user } = renderApp(`/propiedades/${s.id}/accesos`)
+    const { user } = renderApp(`/propiedades/${s.id}/permisos`)
     const person = await openNewPerson(user)
 
     await user.type(within(person).getByLabelText('Número de documento'), '20111222')
@@ -149,7 +149,7 @@ describe('Ficha de la persona', () => {
     const s = site()
     const record = personRecord({ lastNames: 'Ríos', firstNames: 'Marta', documentNumber: '20111222' })
     fake.addSubject(s.id, '', 'person', record)
-    const { user } = renderApp(`/propiedades/${s.id}/accesos`)
+    const { user } = renderApp(`/propiedades/${s.id}/permisos`)
     const person = await openNewPerson(user)
 
     await fill(user, person, record)
@@ -162,7 +162,7 @@ describe('Ficha de la persona', () => {
     signedInAs('administrator')
     const s = site()
     const subject = fake.addSubject(s.id, '', 'person', personRecord({ lastNames: 'Ríos', firstNames: 'Marta', documentNumber: '20111222' }))
-    const { user } = renderApp(`/propiedades/${s.id}/accesos?sujeto=${subject.id}`)
+    const { user } = renderApp(`/propiedades/${s.id}/permisos?sujeto=${subject.id}`)
 
     const record = (await screen.findByRole('heading', { name: 'Ficha' })).closest('section')!
     expect(await within(record).findByText('+54 351 555-0101')).toBeInTheDocument()
@@ -187,7 +187,7 @@ describe('Ficha de la persona', () => {
     signedInAs('guard')
     const s = site()
     const subject = fake.addSubject(s.id, '', 'person', personRecord({ lastNames: 'Ríos', firstNames: 'Marta', documentNumber: '20111222' }))
-    renderApp(`/propiedades/${s.id}/accesos?sujeto=${subject.id}`)
+    renderApp(`/propiedades/${s.id}/permisos?sujeto=${subject.id}`)
 
     expect(await screen.findByRole('heading', { name: 'Ríos, Marta' })).toBeInTheDocument()
     expect(screen.getByText('DNI 20.111.222 · Argentina')).toBeInTheDocument()
@@ -200,7 +200,7 @@ describe('Ficha de la persona', () => {
     signedInAs('administrator')
     const s = site()
     const legacy = fake.addSubject(s.id, 'Delivery', 'anonymous')
-    const { user } = renderApp(`/propiedades/${s.id}/accesos?sujeto=${legacy.id}`)
+    const { user } = renderApp(`/propiedades/${s.id}/permisos?sujeto=${legacy.id}`)
 
     const section = (await screen.findByRole('heading', { name: 'Ficha' })).closest('section')!
     expect(within(section).getByText(/se cargó antes del padrón/)).toBeInTheDocument()
@@ -219,7 +219,7 @@ describe('Ficha de la persona', () => {
     signedInAs('guard')
     const s = site()
     const legacy = fake.addSubject(s.id, 'Delivery', 'anonymous')
-    renderApp(`/propiedades/${s.id}/accesos?sujeto=${legacy.id}`)
+    renderApp(`/propiedades/${s.id}/permisos?sujeto=${legacy.id}`)
 
     expect(await screen.findByText(/se cargó antes del padrón/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Completar ficha' })).not.toBeInTheDocument()
@@ -235,7 +235,7 @@ describe('Ficha de la persona', () => {
       console[level] = (...args: unknown[]) => logged.push(...args)
     }
     try {
-      const { user } = renderApp(`/propiedades/${s.id}/accesos?sujeto=${subject.id}`)
+      const { user } = renderApp(`/propiedades/${s.id}/permisos?sujeto=${subject.id}`)
       const record = (await screen.findByRole('heading', { name: 'Ficha' })).closest('section')!
       await within(record).findByText('+54 351 555-0101')
       await user.click(within(record).getByRole('button', { name: 'Corregir' }))

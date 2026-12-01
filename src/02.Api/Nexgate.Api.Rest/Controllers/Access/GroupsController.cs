@@ -12,7 +12,7 @@ namespace Nexgate.Api.Rest.Controllers.Access;
 public sealed record GroupGrantDto(Guid SubjectId, GrantDto Grant);
 
 /// <summary>
-/// Grupos de una propiedad (add-occupancy-model; en el código "Unit", en la interfaz "Grupo", D-41): integrantes con su
+/// Ocupaciones de una propiedad (add-occupancy-model; en el código "Unit", en la interfaz "Ocupación", D-45): integrantes con su
 /// rol, espacios ocupados, delegaciones y los permisos de todo el grupo. Con el alcance de accesos: la propiedad entera.
 /// </summary>
 [Tags("Groups")]
@@ -24,8 +24,8 @@ public sealed class GroupsController(IUnitService units, IGrantService grants, I
     [HttpGet("sites/{siteId:guid}/groups")]
     [RequirePermission(Permissions.AccessRead)]
     [EndpointName("listGroups")]
-    [EndpointSummary("Listar los grupos de una propiedad")]
-    [EndpointDescription("Cada grupo con sus integrantes, espacios ocupados y delegaciones, ordenados por nombre.")]
+    [EndpointSummary("Listar las ocupaciones de una propiedad")]
+    [EndpointDescription("Cada ocupación con sus integrantes, espacios ocupados y delegaciones, ordenadas por nombre.")]
     [ProducesResponseType<List<UnitDto>>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<IResult> List(Guid siteId, CancellationToken ct) =>
@@ -34,7 +34,7 @@ public sealed class GroupsController(IUnitService units, IGrantService grants, I
     [HttpPost("sites/{siteId:guid}/groups")]
     [RequirePermission(Permissions.AccessManage)]
     [EndpointName("createGroup")]
-    [EndpointSummary("Crear un grupo")]
+    [EndpointSummary("Crear una ocupación")]
     [EndpointDescription("Vivienda (la familia) u oficina (el equipo), con su titular, que tiene que ser una persona de la propiedad.")]
     [ProducesResponseType<UnitDto>(StatusCodes.Status201Created)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
@@ -47,7 +47,7 @@ public sealed class GroupsController(IUnitService units, IGrantService grants, I
     [HttpGet("groups/{id:guid}")]
     [RequirePermission(Permissions.AccessRead)]
     [EndpointName("getGroup")]
-    [EndpointSummary("Obtener un grupo")]
+    [EndpointSummary("Obtener una ocupación")]
     [ProducesResponseType<UnitDto>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<IResult> Get(Guid id, CancellationToken ct) =>
@@ -56,7 +56,7 @@ public sealed class GroupsController(IUnitService units, IGrantService grants, I
     [HttpPut("groups/{id:guid}")]
     [RequirePermission(Permissions.AccessManage)]
     [EndpointName("updateGroup")]
-    [EndpointSummary("Cambiar el nombre o el tipo de un grupo")]
+    [EndpointSummary("Cambiar el nombre o el tipo de una ocupación")]
     [ProducesResponseType<UnitDto>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     [ProblemResponse(StatusCodes.Status409Conflict)]
@@ -66,8 +66,8 @@ public sealed class GroupsController(IUnitService units, IGrantService grants, I
     [HttpDelete("groups/{id:guid}")]
     [RequirePermission(Permissions.AccessManage)]
     [EndpointName("deleteGroup")]
-    [EndpointSummary("Eliminar un grupo")]
-    [EndpointDescription("Solo un grupo que no tiene integrantes aparte del titular, espacios ni delegaciones (409 unit_in_use).")]
+    [EndpointSummary("Eliminar una ocupación")]
+    [EndpointDescription("Solo una ocupación que no tiene integrantes aparte del titular, espacios ocupados ni delegaciones (409 unit_in_use).")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     [ProblemResponse(StatusCodes.Status409Conflict)]
@@ -80,8 +80,8 @@ public sealed class GroupsController(IUnitService units, IGrantService grants, I
     [RequirePermission(Permissions.AccessManage)]
     [EndpointName("addGroupMember")]
     [EndpointSummary("Sumar un integrante")]
-    [EndpointDescription("Integrante o co-titular (uno solo por grupo, 409 co_holder_taken), con vigencia opcional. Recibe el " +
-        "acceso a los espacios que ocupa el grupo.")]
+    [EndpointDescription("Integrante o co-titular (uno solo por ocupación, 409 co_holder_taken), con vigencia opcional. Recibe el " +
+        "acceso a los espacios ocupados.")]
     [ProducesResponseType<UnitDto>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     [ProblemResponse(StatusCodes.Status409Conflict)]
@@ -113,7 +113,7 @@ public sealed class GroupsController(IUnitService units, IGrantService grants, I
     [RequirePermission(Permissions.AccessManage)]
     [EndpointName("removeGroupMember")]
     [EndpointSummary("Quitar un integrante")]
-    [EndpointDescription("Pierde el acceso que le daba el grupo. Al titular no se lo quita: antes se pasa la titularidad (409 holder_required).")]
+    [EndpointDescription("Pierde el acceso que le daba la ocupación. Al titular no se lo quita: antes se pasa la titularidad (409 holder_required).")]
     [ProducesResponseType<UnitDto>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     [ProblemResponse(StatusCodes.Status409Conflict)]
@@ -144,9 +144,9 @@ public sealed class GroupsController(IUnitService units, IGrantService grants, I
     [HttpPost("groups/{id:guid}/delegations")]
     [RequirePermission(Permissions.AccessManage)]
     [EndpointName("addGroupDelegation")]
-    [EndpointSummary("Delegar la gestión del grupo")]
-    [EndpointDescription("El titular o el co-titular (grantedBy) delegan la gestión de los permisos del grupo en un integrante, " +
-        "con vigencia opcional (D-42). Los delegados gestionan, pero no ven los permisos de todo el grupo.")]
+    [EndpointSummary("Delegar la gestión de la ocupación")]
+    [EndpointDescription("El titular o el co-titular (grantedBy) delegan la gestión de los permisos de la ocupación en un integrante, " +
+        "con vigencia opcional (D-42). Los delegados gestionan, pero no ven los permisos de toda la ocupación.")]
     [ProducesResponseType<UnitDto>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public Task<IResult> Delegate(Guid id, DelegateRequest request, CancellationToken ct) =>
@@ -165,8 +165,8 @@ public sealed class GroupsController(IUnitService units, IGrantService grants, I
     [HttpGet("groups/{id:guid}/managers")]
     [RequirePermission(Permissions.AccessRead)]
     [EndpointName("getGroupManagers")]
-    [EndpointSummary("Quién gestiona el grupo")]
-    [EndpointDescription("Gestionan el titular, el co-titular y los delegados vigentes; ven los permisos de todo el grupo solo el " +
+    [EndpointSummary("Quién gestiona la ocupación")]
+    [EndpointDescription("Gestionan el titular, el co-titular y los delegados vigentes; ven los permisos de toda la ocupación solo el " +
         "titular y el co-titular (D-42).")]
     [ProducesResponseType<UnitManagersDto>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
@@ -176,7 +176,7 @@ public sealed class GroupsController(IUnitService units, IGrantService grants, I
     [HttpGet("groups/{id:guid}/grants")]
     [RequirePermission(Permissions.AccessRead)]
     [EndpointName("listGroupGrants")]
-    [EndpointSummary("Permisos de todo el grupo")]
+    [EndpointSummary("Permisos de toda la ocupación")]
     [EndpointDescription("Los otorgamientos de todos los integrantes, manuales y de origen occupancy, cada uno con su integrante.")]
     [ProducesResponseType<List<GroupGrantDto>>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
@@ -198,8 +198,8 @@ public sealed class GroupsController(IUnitService units, IGrantService grants, I
     [HttpGet("subjects/{subjectId:guid}/groups")]
     [RequirePermission(Permissions.AccessRead)]
     [EndpointName("listSubjectGroups")]
-    [EndpointSummary("Grupos de una persona")]
-    [EndpointDescription("Los grupos que integra, con su rol en cada uno.")]
+    [EndpointSummary("Ocupaciones de una persona")]
+    [EndpointDescription("Las ocupaciones que integra, con su rol en cada una.")]
     [ProducesResponseType<List<SubjectUnitDto>>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<IResult> OfSubject(Guid subjectId, [FromServices] ISubjectService subjects, CancellationToken ct) =>

@@ -53,7 +53,7 @@ function dayLabel(iso: string, timeZone: string) {
 
 /**
  * Reservas de los espacios comunes de la propiedad (add-common-space-reservations, D-43 y D-44): agenda de los próximos
- * días, pedido a nombre de un grupo, aprobación del administrador y autorizados de cada reserva.
+ * días, pedido a nombre de una ocupación, aprobación del administrador y autorizados de cada reserva.
  */
 export function ReservationsPage() {
   const { t } = useTranslation()

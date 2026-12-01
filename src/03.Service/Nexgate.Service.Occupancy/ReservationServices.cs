@@ -85,12 +85,12 @@ internal sealed class ReservationService(
         var now = clock.GetUtcNow();
         if (await units.FindAsync(input.UnitId, cancellationToken) is not { } unit || unit.SiteId != siteId)
         {
-            return Invalid(nameof(ReservationInput.UnitId), "El grupo no existe en la propiedad.");
+            return Invalid(nameof(ReservationInput.UnitId), "La ocupación no existe en la propiedad.");
         }
 
         if (!unit.Members.Any(m => m.SubjectId == input.RequestedBy && m.CurrentAt(now)))
         {
-            return Invalid(nameof(ReservationInput.RequestedBy), "Quien pide la reserva tiene que ser un integrante vigente del grupo.");
+            return Invalid(nameof(ReservationInput.RequestedBy), "Quien pide la reserva tiene que ser un integrante vigente de la ocupación.");
         }
 
         Reservation reservation;

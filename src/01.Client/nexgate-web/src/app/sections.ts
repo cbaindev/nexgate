@@ -44,6 +44,11 @@ export interface PropertySection {
   path: string
   /** Dirección vieja de la sección, con la propiedad en `?propiedad=` (se redirige). */
   oldPath: string
+  /**
+   * Nombre anterior de la sección dentro de la propiedad y de sus parámetros (D-45): la dirección vieja redirige a la
+   * nueva, con los parámetros traducidos.
+   */
+  renamedFrom?: { path: string; params?: Record<string, string> }
   labelKey: string
   descriptionKey: string
   icon: LucideIcon
@@ -58,9 +63,9 @@ export interface PropertySection {
 /** Secciones de una propiedad, en el orden de la navegación (design de add-property-navigation, decisión 2). */
 export const propertySections: PropertySection[] = [
   { id: 'spaces', path: 'espacios', oldPath: '/espacios', labelKey: 'sections.spaces', descriptionKey: 'sections.descriptions.spaces', icon: DoorOpen, permission: 'spaces.read', whole: false },
-  { id: 'groups', path: 'grupos', oldPath: '/grupos', labelKey: 'sections.households', descriptionKey: 'sections.descriptions.households', icon: House, permission: 'access.read', whole: true },
+  { id: 'groups', path: 'ocupaciones', oldPath: '/grupos', renamedFrom: { path: 'grupos', params: { grupo: 'ocupacion' } }, labelKey: 'sections.households', descriptionKey: 'sections.descriptions.households', icon: House, permission: 'access.read', whole: true },
   { id: 'reservations', path: 'reservas', oldPath: '/reservas', labelKey: 'sections.reservations', descriptionKey: 'sections.descriptions.reservations', icon: CalendarCheck, permission: 'access.read', whole: true },
-  { id: 'access', path: 'accesos', oldPath: '/accesos', labelKey: 'sections.access', descriptionKey: 'sections.descriptions.access', icon: KeyRound, permission: 'access.read', whole: true },
+  { id: 'access', path: 'permisos', oldPath: '/accesos', renamedFrom: { path: 'accesos' }, labelKey: 'sections.access', descriptionKey: 'sections.descriptions.access', icon: KeyRound, permission: 'access.read', whole: true },
   { id: 'devices', path: 'dispositivos', oldPath: '/dispositivos', labelKey: 'sections.devices', descriptionKey: 'sections.descriptions.devices', icon: Router, permission: 'devices.read', whole: true },
   { id: 'events', path: 'eventos', oldPath: '/eventos', labelKey: 'sections.events', descriptionKey: 'sections.descriptions.events', icon: CalendarClock, permission: 'events.read', whole: true },
 ]

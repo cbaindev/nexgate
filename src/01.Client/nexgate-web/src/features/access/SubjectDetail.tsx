@@ -268,7 +268,7 @@ function PersonRecordView({ record }: { record: PersonRecord }) {
   )
 }
 
-/** Grupos que integra la persona, con su rol en cada uno (add-occupancy-model). */
+/** Ocupaciones que integra la persona, con su rol en cada una (add-occupancy-model, D-45). */
 function Groups({ site, subject }: { site: Site; subject: Subject }) {
   const { t } = useTranslation()
   const session = useSession()
@@ -286,7 +286,7 @@ function Groups({ site, subject }: { site: Site; subject: Subject }) {
         <ul className="space-y-2" aria-label={t('groups.ofPersonLabel', { name: subjectName(subject) })}>
           {groups.data.map((group) => (
             <li key={group.unitId} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
-              <Link to={`/propiedades/${site.id}/grupos?grupo=${group.unitId}`} className="font-medium text-primary underline-offset-4 hover:underline">
+              <Link to={`/propiedades/${site.id}/ocupaciones?ocupacion=${group.unitId}`} className="font-medium text-primary underline-offset-4 hover:underline">
                 {group.name}
               </Link>
               <Badge variant={group.role === 'member' ? 'secondary' : 'info'}>{t(`groups.roles.${group.role}`)}</Badge>

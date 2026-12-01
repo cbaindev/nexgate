@@ -1,7 +1,7 @@
 # admin-shell Specification
 
 ## Purpose
-Aplicación web progresiva de Nexgate: sesión con cookie httpOnly, organización activa, navegación por permisos, cliente generado del contrato, presentación de errores, interfaz en español, sistema de diseño y tema, selector de propiedad por permiso y las pantallas de propiedades, de espacios y puertas, de accesos (personas, credenciales, permisos, horarios y prueba de acceso), de dispositivos (con el código de reclamo) y de eventos.
+Aplicación web progresiva de Nexgate: sesión con cookie httpOnly, organización activa, navegación por permisos, cliente generado del contrato, presentación de errores, interfaz en español, sistema de diseño y tema, selector de propiedad por permiso y las pantallas de propiedades, de espacios y puertas, de ocupaciones, de reservas, de permisos (personas, métodos de ingreso, permisos, horarios y prueba de acceso), de dispositivos (con el código de reclamo) y de eventos.
 
 ## Requirements
 
@@ -632,3 +632,22 @@ The web application SHALL show, in the detail of a common space, whether it requ
 #### Scenario: Mark a space as requiring reservation
 - **WHEN** an administrator marks the party room as requiring reservation only for guests
 - **THEN** the detail of the space shows it and the space appears in the reservations section
+
+### Requirement: Occupancy and permissions naming
+The web application SHALL call a group "ocupación" and its link to a space "espacio ocupado" in every text, SHALL call the access section "Permisos", SHALL serve them at `ocupaciones` and `permisos` inside a site, SHALL redirect the old addresses keeping the query, and SHALL NOT show the word "grupo". Identifiers of the API SHALL NOT change.
+
+#### Scenario: Section names
+- **WHEN** an administrator looks at the sections of a site
+- **THEN** they are called "Ocupaciones" and "Permisos" and open the addresses ending in `ocupaciones` and `permisos`
+
+#### Scenario: Old addresses
+- **WHEN** a user opens a saved address of a site ending in `grupos?grupo=X` or in `accesos`
+- **THEN** the application shows the occupancies section with the occupancy X chosen, or the permissions section
+
+#### Scenario: Grant origin
+- **WHEN** an administrator looks at a grant given by an occupancy
+- **THEN** its origin reads "Por la ocupación"
+
+#### Scenario: Catalog without the old name
+- **WHEN** the verification of the web application runs
+- **THEN** it fails if a text of the Spanish catalog contains the word "grupo"

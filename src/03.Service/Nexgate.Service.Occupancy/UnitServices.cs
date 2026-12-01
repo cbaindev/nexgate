@@ -38,7 +38,7 @@ internal sealed class UnitService(
 
         if (!UnitNames.TryParseKind(input.Kind, out var kind))
         {
-            return Invalid<UnitDto>("Kind", "Tipo de grupo inválido: household u office.");
+            return Invalid<UnitDto>("Kind", "Tipo de ocupación inválido: household u office.");
         }
 
         if (!await SubjectOfSiteAsync(input.HolderSubjectId, siteId, cancellationToken))
@@ -74,7 +74,7 @@ internal sealed class UnitService(
 
         if (!UnitNames.TryParseKind(update.Kind, out var kind))
         {
-            return Invalid<UnitDto>("Kind", "Tipo de grupo inválido: household u office.");
+            return Invalid<UnitDto>("Kind", "Tipo de ocupación inválido: household u office.");
         }
 
         try
@@ -105,7 +105,7 @@ internal sealed class UnitService(
             || await reservations.UnitHasReservationsAsync(id, cancellationToken))
         {
             return OccupancyResult<Guid>.Fail(new OccupancyError(OccupancyErrorKind.Conflict, null,
-                "El grupo tiene integrantes, espacios o delegaciones: quitalos antes de eliminarlo.", UnitErrorCodes.UnitInUse));
+                "La ocupación tiene integrantes, espacios ocupados o delegaciones: quitalos antes de eliminarla.", UnitErrorCodes.UnitInUse));
         }
 
         var siteId = unit.SiteId;
@@ -245,10 +245,10 @@ internal sealed class UnitService(
             case UnitSaveOutcome.NameConflict:
                 return NameConflict();
             case UnitSaveOutcome.MembershipConflict:
-                return OccupancyResult<UnitDto>.Fail(new OccupancyError(OccupancyErrorKind.Conflict, null, "La persona ya integra el grupo.",
+                return OccupancyResult<UnitDto>.Fail(new OccupancyError(OccupancyErrorKind.Conflict, null, "La persona ya integra la ocupación.",
                     UnitErrorCodes.MembershipConflict));
             case UnitSaveOutcome.OccupancyConflict:
-                return OccupancyResult<UnitDto>.Fail(new OccupancyError(OccupancyErrorKind.Conflict, null, "El grupo ya ocupa ese espacio.",
+                return OccupancyResult<UnitDto>.Fail(new OccupancyError(OccupancyErrorKind.Conflict, null, "La ocupación ya ocupa ese espacio.",
                     UnitErrorCodes.OccupancyConflict));
         }
 
@@ -290,7 +290,7 @@ internal sealed class UnitService(
         OccupancyResult<T>.Fail(new OccupancyError(OccupancyErrorKind.Validation, field, message));
 
     private static OccupancyResult<UnitDto> NameConflict() =>
-        OccupancyResult<UnitDto>.Fail(new OccupancyError(OccupancyErrorKind.Conflict, "Name", "Ya hay un grupo con ese nombre en la propiedad.",
+        OccupancyResult<UnitDto>.Fail(new OccupancyError(OccupancyErrorKind.Conflict, "Name", "Ya hay una ocupación con ese nombre en la propiedad.",
             UnitErrorCodes.NameConflict));
 }
 

@@ -71,6 +71,13 @@ describe('Catálogo de textos', () => {
 
     expect(texts(es).filter((text) => /\bsitios?\b/i.test(text))).toEqual([])
   })
+
+  it('no usa el nombre viejo "grupo" (D-45)', () => {
+    const texts = (node: unknown): string[] =>
+      typeof node === 'string' ? [node] : Object.values(node as Record<string, unknown>).flatMap(texts)
+
+    expect(texts(es).filter((text) => /\bgrupos?\b/i.test(text))).toEqual([])
+  })
 })
 
 describe('Traductor de errores', () => {

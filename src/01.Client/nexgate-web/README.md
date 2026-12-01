@@ -31,8 +31,8 @@ SPA progresiva (PWA) de Nexgate (D-29): una sola aplicación web, instalable, co
 - **Navegación por propiedad** (cambio `add-property-navigation`, D-39):
   - Dos tablas en `src/app/sections.ts`:
     - `sections`, de la organización: inicio, propiedades, miembros y plataforma;
-    - `propertySections`, de cada propiedad: espacios, accesos, dispositivos y eventos, en `/propiedades/{id}/<sección>`.
-  - `allowsInSite` decide si una sección de la propiedad se ve. Accesos, dispositivos y eventos exigen el permiso sobre la propiedad entera; espacios acepta también un alcance de espacio. La misma regla arma la barra, la entrada a `/propiedades/{id}` y la página "sin permiso".
+    - `propertySections`, de cada propiedad: espacios, ocupaciones, reservas, permisos, dispositivos y eventos, en `/propiedades/{id}/<sección>`. Una sección que cambió de nombre declara `renamedFrom` y su dirección vieja redirige (D-45).
+  - `allowsInSite` decide si una sección de la propiedad se ve. Ocupaciones, reservas, permisos, dispositivos y eventos exigen el permiso sobre la propiedad entera; espacios acepta también un alcance de espacio. La misma regla arma la barra, la entrada a `/propiedades/{id}` y la página "sin permiso".
   - `src/components/property` tiene:
     - `PropertyLayout`, que resuelve la propiedad de la ruta (o muestra "no disponible" sin pedir datos);
     - `useCurrentSite()`, para las pantallas;
@@ -45,14 +45,14 @@ SPA progresiva (PWA) de Nexgate (D-29): una sola aplicación web, instalable, co
   - Lo que se elige dentro de una sección sigue en la consulta: `?espacio=`, `?vista=`, `?sujeto=`, `?dispositivo=` y los filtros de eventos.
   - Las direcciones viejas (`/espacios?propiedad=X`) redirigen.
 - **Hora de la propiedad** (`src/lib/zoned-time.ts`): las fechas y horas se cargan y se muestran en la zona horaria de la propiedad, no en la del navegador (`toSiteInstant`, `toSiteLocal` y `formatSiteDateTime`, solo con `Intl`). Las pruebas corren con `TZ=Asia/Tokyo` para que nada dependa de la zona del proceso.
-- **Grupos** (cambio `add-occupancy-model`, D-41 y D-42; `src/features/groups`):
-  - Es una sección de la propiedad en `/propiedades/{id}/grupos?grupo=`, visible con `access.read` sobre la propiedad entera.
-  - Lista los grupos y muestra el detalle en pestañas: integrantes (con roles, pasar la titularidad y quitar), espacios ocupados, delegaciones y permisos de todo el grupo, con su origen.
+- **Ocupaciones** (cambio `add-occupancy-model`, D-42 y D-45; `src/features/groups`):
+  - Es una sección de la propiedad en `/propiedades/{id}/ocupaciones?ocupacion=` (las direcciones viejas con `grupos?grupo=` redirigen), visible con `access.read` sobre la propiedad entera.
+  - Lista las ocupaciones y muestra el detalle en pestañas: integrantes (con roles, pasar la titularidad y quitar), espacios ocupados, delegaciones y permisos de toda la ocupación, con su origen.
   - Los textos dicen "hogar" o "equipo" según el tipo.
-  - La ficha de la persona lista sus grupos con el rol.
+  - La ficha de la persona lista sus ocupaciones con el rol.
 - **Reservas** (cambio `add-common-space-reservations`, D-43 y D-44; `src/features/reservations`):
   - Es una sección de la propiedad en `/propiedades/{id}/reservas`, visible con `access.read` sobre la propiedad entera.
-  - Muestra la agenda de los próximos 30 días por día, con filtro por espacio. Con `access.manage` se pide una reserva a nombre de un grupo, se aprueba, se rechaza con motivo, se cancela y se suman o quitan autorizados.
+  - Muestra la agenda de los próximos 30 días por día, con filtro por espacio. Con `access.manage` se pide una reserva a nombre de una ocupación, se aprueba, se rechaza con motivo, se cancela y se suman o quitan autorizados.
   - En el detalle de un espacio común se configura si requiere reserva y a quién da acceso.
 - **Métodos de ingreso** (cambio `add-entry-methods`, D-40):
   - En la interfaz, las credenciales se llaman "métodos de ingreso".
@@ -73,7 +73,7 @@ SPA progresiva (PWA) de Nexgate (D-29): una sola aplicación web, instalable, co
   - La lista se actualiza sola cada 15 s mientras la pestaña está visible, el rango no tiene fin y no está en pausa.
   - La actualización pide solo la primera página, en una consulta aparte, y suma arriba lo nuevo.
   - Los filtros van en la dirección (`?puerta=`, `?persona=`, `?desde=` y `?hasta=`).
-- **Carga por sección**: espacios, accesos, dispositivos y eventos se cargan con `lazy` al abrirlos, así el inicio no crece con cada pantalla. El service worker igual precarga todos los fragmentos.
+- **Carga por sección**: espacios, ocupaciones, reservas, permisos, dispositivos y eventos se cargan con `lazy` al abrirlos, así el inicio no crece con cada pantalla. El service worker igual precarga todos los fragmentos.
 - **Permisos con alcance:**
   - `hasPermissionOnSite` y `hasPermissionOnSpace` en `session.ts` deciden qué acciones se muestran.
   - Un permiso con alcance de un espacio alcanza a ese espacio y a todo lo que tiene adentro; las puertas se manejan con permiso sobre el espacio al que dan.

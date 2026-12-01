@@ -1,7 +1,7 @@
 # reservations Specification
 
 ## Purpose
-Reservas de espacios comunes (D-43 y D-44): un integrante de un grupo pide un espacio que requiere reserva para una franja, el administrador la aprueba o la rechaza, y solo una reserva aprobada da acceso al espacio durante su franja, a sus autorizados y, según el alcance del espacio, al grupo.
+Reservas de espacios comunes (D-43 y D-44): un integrante de una ocupación pide un espacio que requiere reserva para una franja, el administrador la aprueba o la rechaza, y solo una reserva aprobada da acceso al espacio durante su franja, a sus autorizados y, según el alcance del espacio, a la ocupación.
 
 ## Requirements
 

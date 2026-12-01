@@ -124,7 +124,7 @@ public interface ISubjectUsage
     Task<bool> IsUsedAsync(Guid subjectId, CancellationToken cancellationToken);
 }
 
-// --- Grupos (add-occupancy-model, D-41 y D-42). En el código es "Unit"; en la interfaz, "Grupo". ---
+// --- Ocupaciones (add-occupancy-model, D-41, D-42 y D-45). En el código es "Unit"; en la interfaz, "Ocupación". ---
 
 /// <summary>Valores públicos del tipo de grupo: vivienda (la familia) u oficina (el equipo).</summary>
 public static class UnitKindNames

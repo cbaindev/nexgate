@@ -181,7 +181,7 @@ public sealed class Delegation
 public sealed record UnitAccess(Guid SubjectId, Guid SpaceId, DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil);
 
 /// <summary>
-/// Grupo (la Unidad de D-06; en la interfaz "Grupo", D-41): en una vivienda, la familia; en una oficina, el equipo. Tiene
+/// Ocupación (la Unidad de D-06; en la interfaz "Ocupación", D-45): en una vivienda, la familia; en una oficina, el equipo. Tiene
 /// exactamente un titular y como mucho un co-titular (D-42). Titular y co-titular ven los permisos de todo el grupo y,
 /// junto con los delegados vigentes, los gestionan. Los sujetos y los espacios son de la misma propiedad (lo verifica el
 /// servicio, que conoce los demás módulos).
@@ -249,12 +249,12 @@ public sealed class Unit
 
         if (_members.Any(m => m.SubjectId == subjectId))
         {
-            throw new UnitConflictException(UnitErrorCodes.MembershipConflict, "La persona ya integra el grupo.");
+            throw new UnitConflictException(UnitErrorCodes.MembershipConflict, "La persona ya integra la ocupación.");
         }
 
         if (role == MembershipRole.CoHolder && CoHolder is not null)
         {
-            throw new UnitConflictException(UnitErrorCodes.CoHolderTaken, "El grupo ya tiene co-titular.");
+            throw new UnitConflictException(UnitErrorCodes.CoHolderTaken, "La ocupación ya tiene co-titular.");
         }
 
         var membership = Membership.Create(Id, subjectId, role, from, until, now);
@@ -273,7 +273,7 @@ public sealed class Unit
 
         if (role == MembershipRole.CoHolder && CoHolder is { } current && current.Id != membershipId)
         {
-            throw new UnitConflictException(UnitErrorCodes.CoHolderTaken, "El grupo ya tiene co-titular.");
+            throw new UnitConflictException(UnitErrorCodes.CoHolderTaken, "La ocupación ya tiene co-titular.");
         }
 
         membership.Role = role;
@@ -321,7 +321,7 @@ public sealed class Unit
     {
         if (_occupancies.Any(o => o.SpaceId == spaceId))
         {
-            throw new UnitConflictException(UnitErrorCodes.OccupancyConflict, "El grupo ya ocupa ese espacio.");
+            throw new UnitConflictException(UnitErrorCodes.OccupancyConflict, "La ocupación ya ocupa ese espacio.");
         }
 
         var occupancy = UnitOccupancy.Create(Id, spaceId, from, until, now);
@@ -344,14 +344,14 @@ public sealed class Unit
     {
         if (!_members.Any(m => m.SubjectId == grantedBy && m.Role is MembershipRole.Holder or MembershipRole.CoHolder))
         {
-            throw new DomainValidationException("GrantedBy", "Solo el titular o el co-titular delegan la gestión del grupo.");
+            throw new DomainValidationException("GrantedBy", "Solo el titular o el co-titular delegan la gestión de la ocupación.");
         }
 
         var delegate_ = _members.SingleOrDefault(m => m.SubjectId == subjectId)
-            ?? throw new DomainValidationException("SubjectId", "Solo se delega en un integrante del grupo.");
+            ?? throw new DomainValidationException("SubjectId", "Solo se delega en un integrante de la ocupación.");
         if (delegate_.Role != MembershipRole.Member)
         {
-            throw new DomainValidationException("SubjectId", "El titular y el co-titular ya gestionan el grupo.");
+            throw new DomainValidationException("SubjectId", "El titular y el co-titular ya gestionan la ocupación.");
         }
 
         var delegation = Delegation.Create(Id, subjectId, grantedBy, from, until, now);
@@ -398,4 +398,4 @@ public sealed class UnitConflictException(string code, string message) : Excepti
 }
 
 /// <summary>El integrante, la ocupación o la delegación no existe en el grupo.</summary>
-public sealed class UnitNotFoundException() : Exception("No existe en el grupo.");
+public sealed class UnitNotFoundException() : Exception("No existe en la ocupación.");

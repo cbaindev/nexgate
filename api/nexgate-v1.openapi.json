@@ -1885,7 +1885,7 @@
         "tags": [
           "Groups"
         ],
-        "summary": "Obtener un grupo",
+        "summary": "Obtener una ocupación",
         "operationId": "getGroup",
         "parameters": [
           {
@@ -1960,7 +1960,7 @@
         "tags": [
           "Groups"
         ],
-        "summary": "Cambiar el nombre o el tipo de un grupo",
+        "summary": "Cambiar el nombre o el tipo de una ocupación",
         "operationId": "updateGroup",
         "parameters": [
           {
@@ -2065,8 +2065,8 @@
         "tags": [
           "Groups"
         ],
-        "summary": "Eliminar un grupo",
-        "description": "Solo un grupo que no tiene integrantes aparte del titular, espacios ni delegaciones (409 unit_in_use).",
+        "summary": "Eliminar una ocupación",
+        "description": "Solo una ocupación que no tiene integrantes aparte del titular, espacios ocupados ni delegaciones (409 unit_in_use).",
         "operationId": "deleteGroup",
         "parameters": [
           {
@@ -2146,8 +2146,8 @@
         "tags": [
           "Groups"
         ],
-        "summary": "Delegar la gestión del grupo",
-        "description": "El titular o el co-titular (grantedBy) delegan la gestión de los permisos del grupo en un integrante, con vigencia opcional (D-42). Los delegados gestionan, pero no ven los permisos de todo el grupo.",
+        "summary": "Delegar la gestión de la ocupación",
+        "description": "El titular o el co-titular (grantedBy) delegan la gestión de los permisos de la ocupación en un integrante, con vigencia opcional (D-42). Los delegados gestionan, pero no ven los permisos de toda la ocupación.",
         "operationId": "addGroupDelegation",
         "parameters": [
           {
@@ -2330,7 +2330,7 @@
         "tags": [
           "Groups"
         ],
-        "summary": "Permisos de todo el grupo",
+        "summary": "Permisos de toda la ocupación",
         "description": "Los otorgamientos de todos los integrantes, manuales y de origen occupancy, cada uno con su integrante.",
         "operationId": "listGroupGrants",
         "parameters": [
@@ -2497,8 +2497,8 @@
         "tags": [
           "Groups"
         ],
-        "summary": "Quién gestiona el grupo",
-        "description": "Gestionan el titular, el co-titular y los delegados vigentes; ven los permisos de todo el grupo solo el titular y el co-titular (D-42).",
+        "summary": "Quién gestiona la ocupación",
+        "description": "Gestionan el titular, el co-titular y los delegados vigentes; ven los permisos de toda la ocupación solo el titular y el co-titular (D-42).",
         "operationId": "getGroupManagers",
         "parameters": [
           {
@@ -2576,7 +2576,7 @@
           "Groups"
         ],
         "summary": "Sumar un integrante",
-        "description": "Integrante o co-titular (uno solo por grupo, 409 co_holder_taken), con vigencia opcional. Recibe el acceso a los espacios que ocupa el grupo.",
+        "description": "Integrante o co-titular (uno solo por ocupación, 409 co_holder_taken), con vigencia opcional. Recibe el acceso a los espacios ocupados.",
         "operationId": "addGroupMember",
         "parameters": [
           {
@@ -2684,7 +2684,7 @@
           "Groups"
         ],
         "summary": "Quitar un integrante",
-        "description": "Pierde el acceso que le daba el grupo. Al titular no se lo quita: antes se pasa la titularidad (409 holder_required).",
+        "description": "Pierde el acceso que le daba la ocupación. Al titular no se lo quita: antes se pasa la titularidad (409 holder_required).",
         "operationId": "removeGroupMember",
         "parameters": [
           {
@@ -6169,8 +6169,8 @@
         "tags": [
           "Groups"
         ],
-        "summary": "Listar los grupos de una propiedad",
-        "description": "Cada grupo con sus integrantes, espacios ocupados y delegaciones, ordenados por nombre.",
+        "summary": "Listar las ocupaciones de una propiedad",
+        "description": "Cada ocupación con sus integrantes, espacios ocupados y delegaciones, ordenadas por nombre.",
         "operationId": "listGroups",
         "parameters": [
           {
@@ -6248,7 +6248,7 @@
         "tags": [
           "Groups"
         ],
-        "summary": "Crear un grupo",
+        "summary": "Crear una ocupación",
         "description": "Vivienda (la familia) u oficina (el equipo), con su titular, que tiene que ser una persona de la propiedad.",
         "operationId": "createGroup",
         "parameters": [
@@ -6460,7 +6460,7 @@
           "Reservations"
         ],
         "summary": "Pedir una reserva",
-        "description": "Para un espacio común que requiere reserva, a nombre de un grupo y de un integrante vigente, por hasta 24 horas. Queda pendiente hasta que el administrador la apruebe.",
+        "description": "Para un espacio común que requiere reserva, a nombre de una ocupación y de un integrante vigente, por hasta 24 horas. Queda pendiente hasta que el administrador la apruebe.",
         "operationId": "createReservation",
         "parameters": [
           {
@@ -7995,8 +7995,8 @@
         "tags": [
           "Groups"
         ],
-        "summary": "Grupos de una persona",
-        "description": "Los grupos que integra, con su rol en cada uno.",
+        "summary": "Ocupaciones de una persona",
+        "description": "Las ocupaciones que integra, con su rol en cada una.",
         "operationId": "listSubjectGroups",
         "parameters": [
           {

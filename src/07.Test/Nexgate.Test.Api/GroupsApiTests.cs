@@ -205,7 +205,7 @@ public class GroupsApiTests
         var occupiedGroup = await admin.DeleteAsync($"/api/v1/groups/{group}");
 
         Assert.All([subject, space, site, occupiedGroup], r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode));
-        Assert.Contains("grupos", (await Json(site)).GetProperty("title").GetString());
+        Assert.Contains("ocupaciones", (await Json(site)).GetProperty("title").GetString());
     }
 
     [Fact]

@@ -27,7 +27,7 @@ public sealed class GroupAccessRepair(IServiceProvider services, ILogger<GroupAc
             groups += await scope.ServiceProvider.GetRequiredService<IUnitService>().RepublishAccessAsync(cancellationToken);
         }
 
-        logger.LogInformation("Permisos de grupos: {Organizations} organizaciones, {Groups} grupos al día", organizations.Count, groups);
+        logger.LogInformation("Permisos de ocupaciones: {Organizations} organizaciones, {Groups} ocupaciones al día", organizations.Count, groups);
         return groups;
     }
 }

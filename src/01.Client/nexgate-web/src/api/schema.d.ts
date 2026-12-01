@@ -361,14 +361,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Obtener un grupo */
+        /** Obtener una ocupación */
         get: operations["getGroup"];
-        /** Cambiar el nombre o el tipo de un grupo */
+        /** Cambiar el nombre o el tipo de una ocupación */
         put: operations["updateGroup"];
         post?: never;
         /**
-         * Eliminar un grupo
-         * @description Solo un grupo que no tiene integrantes aparte del titular, espacios ni delegaciones (409 unit_in_use).
+         * Eliminar una ocupación
+         * @description Solo una ocupación que no tiene integrantes aparte del titular, espacios ocupados ni delegaciones (409 unit_in_use).
          */
         delete: operations["deleteGroup"];
         options?: never;
@@ -386,8 +386,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Delegar la gestión del grupo
-         * @description El titular o el co-titular (grantedBy) delegan la gestión de los permisos del grupo en un integrante, con vigencia opcional (D-42). Los delegados gestionan, pero no ven los permisos de todo el grupo.
+         * Delegar la gestión de la ocupación
+         * @description El titular o el co-titular (grantedBy) delegan la gestión de los permisos de la ocupación en un integrante, con vigencia opcional (D-42). Los delegados gestionan, pero no ven los permisos de toda la ocupación.
          */
         post: operations["addGroupDelegation"];
         delete?: never;
@@ -421,7 +421,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Permisos de todo el grupo
+         * Permisos de toda la ocupación
          * @description Los otorgamientos de todos los integrantes, manuales y de origen occupancy, cada uno con su integrante.
          */
         get: operations["listGroupGrants"];
@@ -461,8 +461,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Quién gestiona el grupo
-         * @description Gestionan el titular, el co-titular y los delegados vigentes; ven los permisos de todo el grupo solo el titular y el co-titular (D-42).
+         * Quién gestiona la ocupación
+         * @description Gestionan el titular, el co-titular y los delegados vigentes; ven los permisos de toda la ocupación solo el titular y el co-titular (D-42).
          */
         get: operations["getGroupManagers"];
         put?: never;
@@ -484,7 +484,7 @@ export interface paths {
         put?: never;
         /**
          * Sumar un integrante
-         * @description Integrante o co-titular (uno solo por grupo, 409 co_holder_taken), con vigencia opcional. Recibe el acceso a los espacios que ocupa el grupo.
+         * @description Integrante o co-titular (uno solo por ocupación, 409 co_holder_taken), con vigencia opcional. Recibe el acceso a los espacios ocupados.
          */
         post: operations["addGroupMember"];
         delete?: never;
@@ -505,7 +505,7 @@ export interface paths {
         post?: never;
         /**
          * Quitar un integrante
-         * @description Pierde el acceso que le daba el grupo. Al titular no se lo quita: antes se pasa la titularidad (409 holder_required).
+         * @description Pierde el acceso que le daba la ocupación. Al titular no se lo quita: antes se pasa la titularidad (409 holder_required).
          */
         delete: operations["removeGroupMember"];
         options?: never;
@@ -1116,13 +1116,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar los grupos de una propiedad
-         * @description Cada grupo con sus integrantes, espacios ocupados y delegaciones, ordenados por nombre.
+         * Listar las ocupaciones de una propiedad
+         * @description Cada ocupación con sus integrantes, espacios ocupados y delegaciones, ordenadas por nombre.
          */
         get: operations["listGroups"];
         put?: never;
         /**
-         * Crear un grupo
+         * Crear una ocupación
          * @description Vivienda (la familia) u oficina (el equipo), con su titular, que tiene que ser una persona de la propiedad.
          */
         post: operations["createGroup"];
@@ -1147,7 +1147,7 @@ export interface paths {
         put?: never;
         /**
          * Pedir una reserva
-         * @description Para un espacio común que requiere reserva, a nombre de un grupo y de un integrante vigente, por hasta 24 horas. Queda pendiente hasta que el administrador la apruebe.
+         * @description Para un espacio común que requiere reserva, a nombre de una ocupación y de un integrante vigente, por hasta 24 horas. Queda pendiente hasta que el administrador la apruebe.
          */
         post: operations["createReservation"];
         delete?: never;
@@ -1350,8 +1350,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Grupos de una persona
-         * @description Los grupos que integra, con su rol en cada uno.
+         * Ocupaciones de una persona
+         * @description Las ocupaciones que integra, con su rol en cada una.
          */
         get: operations["listSubjectGroups"];
         put?: never;

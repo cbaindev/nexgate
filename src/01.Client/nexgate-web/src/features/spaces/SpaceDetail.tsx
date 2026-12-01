@@ -143,7 +143,7 @@ type ReservationChoice = 'none' | 'guests' | 'everyone'
 
 /**
  * Si el espacio común requiere reserva y a quién da acceso la reserva (add-common-space-reservations, D-43): solo a sus
- * autorizados o también a los integrantes del grupo que reserva.
+ * autorizados o también a los integrantes de la ocupación que reserva.
  */
 function ReservationSettings({ site, space, canManage }: { site: Site; space: Space; canManage: boolean }) {
   const { t } = useTranslation()

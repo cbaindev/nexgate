@@ -188,6 +188,18 @@ public partial class OpenApiContractTests
     [System.Text.RegularExpressions.GeneratedRegex(@"\bsitios?\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
     private static partial System.Text.RegularExpressions.Regex OldSiteName();
 
+    /// <summary>Para las personas el grupo se llama "ocupación" (D-45): ningún texto del contrato usa el nombre viejo.</summary>
+    [Fact]
+    public async Task Texts_do_not_use_the_old_group_name()
+    {
+        var document = JsonNode.Parse(await GenerateAsync())!;
+
+        Assert.DoesNotContain(Texts(document), text => OldGroupName().IsMatch(text));
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\bgrupos?\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex OldGroupName();
+
     [Theory]
     [InlineData("/api/v1/auth/token", "post", false)]
     [InlineData("/api/v1/auth/refresh", "post", false)]

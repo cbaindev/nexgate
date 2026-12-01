@@ -37,7 +37,7 @@ const subjectButton = async (alias: string) =>
 const form = (name: string) => screen.getByRole('form', { name })
 const setValue = (element: HTMLElement, value: string) => fireEvent.change(element, { target: { value } })
 
-describe('Accesos por propiedad', () => {
+describe('Permisos por propiedad', () => {
   it('se ven en la propiedad que el permiso cubre entera y no en la que alcanza solo un espacio', async () => {
     signedInAs('guard')
     const { site } = building()
@@ -47,11 +47,11 @@ describe('Accesos por propiedad', () => {
       { name: 'sites.read', organization: true, siteIds: [], spaces: [] },
       { name: 'access.read', organization: false, siteIds: [site.id], spaces: [{ siteId: other.id, spaceId: lot.id }] },
     ]
-    const first = renderApp(`/propiedades/${site.id}/accesos`)
+    const first = renderApp(`/propiedades/${site.id}/permisos`)
     expect(await subjectButton('Gómez, Laura')).toBeInTheDocument()
     first.unmount()
 
-    renderApp(`/propiedades/${other.id}/accesos`)
+    renderApp(`/propiedades/${other.id}/permisos`)
     expect(await screen.findByText('No tenés permiso para ver esta sección.')).toBeInTheDocument()
     expect(fake.requests.some((r) => r.includes(other.id))).toBe(false)
   })
@@ -63,7 +63,7 @@ describe('Personas', () => {
     const { site } = building()
     fake.addSubject(site.id, 'Proveedor de limpieza', 'anonymous')
     fake.addSubject(site.id, '', 'person', personRecord({ lastNames: 'Álvarez', firstNames: 'Ana', documentType: 'passport', documentNumber: 'AAB123456', issuingCountry: 'UY' }))
-    const { user } = renderApp(`/propiedades/${site.id}/accesos`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos`)
 
     const list = await screen.findByRole('list', { name: 'Personas de la propiedad' })
     await within(list).findByRole('button', { name: /Gómez, Laura/ })
@@ -86,7 +86,7 @@ describe('Personas', () => {
     fake.addCredential(owner.id, 'pin', '9999', '2020-01-01T00:00:00Z', '2021-01-01T00:00:00Z')
     fake.addCredential(owner.id, 'rf', 'AB12', '2099-01-01T03:00:00Z', null)
     fake.addGrant(owner, hall, { remainingUses: 3, validUntil: '2099-12-31T03:00:00Z' })
-    renderApp(`/propiedades/${site.id}/accesos?sujeto=${owner.id}`)
+    renderApp(`/propiedades/${site.id}/permisos?sujeto=${owner.id}`)
 
     const credentials = await screen.findByRole('list', { name: 'Métodos de ingreso de Gómez, Laura' })
     const items = within(credentials).getAllByRole('listitem')
@@ -110,7 +110,7 @@ describe('Personas', () => {
   it('una persona con credenciales o permisos no se elimina y el mensaje del servidor queda en el diálogo', async () => {
     signedInAs('administrator')
     const { site, owner } = building()
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?sujeto=${owner.id}`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?sujeto=${owner.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Eliminar Gómez, Laura' }))
     const dialog = screen.getByRole('alertdialog')
@@ -123,7 +123,7 @@ describe('Personas', () => {
   it('el guardia ve personas, credenciales, permisos y horarios sin acciones', async () => {
     signedInAs('guard')
     const { site, owner } = building()
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?sujeto=${owner.id}`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?sujeto=${owner.id}`)
 
     expect(await screen.findByRole('list', { name: 'Permisos de Gómez, Laura' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Nueva persona' })).not.toBeInTheDocument()
@@ -144,7 +144,7 @@ describe('Credenciales', () => {
   it('al registrar una tarjeta el valor no queda en la pantalla, la dirección ni el navegador', async () => {
     signedInAs('administrator')
     const { site, owner } = building()
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?sujeto=${owner.id}`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?sujeto=${owner.id}`)
     const credentials = await screen.findByRole('heading', { name: 'Métodos de ingreso' })
 
     await user.click(within(credentials.closest('section')!).getByRole('button', { name: 'Agregar' }))
@@ -165,7 +165,7 @@ describe('Credenciales', () => {
   it('el PIN se oculta mientras se escribe', async () => {
     signedInAs('administrator')
     const { site, owner } = building()
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?sujeto=${owner.id}`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?sujeto=${owner.id}`)
     const credentials = await screen.findByRole('heading', { name: 'Métodos de ingreso' })
 
     await user.click(within(credentials.closest('section')!).getByRole('button', { name: 'Agregar' }))
@@ -179,7 +179,7 @@ describe('Credenciales', () => {
   it('una credencial repetida en la propiedad muestra el mensaje del servidor y no se crea', async () => {
     signedInAs('administrator')
     const { site, owner } = building()
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?sujeto=${owner.id}`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?sujeto=${owner.id}`)
     const credentials = await screen.findByRole('heading', { name: 'Métodos de ingreso' })
 
     await user.click(within(credentials.closest('section')!).getByRole('button', { name: 'Agregar' }))
@@ -194,7 +194,7 @@ describe('Credenciales', () => {
   it('cambiar la vigencia la guarda en la hora de la propiedad', async () => {
     signedInAs('administrator')
     const { site, owner, card } = building()
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?sujeto=${owner.id}`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?sujeto=${owner.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Cambiar la vigencia de Tarjeta' }))
     const credential = form('Cambiar vigencia')
@@ -209,7 +209,7 @@ describe('Credenciales', () => {
 
 describe('Permisos', () => {
   async function openGrantForm(user: ReturnType<typeof renderApp>['user']) {
-    const grants = await screen.findByRole('heading', { name: 'Permisos' })
+    const grants = await screen.findByRole('heading', { level: 3, name: 'Permisos' })
     await user.click(within(grants.closest('section')!).getByRole('button', { name: 'Agregar' }))
     return form('Nuevo permiso')
   }
@@ -218,7 +218,7 @@ describe('Permisos', () => {
     signedInAs('administrator')
     const { site, unit5b, office } = building()
     const tenant = fake.addSubject(site.id, 'Inquilina 5B')
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?sujeto=${tenant.id}`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?sujeto=${tenant.id}`)
     expect(await screen.findByText('No tiene permisos.')).toBeInTheDocument()
 
     const grant = await openGrantForm(user)
@@ -236,7 +236,7 @@ describe('Permisos', () => {
   it('la vigencia se carga y se muestra en la hora de la propiedad, sin importar la del navegador', async () => {
     signedInAs('administrator')
     const { site, owner, hall } = building()
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?sujeto=${owner.id}`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?sujeto=${owner.id}`)
 
     const grant = await openGrantForm(user)
     await waitFor(() => expect(within(grant).getAllByRole('option').length).toBeGreaterThan(3))
@@ -252,7 +252,7 @@ describe('Permisos', () => {
   it('una denegación no ofrece máximo de usos y se marca como que gana sobre cualquier permiso', async () => {
     signedInAs('administrator')
     const { site, owner, gate } = building()
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?sujeto=${owner.id}`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?sujeto=${owner.id}`)
 
     const grant = await openGrantForm(user)
     expect(within(grant).getByLabelText('Máximo de usos')).toBeInTheDocument()
@@ -272,7 +272,7 @@ describe('Permisos', () => {
   it('sin destino no se envía', async () => {
     signedInAs('administrator')
     const { site, owner } = building()
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?sujeto=${owner.id}`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?sujeto=${owner.id}`)
 
     const grant = await openGrantForm(user)
     await user.click(within(grant).getByRole('button', { name: 'Guardar' }))
@@ -294,7 +294,7 @@ describe('Horarios', () => {
   it('crea un horario con dos ventanas y lo muestra en palabras', async () => {
     signedInAs('administrator')
     const { site } = building()
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?vista=horarios`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?vista=horarios`)
 
     await user.click(await screen.findByRole('button', { name: 'Nuevo horario' }))
     const schedule = form('Nuevo horario')
@@ -316,7 +316,7 @@ describe('Horarios', () => {
   it('"hasta el final del día" envía 24:00', async () => {
     signedInAs('administrator')
     const { site } = building()
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?vista=horarios`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?vista=horarios`)
 
     await user.click(await screen.findByRole('button', { name: 'Nuevo horario' }))
     const schedule = form('Nuevo horario')
@@ -332,7 +332,7 @@ describe('Horarios', () => {
   it('una ventana sin días o que termina antes de empezar se marca y no se envía', async () => {
     signedInAs('administrator')
     const { site } = building()
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?vista=horarios`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?vista=horarios`)
 
     await user.click(await screen.findByRole('button', { name: 'Nuevo horario' }))
     const schedule = form('Nuevo horario')
@@ -353,7 +353,7 @@ describe('Horarios', () => {
   it('un horario que usa un permiso no se elimina y el mensaje queda en el diálogo', async () => {
     signedInAs('administrator')
     const { site, office } = building()
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?vista=horarios`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?vista=horarios`)
 
     await user.click(await screen.findByRole('button', { name: 'Eliminar Lunes a viernes de 8 a 17' }))
     const dialog = screen.getByRole('alertdialog')
@@ -379,7 +379,7 @@ describe('Probar acceso', () => {
   it('la tarjeta de la titular pasaría por la puerta de 5B dentro del horario, y el valor no queda', async () => {
     signedInAs('administrator')
     const { site, door5b } = building()
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?vista=probar`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?vista=probar`)
 
     const simulation = await test(user, door5b.id, '1234', '2026-12-02T10:00')
 
@@ -394,7 +394,7 @@ describe('Probar acceso', () => {
   it('fuera del horario no pasaría, y un valor desconocido tampoco, cada uno con su razón', async () => {
     signedInAs('administrator')
     const { site, door5b } = building()
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?vista=probar`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?vista=probar`)
 
     await test(user, door5b.id, '1234', '2026-12-05T10:00')
     expect(await screen.findByRole('status')).toHaveTextContent('Ningún permiso vigente lo habilita a esa hora en esta puerta.')
@@ -412,7 +412,7 @@ describe('Probar acceso', () => {
     signedInAs('administrator')
     const { site, door5b, owner, unit5b } = building()
     fake.addGrant(owner, unit5b, { effect: 'deny' })
-    const { user } = renderApp(`/propiedades/${site.id}/accesos?vista=probar`)
+    const { user } = renderApp(`/propiedades/${site.id}/permisos?vista=probar`)
 
     await test(user, door5b.id, '1234', '2026-12-02T10:00')
 
@@ -424,7 +424,7 @@ describe('Probar acceso', () => {
   it('avisa que la prueba no es un evento', async () => {
     signedInAs('guard')
     const { site } = building()
-    renderApp(`/propiedades/${site.id}/accesos?vista=probar`)
+    renderApp(`/propiedades/${site.id}/permisos?vista=probar`)
 
     expect(await screen.findByText('La prueba no abre la puerta, no queda registrada y no consume usos.')).toBeInTheDocument()
   })

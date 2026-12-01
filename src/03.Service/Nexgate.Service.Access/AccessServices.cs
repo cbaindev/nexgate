@@ -371,7 +371,7 @@ internal sealed class GrantService(
         {
             return AccessResult<Guid>.Invalid("Origin", grant.Origin == GrantOrigin.Reservation
                 ? "El permiso lo da una reserva: se quita quitando a la persona de la reserva o cancelándola."
-                : "El permiso lo da el grupo: se quita sacando a la persona del grupo o liberando el espacio.");
+                : "El permiso lo da la ocupación: se quita sacando a la persona de la ocupación o liberando el espacio.");
         }
 
         store.Remove(grant);

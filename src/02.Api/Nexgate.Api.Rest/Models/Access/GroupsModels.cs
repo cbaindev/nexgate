@@ -11,7 +11,7 @@ public sealed record CreateGroupRequest(
     [StringLength(UnitLimits.NameMaxLength, ErrorMessage = "El nombre no puede superar 100 caracteres")]
     string? Name,
     [Required(ErrorMessage = "El tipo es obligatorio")]
-    [AllowedValues(UnitKindNames.Household, UnitKindNames.Office, ErrorMessage = "Tipo de grupo inválido: household u office")]
+    [AllowedValues(UnitKindNames.Household, UnitKindNames.Office, ErrorMessage = "Tipo de ocupación inválido: household u office")]
     string? Kind,
     [Required(ErrorMessage = "El titular es obligatorio")]
     Guid? HolderSubjectId);
@@ -21,7 +21,7 @@ public sealed record UpdateGroupRequest(
     [StringLength(UnitLimits.NameMaxLength, ErrorMessage = "El nombre no puede superar 100 caracteres")]
     string? Name,
     [Required(ErrorMessage = "El tipo es obligatorio")]
-    [AllowedValues(UnitKindNames.Household, UnitKindNames.Office, ErrorMessage = "Tipo de grupo inválido: household u office")]
+    [AllowedValues(UnitKindNames.Household, UnitKindNames.Office, ErrorMessage = "Tipo de ocupación inválido: household u office")]
     string? Kind);
 
 public sealed record AddMemberRequest(

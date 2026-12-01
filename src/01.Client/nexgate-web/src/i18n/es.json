@@ -37,7 +37,7 @@
     "home": "Inicio",
     "sites": "Propiedades",
     "spaces": "Espacios y puertas",
-    "access": "Accesos",
+    "access": "Permisos",
     "devices": "Dispositivos",
     "events": "Eventos",
     "members": "Miembros",
@@ -59,7 +59,7 @@
       "households": "Hogares y equipos, con su titular, integrantes y espacios.",
       "reservations": "Agenda de los espacios comunes que se reservan, con su aprobación."
     },
-    "households": "Grupos",
+    "households": "Ocupaciones",
     "reservations": "Reservas"
   },
   "home": {
@@ -251,25 +251,25 @@
       "choices": {
         "none": "Libre: no requiere reserva",
         "guests": "Con reserva: entran los autorizados",
-        "everyone": "Con reserva: entran el grupo y los autorizados"
+        "everyone": "Con reserva: entran la ocupación y los autorizados"
       },
       "hints": {
         "none": "Se entra con los permisos de siempre.",
-        "guests": "Solo entra quien tiene una reserva aprobada en su franja. Los integrantes de un grupo pueden tener además un permiso propio.",
-        "everyone": "Solo entra quien tiene una reserva aprobada en su franja: los integrantes del grupo que reservó y sus autorizados. No se dan permisos manuales."
+        "guests": "Solo entra quien tiene una reserva aprobada en su franja. Los integrantes de una ocupación pueden tener además un permiso propio.",
+        "everyone": "Solo entra quien tiene una reserva aprobada en su franja: los integrantes de la ocupación que reservó y sus autorizados. No se dan permisos manuales."
       }
     }
   },
   "groups": {
-    "title": "Grupos",
+    "title": "Ocupaciones",
     "description": "Hogares y equipos de la propiedad: quién vive o trabaja en cada espacio, con su titular y co-titular.",
-    "create": "Nuevo grupo",
-    "createTitle": "Nuevo grupo",
+    "create": "Nueva ocupación",
+    "createTitle": "Nueva ocupación",
     "createDescription": "Una familia en una vivienda o el equipo de una oficina. El titular tiene que ser una persona de la propiedad.",
-    "empty": "Todavía no hay grupos.",
-    "emptyDescription": "Un grupo junta a quienes viven o trabajan en un espacio: al integrarlo, cada persona entra a los espacios que ocupa el grupo.",
-    "listLabel": "Grupos de la propiedad",
-    "pick": "Elegí un grupo para ver sus integrantes, espacios y permisos.",
+    "empty": "Todavía no hay ocupaciones.",
+    "emptyDescription": "Una ocupación junta a quienes viven o trabajan en un espacio: al integrarla, cada persona entra a los espacios que ocupa.",
+    "listLabel": "Ocupaciones de la propiedad",
+    "pick": "Elegí una ocupación para ver sus integrantes, espacios y permisos.",
     "name": "Nombre",
     "nameRequired": "El nombre es obligatorio.",
     "kind": "Tipo",
@@ -284,13 +284,13 @@
     "membersCount_other": "{{count}} integrantes",
     "choosePerson": "Elegí una persona",
     "chooseSpace": "Elegí un espacio",
-    "tabsLabel": "Detalle del grupo",
+    "tabsLabel": "Detalle de la ocupación",
     "tabs": {
       "membersHousehold": "Integrantes del hogar",
       "membersOffice": "Integrantes del equipo",
       "spaces": "Espacios",
       "delegations": "Delegaciones",
-      "grants": "Permisos del grupo"
+      "grants": "Permisos"
     },
     "membersOfHousehold": "Integrantes del hogar {{name}}",
     "membersOfOffice": "Integrantes del equipo {{name}}",
@@ -306,38 +306,38 @@
     "unmakeCoHolder": "Quitar co-titular",
     "transfer": "Pasar titularidad",
     "transferTitle": "¿Pasar la titularidad a {{name}}?",
-    "transferDescription": "Pasa a ser el titular y el titular actual queda como integrante. Titular y co-titular ven y gestionan los permisos de todo el grupo.",
+    "transferDescription": "Pasa a ser el titular y el titular actual queda como integrante. Titular y co-titular ven y gestionan los permisos de toda la ocupación.",
     "remove": "Quitar",
     "removeNamed": "Quitar a {{name}}",
-    "removeTitle": "¿Quitar a {{name}} del grupo?",
-    "removeDescription": "Pierde el acceso que le daba el grupo y sus delegaciones.",
-    "spacesOf": "Espacios de {{name}}",
-    "noSpaces": "El grupo todavía no ocupa ningún espacio.",
+    "removeTitle": "¿Quitar a {{name}} de la ocupación?",
+    "removeDescription": "Pierde el acceso que le daba la ocupación y sus delegaciones.",
+    "spacesOf": "Espacios ocupados por {{name}}",
+    "noSpaces": "La ocupación todavía no tiene espacios ocupados.",
     "occupy": "Ocupar",
     "vacate": "Liberar",
-    "spacesHint": "Cada integrante entra a los espacios que ocupa el grupo, y a las puertas del camino hasta ellos.",
+    "spacesHint": "Cada integrante entra a los espacios ocupados, y a las puertas del camino hasta ellos.",
     "delegationsOf": "Delegaciones de {{name}}",
-    "delegationsHint": "El titular o el co-titular pueden delegar la gestión de los permisos del grupo en otro integrante. Quien recibe la delegación gestiona, pero no ve los permisos de todo el grupo.",
+    "delegationsHint": "El titular o el co-titular pueden delegar la gestión de los permisos de la ocupación en otro integrante. Quien recibe la delegación gestiona, pero no ve los permisos de toda la ocupación.",
     "delegateTo": "Delegar en",
     "until": "Hasta (opcional)",
     "delegate": "Delegar",
     "revoke": "Revocar",
     "inForce": "Vigente",
     "notInForce": "Sin efecto",
-    "viewersHint": "Ven los permisos de todo el grupo: {{names}}.",
-    "grantsOf": "Permisos del grupo {{name}}",
+    "viewersHint": "Ven los permisos de toda la ocupación: {{names}}.",
+    "grantsOf": "Permisos de la ocupación {{name}}",
     "noGrants": "Los integrantes todavía no tienen permisos.",
     "origins": {
-      "occupancy": "Por el grupo",
+      "occupancy": "Por la ocupación",
       "manual": "Manual",
       "reservation": "Por una reserva"
     },
-    "ofPerson": "Grupos",
-    "ofPersonLabel": "Grupos de {{name}}",
-    "noGroups": "No integra ningún grupo."
+    "ofPerson": "Ocupaciones",
+    "ofPersonLabel": "Ocupaciones de {{name}}",
+    "noGroups": "No integra ninguna ocupación."
   },
   "access": {
-    "title": "Accesos",
+    "title": "Permisos",
     "description": "Quién puede pasar por dónde y cuándo: personas, credenciales, permisos y horarios.",
     "tabs": {
       "subjects": "Personas",
@@ -741,10 +741,10 @@
   },
   "reservations": {
     "title": "Reservas",
-    "description": "Espacios comunes que se usan con reserva: la pide un integrante de un grupo y la aprueba la administración. Solo una reserva aprobada abre la puerta, durante su franja.",
+    "description": "Espacios comunes que se usan con reserva: la pide un integrante de una ocupación y la aprueba la administración. Solo una reserva aprobada abre la puerta, durante su franja.",
     "request": "Pedir reserva",
     "requestTitle": "Pedir una reserva",
-    "requestDescription": "A nombre de un grupo y de uno de sus integrantes. Queda pendiente hasta que se apruebe.",
+    "requestDescription": "A nombre de una ocupación y de uno de sus integrantes. Queda pendiente hasta que se apruebe.",
     "requestHint": "Una reserva dura como mucho 24 horas. Las horas son las de la propiedad.",
     "send": "Pedir",
     "noSpaces": "Ningún espacio común requiere reserva.",
@@ -752,8 +752,8 @@
     "space": "Espacio",
     "allSpaces": "Todos los espacios con reserva",
     "chooseSpace": "Elegí un espacio",
-    "group": "Grupo",
-    "chooseGroup": "Elegí un grupo",
+    "group": "Ocupación",
+    "chooseGroup": "Elegí una ocupación",
     "requester": "Quién la pide",
     "chooseRequester": "Elegí un integrante",
     "startsAt": "Desde",

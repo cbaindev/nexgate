@@ -135,7 +135,7 @@ internal sealed class SubjectService(
         if (await units.SubjectIsMemberAsync(id, cancellationToken))
         {
             return OccupancyResult<Guid>.Fail(new OccupancyError(OccupancyErrorKind.Conflict, null,
-                "La persona integra un grupo: quitala del grupo antes de eliminarla.", OccupancyErrorCodes.SubjectInUse));
+                "La persona integra una ocupación: quitala de la ocupación antes de eliminarla.", OccupancyErrorCodes.SubjectInUse));
         }
 
         foreach (var usage in usages)
@@ -240,7 +240,7 @@ internal sealed class OccupancySiteUsage(ISubjectStore subjects, IUnitStore unit
 
         if (await units.SiteHasUnitsAsync(siteId, cancellationToken))
         {
-            found.Add("grupos");
+            found.Add("ocupaciones");
         }
 
         return found;

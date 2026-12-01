@@ -9,7 +9,7 @@ namespace Nexgate.Api.Rest.Models.Access;
 public sealed record CreateReservationRequest(
     [Required(ErrorMessage = "El espacio es obligatorio")]
     Guid? SpaceId,
-    [Required(ErrorMessage = "El grupo es obligatorio")]
+    [Required(ErrorMessage = "La ocupación es obligatoria")]
     Guid? UnitId,
     [Required(ErrorMessage = "Quién pide la reserva es obligatorio")]
     Guid? RequestedBy,

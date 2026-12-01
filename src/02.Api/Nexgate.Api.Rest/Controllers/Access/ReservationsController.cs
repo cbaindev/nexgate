@@ -8,7 +8,7 @@ using Nexgate.Service.Occupancy.Contracts;
 namespace Nexgate.Api.Rest.Controllers.Access;
 
 /// <summary>
-/// Reservas de espacios comunes (add-common-space-reservations, D-43 y D-44): las pide un integrante de un grupo y las
+/// Reservas de espacios comunes (add-common-space-reservations, D-43 y D-44): las pide un integrante de una ocupación y las
 /// aprueba el administrador; solo una reserva aprobada da acceso al espacio, durante su franja. Con el alcance de
 /// accesos: la propiedad entera.
 /// </summary>
@@ -36,7 +36,7 @@ public sealed class ReservationsController(IReservationService reservations, ICu
     [RequirePermission(Permissions.AccessManage)]
     [EndpointName("createReservation")]
     [EndpointSummary("Pedir una reserva")]
-    [EndpointDescription("Para un espacio común que requiere reserva, a nombre de un grupo y de un integrante vigente, por hasta " +
+    [EndpointDescription("Para un espacio común que requiere reserva, a nombre de una ocupación y de un integrante vigente, por hasta " +
         "24 horas. Queda pendiente hasta que el administrador la apruebe.")]
     [ProducesResponseType<ReservationDto>(StatusCodes.Status201Created)]
     [ProblemResponse(StatusCodes.Status404NotFound)]

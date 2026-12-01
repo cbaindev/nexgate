@@ -1,7 +1,7 @@
 # groups Specification
 
 ## Purpose
-Grupos de cada propiedad (la Unidad de D-06; "Grupo" en la interfaz, D-41): titular, co-titular e integrantes con vigencia, espacios ocupados que dan acceso a sus integrantes, delegación de la gestión y quién gestiona y ve todo el grupo (D-42).
+Ocupaciones de cada propiedad (la Unidad de D-06; "Ocupación" en la interfaz, D-45): titular, co-titular e integrantes con vigencia, espacios ocupados que dan acceso a sus integrantes, delegación de la gestión y quién gestiona y ve toda la ocupación (D-42).
 
 ## Requirements
 

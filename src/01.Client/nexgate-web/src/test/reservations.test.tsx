@@ -119,7 +119,7 @@ describe('Reservas de espacios comunes (D-43, D-44)', () => {
     await user.click(await screen.findByRole('button', { name: 'Pedir reserva' }))
     const form = screen.getByRole('form', { name: 'Pedir una reserva' })
     await user.selectOptions(within(form).getByLabelText('Espacio'), sum.id)
-    await user.selectOptions(within(form).getByLabelText('Grupo'), family.id)
+    await user.selectOptions(within(form).getByLabelText('Ocupación'), family.id)
     expect(within(form).getByLabelText('Quién la pide')).toHaveValue(laura.id)
     fireEvent.change(within(form).getByLabelText('Desde'), { target: { value: `${localDay(3)}T09:00` } })
     fireEvent.change(within(form).getByLabelText('Hasta'), { target: { value: `${localDay(3)}T11:00` } })

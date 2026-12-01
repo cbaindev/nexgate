@@ -113,7 +113,7 @@ function PropertyEntry() {
  */
 function OldSectionAddress({ section }: { section: PropertySection }) {
   const location = useLocation()
-  const params = new URLSearchParams(location.search)
+  const params = renamedParams(section, location.search)
   const siteId = params.get('propiedad')
   if (!siteId) {
     return <Navigate replace to="/propiedades" />
@@ -122,6 +122,27 @@ function OldSectionAddress({ section }: { section: PropertySection }) {
   params.delete('propiedad')
   const search = params.toString()
   return <Navigate replace to={{ pathname: propertyPath(siteId, section.path), search: search ? `?${search}` : '', hash: location.hash }} />
+}
+
+/** Los parámetros de la consulta con sus nombres nuevos (D-45: `?grupo=` pasa a `?ocupacion=`). */
+function renamedParams(section: PropertySection, search: string) {
+  const params = new URLSearchParams(search)
+  for (const [from, to] of Object.entries(section.renamedFrom?.params ?? {})) {
+    const value = params.get(from)
+    if (value !== null) {
+      params.delete(from)
+      params.set(to, value)
+    }
+  }
+  return params
+}
+
+/** Una sección de la propiedad que cambió de nombre (D-45): la dirección vieja sigue andando, con su consulta. */
+function RenamedSectionAddress({ section }: { section: PropertySection }) {
+  const { siteId } = useParams()
+  const location = useLocation()
+  const search = renamedParams(section, location.search).toString()
+  return <Navigate replace to={{ pathname: propertyPath(siteId!, section.path), search: search ? `?${search}` : '', hash: location.hash }} />
 }
 
 /** Una propiedad con una dirección mal escrita debajo: a su entrada. */
@@ -172,6 +193,11 @@ export function AppRoutes() {
               {propertySections.map((section) => (
                 <Route key={section.id} path={section.path} element={<RequirePropertySection section={section} />} />
               ))}
+              {propertySections
+                .filter((section) => section.renamedFrom)
+                .map((section) => (
+                  <Route key={`renamed-${section.id}`} path={section.renamedFrom!.path} element={<RenamedSectionAddress section={section} />} />
+                ))}
               <Route path="*" element={<PropertyNotFound />} />
             </Route>
             {propertySections.map((section) => (

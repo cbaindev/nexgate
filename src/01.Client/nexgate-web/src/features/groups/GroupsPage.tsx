@@ -28,14 +28,15 @@ import { hasPermissionOnSite, useSession } from '@/session/session'
 export type Group = components['schemas']['UnitDto']
 type GroupGrant = components['schemas']['GroupGrantDto']
 
-const groupParam = 'grupo'
+const groupParam = 'ocupacion'
 const siteKey = (o: string | null, s: string) => ['org', o, 'sites', s] as const
 export const groupsKey = (o: string | null, s: string) => [...siteKey(o, s), 'groups'] as const
 const groupGrantsKey = (o: string | null, s: string, g: string) => [...groupsKey(o, s), g, 'grants'] as const
 
 /**
- * Grupos de la propiedad (add-occupancy-model; en la interfaz "Grupo", D-41): en una vivienda, la familia; en una
- * oficina, el equipo. Titular, co-titular, integrantes, espacios ocupados, delegaciones y los permisos de todo el grupo.
+ * Ocupaciones de la propiedad (add-occupancy-model; en el código `Unit`, en la interfaz "Ocupación", D-45): en una
+ * vivienda, la familia; en una oficina, el equipo. Titular, co-titular, integrantes, espacios ocupados, delegaciones y
+ * los permisos de toda la ocupación.
  */
 export function GroupsPage() {
   const { t } = useTranslation()

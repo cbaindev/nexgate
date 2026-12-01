@@ -146,12 +146,12 @@ Las migraciones lo generan con `migrationBuilder.EnableTenantIsolation(schema, t
   - Logo e íconos generados con `npm run icons`.
   - Componentes compartidos en `src/components/ui`, con una muestra en `/_design` (solo en desarrollo).
 - **Tema claro, oscuro o del sistema:** lo elige el usuario y se guarda en el navegador con la clave `nexgate.theme`. Es lo único que la SPA guarda ahí: es una preferencia de presentación, no un dato de sesión. `public/theme-init.js` lo aplica antes del primer pintado.
-- **Navegación por propiedad** (`add-property-navigation`, D-39): se entra a una propiedad desde la lista o el inicio, y adentro están espacios y puertas, accesos, dispositivos y eventos, en `/propiedades/{id}/<sección>`. La barra lateral muestra la propiedad, permite cambiar a otra y volver a la lista. Cada sección aparece según el alcance del permiso en esa propiedad (organización, propiedad o espacio y su subárbol), y el servidor sigue decidiendo cada operación.
-- **Accesos** (`add-access-screens`):
+- **Navegación por propiedad** (`add-property-navigation`, D-39): se entra a una propiedad desde la lista o el inicio, y adentro están espacios y puertas, ocupaciones, reservas, permisos, dispositivos y eventos, en `/propiedades/{id}/<sección>`. La barra lateral muestra la propiedad, permite cambiar a otra y volver a la lista. Cada sección aparece según el alcance del permiso en esa propiedad (organización, propiedad o espacio y su subárbol), y el servidor sigue decidiendo cada operación.
+- **Permisos** (`add-access-screens`; la sección se llamaba "Accesos" hasta D-45):
   - **Pantalla centrada en la persona:** cada sujeto con sus credenciales y sus permisos, más horarios y la prueba de acceso, que también se ofrece desde cada puerta.
   - **Fechas y horas** en la zona horaria de la propiedad.
   - **Valor de una credencial:** se escribe una vez y la SPA no lo guarda en ningún lado.
-  - **Solo con la propiedad entera:** la sección aparece si el permiso de accesos cubre la propiedad completa.
+  - **Solo con la propiedad entera:** la sección aparece si el permiso `access.read` cubre la propiedad completa.
 - **Dispositivos y eventos** (`add-device-and-event-screens`):
   - **Dispositivos:** alta y asignación de puertas. El código de reclamo se muestra una sola vez, en texto y QR, y la SPA no lo guarda.
   - **Estado de cada dispositivo:** conexión, política y certificado, refrescado cada 30 s.

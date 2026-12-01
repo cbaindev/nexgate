@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { orgA, personRecord, type Role } from './fakeApi'
-import { renderApp } from './render'
+import { location, renderApp } from './render'
 import { fake } from './setup'
 
 function signedInAs(role: Role) {
@@ -26,13 +26,13 @@ function building() {
   return { site, unit, pool, laura, pedro, ana, family }
 }
 
-const groupList = () => screen.findByRole('list', { name: 'Grupos de la propiedad' })
+const groupList = () => screen.findByRole('list', { name: 'Ocupaciones de la propiedad' })
 
-describe('Grupos (D-41, D-42)', () => {
+describe('Ocupaciones (D-41, D-42, D-45)', () => {
   it('lista los grupos con tipo, titular e integrantes', async () => {
     signedInAs('administrator')
     const { site } = building()
-    renderApp(`/propiedades/${site.id}/grupos`)
+    renderApp(`/propiedades/${site.id}/ocupaciones`)
 
     const item = within(await groupList()).getByRole('button', { name: /Familia García/ })
     expect(item).toHaveTextContent('Vivienda')
@@ -43,21 +43,21 @@ describe('Grupos (D-41, D-42)', () => {
   it('los permisos del grupo muestran a cada integrante con el origen', async () => {
     signedInAs('administrator')
     const { site, family } = building()
-    const { user } = renderApp(`/propiedades/${site.id}/grupos?grupo=${family.id}`)
+    const { user } = renderApp(`/propiedades/${site.id}/ocupaciones?ocupacion=${family.id}`)
 
-    await user.click(await screen.findByRole('tab', { name: 'Permisos del grupo' }))
-    const list = await screen.findByRole('list', { name: 'Permisos del grupo Familia García' })
+    await user.click(await screen.findByRole('tab', { name: 'Permisos' }))
+    const list = await screen.findByRole('list', { name: 'Permisos de la ocupación Familia García' })
     const items = within(list).getAllByRole('listitem')
 
     expect(items).toHaveLength(3)
-    expect(items.filter((i) => i.textContent?.includes('Por el grupo'))).toHaveLength(2)
+    expect(items.filter((i) => i.textContent?.includes('Por la ocupación'))).toHaveLength(2)
     expect(items.find((i) => i.textContent?.includes('Manual'))).toHaveTextContent('García, Pedro')
   })
 
   it('pasar la titularidad pide confirmación y deja al titular anterior como integrante', async () => {
     signedInAs('administrator')
     const { site, family } = building()
-    const { user } = renderApp(`/propiedades/${site.id}/grupos?grupo=${family.id}`)
+    const { user } = renderApp(`/propiedades/${site.id}/ocupaciones?ocupacion=${family.id}`)
 
     const members = await screen.findByRole('list', { name: 'Integrantes del hogar Familia García' })
     const pedro = within(members).getAllByRole('listitem').find((i) => i.textContent?.includes('Pedro'))!
@@ -73,7 +73,7 @@ describe('Grupos (D-41, D-42)', () => {
     signedInAs('administrator')
     const { site, ana } = building()
     const office = fake.addGroup(site.id, 'Estudio Ruiz', ana, 'office')
-    renderApp(`/propiedades/${site.id}/grupos?grupo=${office.id}`)
+    renderApp(`/propiedades/${site.id}/ocupaciones?ocupacion=${office.id}`)
 
     expect(await screen.findByRole('tab', { name: 'Integrantes del equipo' })).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Integrantes del equipo Estudio Ruiz' })).toBeInTheDocument()
@@ -82,10 +82,10 @@ describe('Grupos (D-41, D-42)', () => {
   it('el guardia ve el grupo sin acciones', async () => {
     signedInAs('guard')
     const { site, family } = building()
-    renderApp(`/propiedades/${site.id}/grupos?grupo=${family.id}`)
+    renderApp(`/propiedades/${site.id}/ocupaciones?ocupacion=${family.id}`)
 
     await screen.findByRole('list', { name: 'Integrantes del hogar Familia García' })
-    expect(screen.queryByRole('button', { name: 'Nuevo grupo' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Nueva ocupación' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Pasar titularidad' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Sumar' })).not.toBeInTheDocument()
   })
@@ -93,11 +93,11 @@ describe('Grupos (D-41, D-42)', () => {
   it('crear un grupo con su titular lo muestra y lo elige', async () => {
     signedInAs('administrator')
     const { site, ana } = building()
-    const { user } = renderApp(`/propiedades/${site.id}/grupos`)
+    const { user } = renderApp(`/propiedades/${site.id}/ocupaciones`)
 
     await groupList()
-    await user.click(screen.getByRole('button', { name: 'Nuevo grupo' }))
-    const form = screen.getByRole('form', { name: 'Nuevo grupo' })
+    await user.click(screen.getByRole('button', { name: 'Nueva ocupación' }))
+    const form = screen.getByRole('form', { name: 'Nueva ocupación' })
     await user.type(within(form).getByLabelText('Nombre'), 'Estudio Ruiz')
     await user.selectOptions(within(form).getByLabelText('Tipo'), 'office')
     await user.selectOptions(within(form).getByLabelText('Titular'), ana.id)
@@ -112,11 +112,31 @@ describe('Grupos (D-41, D-42)', () => {
     const { site, laura, ana } = building()
     const office = fake.addGroup(site.id, 'Estudio Ruiz', ana, 'office')
     fake.addMember(office, laura)
-    renderApp(`/propiedades/${site.id}/accesos?sujeto=${laura.id}`)
+    renderApp(`/propiedades/${site.id}/permisos?sujeto=${laura.id}`)
 
-    const list = await screen.findByRole('list', { name: 'Grupos de García, Laura' })
+    const list = await screen.findByRole('list', { name: 'Ocupaciones de García, Laura' })
     const items = within(list).getAllByRole('listitem')
     expect(items.find((i) => i.textContent?.includes('Familia García'))).toHaveTextContent('Titular')
     expect(items.find((i) => i.textContent?.includes('Estudio Ruiz'))).toHaveTextContent('Integrante')
+  })
+
+  it('las direcciones viejas de grupos y accesos llevan a ocupaciones y permisos (D-45)', async () => {
+    signedInAs('administrator')
+    const { site, family, laura } = building()
+    renderApp(`/propiedades/${site.id}/grupos?grupo=${family.id}`)
+
+    await waitFor(() => expect(location.current).toBe(`/propiedades/${site.id}/ocupaciones?ocupacion=${family.id}`))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Familia García' })).toBeInTheDocument()
+
+    renderApp(`/propiedades/${site.id}/accesos?sujeto=${laura.id}`)
+    await waitFor(() => expect(location.current).toBe(`/propiedades/${site.id}/permisos?sujeto=${laura.id}`))
+  })
+
+  it('la ficha de la persona muestra el origen de un permiso por la ocupación', async () => {
+    signedInAs('administrator')
+    const { site, laura } = building()
+    renderApp(`/propiedades/${site.id}/permisos?sujeto=${laura.id}`)
+
+    expect(await screen.findByText('Origen: Por la ocupación')).toBeInTheDocument()
   })
 })

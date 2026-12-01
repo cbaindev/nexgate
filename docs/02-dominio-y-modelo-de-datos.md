@@ -33,7 +33,7 @@ erDiagram
 | **Propiedad** | Lo que administra una organización: un edificio, un country, una empresa o una casa. Es la raíz de su árbol de espacios. En el código y la API se llama `Site` (D-37). | Torre Alvear |
 | **Persona** | Identidad única en toda la plataforma (padrón), con su ficha completa cifrada. La ven las organizaciones que tienen un sujeto vinculado (D-36). | Ana Pérez, DNI 30.123.456 |
 | **Sujeto** | Representación local de alguien en una propiedad. Es lo que usan todas las tablas operativas. Todo sujeto nuevo apunta a una Persona; los anteriores al padrón quedan con la ficha incompleta. | La residente del 5B |
-| **Unidad** (en la interfaz, **Grupo**, D-41) | Entidad que ocupa un espacio y agrupa personas. Tiene un titular y puede tener un co-titular, que ven y gestionan los permisos de todo el grupo y pueden delegar la gestión (D-42). | Familia, empresa, lote, departamento |
+| **Unidad** (en la interfaz, **Ocupación**, D-45) | Entidad que ocupa un espacio y agrupa personas. Tiene un titular y puede tener un co-titular, que ven y gestionan los permisos de toda la ocupación y pueden delegar la gestión (D-42). | Familia, empresa, lote, departamento |
 | **Espacio** | Nodo del árbol físico. | Propiedad → Torre A → Piso 5 → Depto 5B |
 | **Membresía** | Sujeto ↔ Unidad, con rol y vigencia. | Titular, cónyuge, hijo, empleado |
 | **Ocupación** | Unidad ↔ Espacio, con rol y vigencia. | Propietario, inquilino, residente |
@@ -159,7 +159,9 @@ Schema `events`. Ver `openspec/specs/event-ingestion`.
 | `presencia` | sujeto_id, espacio_id, desde, expira_en, evento_id |
 | `novedad` | id, sitio_id, tipo (invitado_vencido_sin_salir, puerta_forzada, dispositivo_offline, ...), estado (abierta, revisada, cerrada), referencias, creado_en, revisado_por |
 
-## Grupos (add-occupancy-model)
+## Ocupaciones (add-occupancy-model)
+
+En el código, la ocupación es `Unit` y su vínculo con un espacio es `Occupancy`; en la interfaz, ese vínculo se dice "espacio ocupado" (D-45).
 
 - **Tablas** (esquema `occupancy`, con RLS):
   - `unit`: nombre único en la propiedad y tipo, `household` u `office`.
@@ -167,23 +169,23 @@ Schema `events`. Ver `openspec/specs/event-ingestion`.
   - `occupancy`: espacio ocupado, con vigencia.
   - `delegation`: a quién se delega, quién delegó, vigencia y revocación.
 - **Roles**: un titular siempre y, como mucho, un co-titular. El titular se cambia pasándolo en una sola operación.
-- **Acceso**: cada integrante recibe un otorgamiento de origen `occupancy` a cada espacio que ocupa el grupo, con la intersección de las vigencias. Lo mantiene Access a través del gancho `IGroupAccessListener`, y no se toca a mano.
+- **Acceso**: cada integrante recibe un otorgamiento de origen `occupancy` a cada espacio ocupado, con la intersección de las vigencias. Lo mantiene Access a través del gancho `IGroupAccessListener`, y no se toca a mano.
 - **Quién ve y quién gestiona** (D-42):
   - gestionan el titular, el co-titular y los delegados vigentes;
-  - ven los permisos de todo el grupo solo el titular y el co-titular.
+  - ven los permisos de toda la ocupación solo el titular y el co-titular.
   - Lo responde `GET /groups/{id}/managers`. Las cuentas de residentes (cambios 10 y 19) lo van a usar para autorizar.
 
 ## Reservas de espacios comunes (add-common-space-reservations)
 
 - **Configuración** (en `spaces.space`, D-43): un espacio común puede requerir reserva (`reservation_required`) con un alcance (`reservation_scope`):
-  - `guests`: la reserva da acceso solo a sus autorizados; los integrantes de un grupo pueden tener además un permiso propio;
-  - `everyone`: la reserva da acceso a los integrantes del grupo que reservó y a sus autorizados; no hay permisos manuales.
+  - `guests`: la reserva da acceso solo a sus autorizados; los integrantes de una ocupación pueden tener además un permiso propio;
+  - `everyone`: la reserva da acceso a los integrantes de la ocupación que reservó y a sus autorizados; no hay permisos manuales.
   - Un espacio que deja de ser común pierde la configuración.
 - **Tablas** (esquema `occupancy`, con RLS):
-  - `reservation`: espacio, grupo, quién la pidió (un integrante vigente), franja `[starts_at, ends_at)` de hasta 24 horas, estado y decisión (quién, cuándo y motivo).
+  - `reservation`: espacio, ocupación, quién la pidió (un integrante vigente), franja `[starts_at, ends_at)` de hasta 24 horas, estado y decisión (quién, cuándo y motivo).
   - `reservation_guest`: los autorizados, personas del padrón de la propiedad, una vez cada una.
 - **Estados** (D-44): `pending` → `approved` o `rejected`; `pending` o `approved` → `cancelled`. Lo aprueba el administrador, y no se aprueba una reserva que se pisa con otra aprobada del mismo espacio.
-- **Acceso**: solo una reserva aprobada da acceso, con otorgamientos de origen `reservation` al espacio y vigencia igual a la franja. Los mantiene Access a través del gancho `IReservationAccessListener`, y no se tocan a mano. Un grupo o un espacio con reservas no se eliminan.
+- **Acceso**: solo una reserva aprobada da acceso, con otorgamientos de origen `reservation` al espacio y vigencia igual a la franja. Los mantiene Access a través del gancho `IReservationAccessListener`, y no se tocan a mano. Una ocupación o un espacio con reservas no se eliminan.
 
 ## Cómo se resuelve "propietario con inquilino"
 
