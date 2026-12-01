@@ -259,6 +259,9 @@ public static class OccupancyServiceCollectionExtensions
         services.AddScoped<ISubjectDirectory, SubjectDirectory>();
         services.AddScoped<ISiteUsage, OccupancySiteUsage>();
         services.AddScoped<IUnitService, UnitService>();
+        services.AddScoped<ReservationAccessPublisher>();
+        services.AddScoped<IReservationService, ReservationService>();
+        services.AddScoped<IUnitDirectory, UnitDirectory>();
         services.AddScoped<ISpaceUsage, OccupiedSpaceUsage>();
         services.TryAddSingleton(TimeProvider.System);
         return services;

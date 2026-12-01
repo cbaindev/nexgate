@@ -51,6 +51,12 @@ public sealed class Space
 
     public bool IsCommon { get; private set; }
 
+    /// <summary>El espacio común requiere reserva (D-43).</summary>
+    public bool ReservationRequired { get; private set; }
+
+    /// <summary><c>guests</c> o <c>everyone</c> cuando requiere reserva; si no, nulo.</summary>
+    public string? ReservationScope { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -111,6 +117,31 @@ public sealed class Space
         Name = newName;
         Type = type;
         IsCommon = isCommon;
+        if (!isCommon)
+        {
+            // Solo un espacio común requiere reserva.
+            ReservationRequired = false;
+            ReservationScope = null;
+        }
+
+        UpdatedAt = now;
+    }
+
+    /// <summary>Marca o desmarca el espacio como espacio con reserva (D-43). Solo un espacio común puede requerirla.</summary>
+    public void SetReservation(bool required, string? scope, DateTimeOffset now)
+    {
+        if (required && !IsCommon)
+        {
+            throw new DomainValidationException(nameof(ReservationRequired), "Solo un espacio común puede requerir reserva.");
+        }
+
+        if (required && !ReservationScopeNames.All.Contains(scope))
+        {
+            throw new DomainValidationException(nameof(ReservationScope), "Alcance inválido: guests o everyone.");
+        }
+
+        ReservationRequired = required;
+        ReservationScope = required ? scope : null;
         UpdatedAt = now;
     }
 

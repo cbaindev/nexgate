@@ -249,3 +249,89 @@ public interface IGroupAccessListener
 {
     Task GroupAccessChangedAsync(Guid siteId, Guid unitId, IReadOnlyList<GroupAccess> access, CancellationToken cancellationToken);
 }
+
+// --- Reservas de espacios comunes (add-common-space-reservations, D-43 y D-44). ---
+
+public static class ReservationStatusNames
+{
+    public const string Pending = "pending";
+    public const string Approved = "approved";
+    public const string Rejected = "rejected";
+    public const string Cancelled = "cancelled";
+}
+
+public static class ReservationLimits
+{
+    public const int NoteMaxLength = 300;
+}
+
+/// <summary>Códigos de error estables de las reservas.</summary>
+public static class ReservationErrorCodes
+{
+    public const string Overlap = "reservation_overlap";
+    public const string State = "reservation_state";
+    public const string GuestConflict = "reservation_guest_conflict";
+}
+
+public sealed record ReservationDto(
+    Guid Id,
+    Guid SiteId,
+    Guid SpaceId,
+    Guid UnitId,
+    Guid RequestedBy,
+    DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt,
+    string Status,
+    Guid? DecidedBy,
+    DateTimeOffset? DecidedAt,
+    string? DecisionNote,
+    IReadOnlyList<Guid> GuestSubjectIds);
+
+public sealed record ReservationInput(Guid SpaceId, Guid UnitId, Guid RequestedBy, DateTimeOffset StartsAt, DateTimeOffset EndsAt);
+
+/// <summary>Reservas de los espacios comunes que la requieren, en las propiedades de la organización activa.</summary>
+public interface IReservationService
+{
+    /// <summary>Reservas de la propiedad que se cruzan con [from, to), opcionalmente de un espacio, por inicio.</summary>
+    Task<OccupancyResult<IReadOnlyList<ReservationDto>>> ListAsync(Guid siteId, Guid? spaceId, DateTimeOffset? from, DateTimeOffset? to,
+        CancellationToken cancellationToken);
+
+    Task<OccupancyResult<ReservationDto>> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<OccupancyResult<ReservationDto>> RequestAsync(Guid siteId, ReservationInput input, CancellationToken cancellationToken);
+
+    /// <summary>Solo pendiente y sin pisarse con otra aprobada del mismo espacio (409 reservation_overlap).</summary>
+    Task<OccupancyResult<ReservationDto>> ApproveAsync(Guid id, Guid decidedBy, CancellationToken cancellationToken);
+
+    Task<OccupancyResult<ReservationDto>> RejectAsync(Guid id, Guid decidedBy, string? note, CancellationToken cancellationToken);
+
+    Task<OccupancyResult<ReservationDto>> CancelAsync(Guid id, Guid decidedBy, CancellationToken cancellationToken);
+
+    Task<OccupancyResult<ReservationDto>> AddGuestAsync(Guid id, Guid subjectId, CancellationToken cancellationToken);
+
+    Task<OccupancyResult<ReservationDto>> RemoveGuestAsync(Guid id, Guid subjectId, CancellationToken cancellationToken);
+
+    /// <summary>Vuelve a avisar el acceso de las reservas aprobadas que no terminaron (reparación, idempotente).</summary>
+    Task<int> RepublishAccessAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Quien reacciona al acceso que da una reserva (Access mantiene con él los otorgamientos de origen <c>reservation</c>).
+/// Recibe el conjunto completo: en una reserva aprobada, los autorizados y, con alcance everyone, los integrantes del
+/// grupo; en cualquier otro estado, vacío. La implementación tiene que ser idempotente.
+/// </summary>
+public interface IReservationAccessListener
+{
+    Task ReservationAccessChangedAsync(Guid siteId, Guid reservationId, Guid spaceId, IReadOnlyList<Guid> subjectIds,
+        DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken);
+}
+
+/// <summary>Grupos de la organización activa para otros módulos (pasa por RLS).</summary>
+public interface IUnitDirectory
+{
+    /// <summary>Si el sujeto integra algún grupo (con vigencia actual).</summary>
+    Task<bool> IsMemberOfAnyUnitAsync(Guid subjectId, CancellationToken cancellationToken);
+
+    /// <summary>Sujetos que integran algún grupo de la propiedad (con vigencia actual).</summary>
+    Task<IReadOnlySet<Guid>> MemberSubjectIdsAsync(Guid siteId, CancellationToken cancellationToken);
+}

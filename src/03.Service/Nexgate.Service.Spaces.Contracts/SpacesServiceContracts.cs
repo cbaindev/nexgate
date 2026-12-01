@@ -25,6 +25,9 @@ public sealed record SpaceInput(string Name, string Type, Guid? ParentId, bool I
 
 public sealed record SpaceUpdate(string Name, string Type, bool IsCommon);
 
+/// <summary>Si el espacio común requiere reserva y a quién alcanza (guests o everyone); sin reserva, el alcance es nulo.</summary>
+public sealed record SpaceReservationUpdate(bool Required, string? Scope);
+
 public sealed record AccessPointInput(string Name, string Type, Guid ToSpaceId, Guid? FromSpaceId, string FailMode);
 
 /// <summary>Árbol de espacios de los sitios de la organización activa.</summary>
@@ -38,6 +41,9 @@ public interface ISpaceService
     Task<SpacesResult<SpaceDto>> CreateAsync(Guid siteId, SpaceInput input, CancellationToken cancellationToken);
 
     Task<SpacesResult<SpaceDto>> UpdateAsync(Guid id, SpaceUpdate update, CancellationToken cancellationToken);
+
+    /// <summary>Marca o desmarca un espacio común como espacio con reserva (D-43). Solo espacios comunes.</summary>
+    Task<SpacesResult<SpaceDto>> SetReservationAsync(Guid id, SpaceReservationUpdate update, CancellationToken cancellationToken);
 
     Task<SpacesResult<Guid>> DeleteAsync(Guid id, CancellationToken cancellationToken);
 

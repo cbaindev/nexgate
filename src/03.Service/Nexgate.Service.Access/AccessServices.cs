@@ -286,6 +286,7 @@ internal sealed class GrantService(
     ISiteDirectory sites,
     ISubjectDirectory subjects,
     ISpaceDirectory spaces,
+    IUnitDirectory units,
     TimeProvider clock) : IGrantService
 {
     public async Task<AccessResult<IReadOnlyList<GrantDto>>> ListAsync(Guid siteId, Guid? subjectId, CancellationToken cancellationToken) =>
@@ -335,6 +336,14 @@ internal sealed class GrantService(
             return AccessResult<GrantDto>.Invalid(nameof(GrantInput.ScheduleId), "El horario no existe en la propiedad.");
         }
 
+        // Espacios comunes con reserva (D-43): con alcance everyone no hay permisos manuales; con guests, solo para integrantes.
+        if (effect == GrantEffect.Allow && await ReservationSpaceAsync(targetType, input.TargetId, cancellationToken) is { } reserved
+            && (reserved.ReservationScope == ReservationScopeNames.Everyone || !await units.IsMemberOfAnyUnitAsync(input.SubjectId, cancellationToken)))
+        {
+            return AccessResult<GrantDto>.Fail(new AccessError(AccessErrorKind.Validation, nameof(GrantInput.TargetId),
+                "El espacio requiere reserva: a esta persona se la autoriza en una reserva aprobada.", AccessErrorCodes.ReservationRequired));
+        }
+
         Grant grant;
         try
         {
@@ -360,12 +369,21 @@ internal sealed class GrantService(
 
         if (grant.ManagedBySystem)
         {
-            return AccessResult<Guid>.Invalid("Origin", "El permiso lo da el grupo: se quita sacando a la persona del grupo o liberando el espacio.");
+            return AccessResult<Guid>.Invalid("Origin", grant.Origin == GrantOrigin.Reservation
+                ? "El permiso lo da una reserva: se quita quitando a la persona de la reserva o cancelándola."
+                : "El permiso lo da el grupo: se quita sacando a la persona del grupo o liberando el espacio.");
         }
 
         store.Remove(grant);
         await store.SaveChangesAsync(cancellationToken);
         return AccessResult<Guid>.Ok(id);
+    }
+
+    /// <summary>El espacio con reserva al que apunta el destino (el espacio, o el espacio al que da el punto); null si no requiere reserva.</summary>
+    private async Task<SpaceDto?> ReservationSpaceAsync(GrantTargetType type, Guid targetId, CancellationToken cancellationToken)
+    {
+        var spaceId = type == GrantTargetType.Space ? targetId : (await spaces.GetAccessPointAsync(targetId, cancellationToken))?.ToSpaceId;
+        return spaceId is { } id && await spaces.GetSpaceAsync(id, cancellationToken) is { ReservationRequired: true } space ? space : null;
     }
 }
 
@@ -373,6 +391,38 @@ internal sealed class GrantService(
 /// Otorgamientos de origen occupancy (add-occupancy-model, design decisión 2): recibe el conjunto completo de lo que da un
 /// grupo y deja los suyos iguales; es idempotente, así sirve también para reparar.
 /// </summary>
+internal sealed class ReservationGrants(IGrantStore store, TimeProvider clock) : IReservationAccessListener
+{
+    /// <summary>Otorgamientos de origen reservation: los autorizados (y, con alcance everyone, el grupo) mientras dure la reserva.</summary>
+    public async Task ReservationAccessChangedAsync(Guid siteId, Guid reservationId, Guid spaceId, IReadOnlyList<Guid> subjectIds,
+        DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken)
+    {
+        var existing = await store.ListFromOriginAsync(GrantOrigin.Reservation, reservationId, cancellationToken);
+        var wanted = subjectIds.ToHashSet();
+        var changed = false;
+        foreach (var grant in existing)
+        {
+            if (!wanted.Remove(grant.SubjectId) || grant.TargetId != spaceId || grant.ValidFrom != from || grant.ValidUntil != until)
+            {
+                store.Remove(grant);
+                changed = true;
+            }
+        }
+
+        var now = clock.GetUtcNow();
+        foreach (var subject in wanted.Where(s => !existing.Any(g => g.SubjectId == s && g.TargetId == spaceId && g.ValidFrom == from && g.ValidUntil == until)))
+        {
+            store.Add(Grant.FromReservation(siteId, reservationId, subject, spaceId, from, until, now));
+            changed = true;
+        }
+
+        if (changed)
+        {
+            await store.SaveChangesAsync(cancellationToken);
+        }
+    }
+}
+
 internal sealed class OccupancyGrants(IGrantStore store, TimeProvider clock) : IGroupAccessListener
 {
     public async Task GroupAccessChangedAsync(Guid siteId, Guid unitId, IReadOnlyList<GroupAccess> access, CancellationToken cancellationToken)
@@ -418,6 +468,7 @@ internal sealed class AccessPolicyService(
     ICredentialStore credentials,
     ISiteDirectory sites,
     ISpaceDirectory spaces,
+    IUnitDirectory units,
     CredentialKey key,
     TimeProvider clock) : IAccessPolicyService
 {
@@ -434,6 +485,18 @@ internal sealed class AccessPolicyService(
         var now = clock.GetUtcNow();
         var subtree = await spaces.GetSubtreeIdsAsync(point.ToSpaceId, cancellationToken) ?? [];
         var covering = await grants.ListCoveringAsync(point.SiteId, subtree, point.Id, cancellationToken);
+        if (await spaces.GetSpaceAsync(point.ToSpaceId, cancellationToken) is { ReservationRequired: true } reserved)
+        {
+            // Puerta de un espacio con reserva (D-43): cuentan las reservas; con alcance guests, también lo de los integrantes.
+            // Las denegaciones no se filtran nunca.
+            var members = reserved.ReservationScope == ReservationScopeNames.Guests
+                ? await units.MemberSubjectIdsAsync(point.SiteId, cancellationToken)
+                : new HashSet<Guid>();
+            covering = covering
+                .Where(g => g.Effect == GrantEffect.Deny || g.Origin == GrantOrigin.Reservation || members.Contains(g.SubjectId))
+                .ToList();
+        }
+
         var scheduleIds = covering.Where(g => g.ScheduleId is not null).Select(g => g.ScheduleId!.Value).Distinct().ToList();
         var windows = scheduleIds.Count == 0
             ? new Dictionary<Guid, IReadOnlyList<ScheduleWindow>>()

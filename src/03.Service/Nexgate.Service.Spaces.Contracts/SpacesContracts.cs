@@ -12,7 +12,9 @@ public sealed record SpaceDto(
     string Name,
     bool IsCommon,
     int Depth,
-    IReadOnlyList<Guid> AncestorIds)
+    IReadOnlyList<Guid> AncestorIds,
+    bool ReservationRequired = false,
+    string? ReservationScope = null)
 {
     /// <summary>Camino desde la raíz hasta este espacio inclusive.</summary>
     public IEnumerable<Guid> PathIds() => AncestorIds.Append(Id);
@@ -75,6 +77,18 @@ public static class SpaceLimits
 
     /// <summary>Profundidad máxima de un espacio (la raíz tiene profundidad 0).</summary>
     public const int MaxDepth = 10;
+}
+
+/// <summary>
+/// A quién alcanza la reserva de un espacio común (D-43): solo a los invitados (los integrantes de los grupos entran como
+/// siempre) o a todos (nadie entra sin reserva).
+/// </summary>
+public static class ReservationScopeNames
+{
+    public const string Guests = "guests";
+    public const string Everyone = "everyone";
+
+    public static readonly IReadOnlyList<string> All = [Guests, Everyone];
 }
 
 /// <summary>Códigos de error estables del módulo.</summary>

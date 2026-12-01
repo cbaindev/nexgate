@@ -36,6 +36,7 @@ if (args.Contains("migrate"))
     await ActivatorUtilities.CreateInstance<SiteRootRepair>(app.Services).RunAsync();
     await ActivatorUtilities.CreateInstance<DocumentCredentialRepair>(app.Services).RunAsync();
     await ActivatorUtilities.CreateInstance<GroupAccessRepair>(app.Services).RunAsync();
+    await ActivatorUtilities.CreateInstance<ReservationAccessRepair>(app.Services).RunAsync();
     return;
 }
 

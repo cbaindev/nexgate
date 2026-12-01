@@ -38,7 +38,8 @@ public enum GrantTargetType
 public enum GrantOrigin
 {
     Manual,
-    Occupancy
+    Occupancy,
+    Reservation
 }
 
 /// <summary>Una franja horaria: máscara de días (bit 0 = lunes) y minutos locales [from, to).</summary>
@@ -328,6 +329,15 @@ public sealed class Grant
     /// </summary>
     public static Grant FromOccupancy(Guid siteId, Guid unitId, Guid subjectId, Guid spaceId, DateTimeOffset? validFrom,
         DateTimeOffset? validUntil, DateTimeOffset now) =>
+        FromSystem(GrantOrigin.Occupancy, siteId, unitId, subjectId, spaceId, validFrom, validUntil, now);
+
+    /// <summary>Permiso de un autorizado (o integrante) a un espacio común durante una reserva aprobada.</summary>
+    public static Grant FromReservation(Guid siteId, Guid reservationId, Guid subjectId, Guid spaceId, DateTimeOffset from,
+        DateTimeOffset until, DateTimeOffset now) =>
+        FromSystem(GrantOrigin.Reservation, siteId, reservationId, subjectId, spaceId, from, until, now);
+
+    private static Grant FromSystem(GrantOrigin origin, Guid siteId, Guid originId, Guid subjectId, Guid spaceId, DateTimeOffset? validFrom,
+        DateTimeOffset? validUntil, DateTimeOffset now) =>
         new()
         {
             Id = Guid.CreateVersion7(now),
@@ -338,8 +348,8 @@ public sealed class Grant
             ValidFrom = validFrom,
             ValidUntil = validUntil,
             Effect = GrantEffect.Allow,
-            Origin = GrantOrigin.Occupancy,
-            OriginId = unitId,
+            Origin = origin,
+            OriginId = originId,
             CreatedAt = now
         };
 }
@@ -399,7 +409,17 @@ public static class AccessNames
     public static string ToName(GrantTargetType type) =>
         type == GrantTargetType.Space ? GrantTargetTypeNames.Space : GrantTargetTypeNames.AccessPoint;
 
-    public static string ToName(GrantOrigin origin) => origin == GrantOrigin.Occupancy ? GrantOriginNames.Occupancy : GrantOriginNames.Manual;
+    public static string ToName(GrantOrigin origin) => origin switch
+    {
+        GrantOrigin.Occupancy => GrantOriginNames.Occupancy,
+        GrantOrigin.Reservation => GrantOriginNames.Reservation,
+        _ => GrantOriginNames.Manual
+    };
 
-    public static GrantOrigin ParseOrigin(string? value) => value == GrantOriginNames.Occupancy ? GrantOrigin.Occupancy : GrantOrigin.Manual;
+    public static GrantOrigin ParseOrigin(string? value) => value switch
+    {
+        GrantOriginNames.Occupancy => GrantOrigin.Occupancy,
+        GrantOriginNames.Reservation => GrantOrigin.Reservation,
+        _ => GrantOrigin.Manual
+    };
 }

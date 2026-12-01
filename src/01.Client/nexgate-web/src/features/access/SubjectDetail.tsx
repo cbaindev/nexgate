@@ -567,7 +567,7 @@ function Grants({ site, subject, canManage }: { site: Site; subject: Subject; ca
                       <Validity item={grant} timeZone={site.timeZone} />
                     </span>
                     {grant.remainingUses !== null && <span>{t('access.grants.remainingUses', { count: grant.remainingUses })}</span>}
-                    {grant.origin !== 'manual' && <span>{t('access.grants.origin', { origin: grant.origin })}</span>}
+                    {grant.origin !== 'manual' && <span>{t('access.grants.origin', { origin: t(`groups.origins.${grant.origin}`, { defaultValue: grant.origin }) })}</span>}
                   </span>
                   {deny && <span className="block text-xs text-destructive">{t('access.grants.denyWins')}</span>}
                 </span>

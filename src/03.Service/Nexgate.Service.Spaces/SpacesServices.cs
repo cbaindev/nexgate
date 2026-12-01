@@ -9,7 +9,7 @@ internal static class SpacesMapping
 {
     public static SpaceDto ToDto(Space space) =>
         new(space.Id, space.SiteId, space.ParentId, SpaceNames.ToName(space.Type), space.Name, space.IsCommon, space.Depth,
-            space.PathIds.Take(space.Depth).ToList());
+            space.PathIds.Take(space.Depth).ToList(), space.ReservationRequired, space.ReservationScope);
 
     public static AccessPointDto ToDto(AccessPoint point) =>
         new(point.Id, point.SiteId, point.Name, SpaceNames.ToName(point.Type), point.ToSpaceId, point.FromSpaceId,
@@ -148,6 +148,25 @@ internal sealed class SpaceService(
         if (space.ParentId is { } parentId && await store.SiblingNameInUseAsync(parentId, space.Name, space.Id, cancellationToken))
         {
             return SpacesResult<SpaceDto>.Fail(SpacesMapping.NameConflict);
+        }
+
+        return await SaveAsync(space, cancellationToken);
+    }
+
+    public async Task<SpacesResult<SpaceDto>> SetReservationAsync(Guid id, SpaceReservationUpdate update, CancellationToken cancellationToken)
+    {
+        if (await store.FindAsync(id, cancellationToken) is not { } space)
+        {
+            return SpacesResult<SpaceDto>.NotFound();
+        }
+
+        try
+        {
+            space.SetReservation(update.Required, update.Scope, clock.GetUtcNow());
+        }
+        catch (DomainValidationException e)
+        {
+            return SpacesResult<SpaceDto>.Fail(SpacesMapping.Validation(e));
         }
 
         return await SaveAsync(space, cancellationToken);

@@ -16,6 +16,7 @@ type Credential = components['schemas']['CredentialDto']
 type Grant = components['schemas']['GrantDto']
 type Device = components['schemas']['DeviceDto']
 export type Group = components['schemas']['UnitDto']
+export type Reservation = components['schemas']['ReservationDto']
 type AccessEvent = components['schemas']['AccessEventDto']
 /** La API guarda solo un hash; la simulada guarda el valor para detectar duplicados y simular, y nunca lo devuelve. */
 type StoredCredential = Credential & { value: string }
@@ -133,6 +134,8 @@ export class FakeApi {
   grants: Grant[] = []
   /** Grupos (add-occupancy-model). */
   groups: Group[] = []
+  /** Reservas de espacios comunes (add-common-space-reservations). */
+  reservations: Reservation[] = []
   devices: Device[] = []
   events: AccessEvent[] = []
   /** Códigos de reclamo emitidos (la API real solo los devuelve una vez; acá quedan para verificar). */
@@ -368,6 +371,23 @@ export class FakeApi {
         }
 
         Object.assign(space, { name: body.name, type: body.type, isCommon: body.isCommon })
+        if (!body.isCommon) Object.assign(space, { reservationRequired: false, reservationScope: null })
+        return HttpResponse.json(space)
+      }),
+      http.put('*/api/v1/spaces/:id/reservation', async ({ request, params }) => {
+        const space = this.spaces.find((s) => s.id === params.id)
+        const denied = this.guard(request, space?.siteId)
+        if (denied || !space) {
+          return denied ?? problem(404, 'No encontrado', 'not_found')
+        }
+
+        const body = (await request.json()) as { required: boolean; scope: string | null }
+        this.requests.push(`PUT /spaces/${space.id}/reservation`)
+        if (body.required && !space.isCommon) {
+          return problem(400, 'Datos inválidos', 'validation', { errors: { Required: ['Solo un espacio común puede requerir reserva.'] } })
+        }
+
+        Object.assign(space, { reservationRequired: body.required, reservationScope: body.required ? body.scope : null })
         return HttpResponse.json(space)
       }),
       http.delete('*/api/v1/spaces/:id', ({ request, params }) => {
@@ -462,6 +482,7 @@ export class FakeApi {
       }),
       ...this.accessHandlers(),
       ...this.groupHandlers(),
+      ...this.reservationHandlers(),
       ...this.deviceAndEventHandlers(),
     ]
   }
@@ -1050,6 +1071,116 @@ export class FakeApi {
     }
   }
 
+  /** Una reserva (para armar escenarios). */
+  addReservation(group: Group, space: { id: string }, startsAt: string, endsAt: string, options: Partial<Reservation> = {}): Reservation {
+    const reservation: Reservation = {
+      id: crypto.randomUUID(),
+      siteId: group.siteId,
+      spaceId: space.id,
+      unitId: group.id,
+      requestedBy: group.holderSubjectId,
+      startsAt,
+      endsAt,
+      status: 'pending',
+      decidedBy: null,
+      decidedAt: null,
+      decisionNote: null,
+      guestSubjectIds: [],
+      ...options,
+    }
+    this.reservations.push(reservation)
+    return reservation
+  }
+
+  /** Reservas de espacios comunes (add-common-space-reservations). */
+  private reservationHandlers() {
+    const notFound = () => problem(404, 'No encontrado', 'not_found')
+    const find = (id: unknown) => this.reservations.find((r) => r.id === id)
+    const decide = (reservation: Reservation, status: string, note: string | null = null) =>
+      Object.assign(reservation, { status, decidedBy: 'user-admin', decidedAt: new Date().toISOString(), decisionNote: note })
+    const change = (path: string, run: (reservation: Reservation, body: Record<string, unknown>) => Response | null) =>
+      http.post(`*/api/v1/reservations/:id/${path}`, async ({ request, params }) => {
+        const reservation = find(params.id)
+        const denied = this.guard(request, reservation?.siteId)
+        if (denied || !reservation) return denied ?? notFound()
+        this.requests.push(`POST /reservations/${reservation.id}/${path}`)
+        const body = ((await request.json().catch(() => ({}))) ?? {}) as Record<string, unknown>
+        return run(reservation, body) ?? HttpResponse.json(reservation)
+      })
+    const stateConflict = () => problem(409, 'La reserva ya está rechazada o cancelada.', 'reservation_state')
+    return [
+      http.get('*/api/v1/sites/:siteId/reservations', ({ request, params }) => {
+        const url = new URL(request.url)
+        const spaceId = url.searchParams.get('spaceId')
+        const from = url.searchParams.get('from')
+        const to = url.searchParams.get('to')
+        this.requests.push(`GET /sites/${params.siteId as string}/reservations${spaceId ? `?spaceId=${spaceId}` : ''}`)
+        return (
+          this.guard(request, params.siteId as string) ??
+          HttpResponse.json(
+            this.reservations
+              .filter((r) => r.siteId === params.siteId && (!spaceId || r.spaceId === spaceId))
+              .filter((r) => (!from || Date.parse(r.endsAt) > Date.parse(from)) && (!to || Date.parse(r.startsAt) < Date.parse(to)))
+              .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)),
+          )
+        )
+      }),
+      http.post('*/api/v1/sites/:siteId/reservations', async ({ request, params }) => {
+        const siteId = params.siteId as string
+        const denied = this.guard(request, siteId)
+        if (denied) return denied
+        const body = (await request.json()) as { spaceId: string; unitId: string; requestedBy: string; startsAt: string; endsAt: string }
+        const space = this.spaces.find((s) => s.id === body.spaceId && s.siteId === siteId)
+        if (!space?.reservationRequired) {
+          return problem(400, 'Datos inválidos', 'validation', { errors: { SpaceId: ['El espacio no requiere reserva en esta propiedad.'] } })
+        }
+        const group = this.groups.find((g) => g.id === body.unitId && g.siteId === siteId)
+        if (!group?.members.some((m) => m.subjectId === body.requestedBy)) {
+          return problem(400, 'Datos inválidos', 'validation', {
+            errors: { RequestedBy: ['Quien pide la reserva tiene que ser un integrante vigente del grupo.'] },
+          })
+        }
+        if (Date.parse(body.endsAt) <= Date.parse(body.startsAt)) {
+          return problem(400, 'Datos inválidos', 'validation', { errors: { EndsAt: ['El fin de la reserva tiene que ser posterior al inicio.'] } })
+        }
+        this.requests.push(`POST /sites/${siteId}/reservations`)
+        return HttpResponse.json(this.addReservation(group, space, body.startsAt, body.endsAt, { requestedBy: body.requestedBy }), { status: 201 })
+      }),
+      change('approval', (r) => {
+        if (r.status !== 'pending') return stateConflict()
+        const overlaps = this.reservations.some(
+          (o) => o.id !== r.id && o.spaceId === r.spaceId && o.status === 'approved' && Date.parse(o.startsAt) < Date.parse(r.endsAt) && Date.parse(r.startsAt) < Date.parse(o.endsAt),
+        )
+        if (overlaps) return problem(409, 'Se pisa con otra reserva aprobada del mismo espacio.', 'reservation_overlap')
+        decide(r, 'approved')
+        return null
+      }),
+      change('rejection', (r, body) => {
+        if (r.status !== 'pending') return stateConflict()
+        decide(r, 'rejected', (body.note as string | null | undefined) ?? null)
+        return null
+      }),
+      change('cancellation', (r) => {
+        if (r.status !== 'pending' && r.status !== 'approved') return stateConflict()
+        decide(r, 'cancelled')
+        return null
+      }),
+      change('guests', (r, body) => {
+        const subjectId = body.subjectId as string
+        if (r.guestSubjectIds.includes(subjectId)) return problem(409, 'La persona ya está autorizada en la reserva.', 'reservation_guest_conflict')
+        r.guestSubjectIds = [...r.guestSubjectIds, subjectId]
+        return null
+      }),
+      http.delete('*/api/v1/reservations/:id/guests/:subjectId', ({ request, params }) => {
+        const reservation = find(params.id)
+        const denied = this.guard(request, reservation?.siteId)
+        if (denied || !reservation) return denied ?? notFound()
+        reservation.guestSubjectIds = reservation.guestSubjectIds.filter((s) => s !== params.subjectId)
+        return HttpResponse.json(reservation)
+      }),
+    ]
+  }
+
   /** Grupos (add-occupancy-model). */
   private groupHandlers() {
     const notFound = () => problem(404, 'No encontrado', 'not_found')
@@ -1211,6 +1342,8 @@ export class FakeApi {
       type,
       name,
       isCommon,
+      reservationRequired: false,
+      reservationScope: null,
       depth: parent ? parent.depth + 1 : 0,
       ancestorIds: parent ? [...parent.ancestorIds, parent.id] : [],
     }

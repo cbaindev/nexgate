@@ -1,16 +1,19 @@
-import { useQuery } from '@tanstack/react-query'
-import { LogIn, Pencil, Plus, Route, Trash2 } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { CalendarCheck, LogIn, Pencil, Plus, Route, Trash2 } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/api/client'
-import { unwrap } from '@/api/errors'
+import { describeError, unwrap } from '@/api/errors'
 import { ErrorNotice } from '@/app/ErrorNotice'
 import type { Site } from '@/components/property/property'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Alert } from '@/components/ui/alert'
+import { Label, Select } from '@/components/ui/form'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSession } from '@/session/session'
-import { type AccessPoint, accessPathKey, accessPointIcons, canManageSpace, MaxDepth, type Space, spaceIcons, type SpaceTree } from './model'
+import { type AccessPoint, accessPathKey, accessPointIcons, canManageSpace, MaxDepth, type Space, spaceIcons, spacesKey, type SpaceTree } from './model'
 
 /**
  * Detalle del espacio elegido: datos, acciones según el permiso, puertas que entran y camino de acceso desde afuera
@@ -56,6 +59,7 @@ export function SpaceDetail({
           <div className="flex flex-wrap gap-1.5">
             <Badge variant="secondary">{t(`spaces.types.${space.type}`, { defaultValue: space.type })}</Badge>
             {space.isCommon && <Badge variant="info">{t('spaces.common')}</Badge>}
+            {space.reservationRequired && <Badge variant="warning">{t('spaces.reservation.badge')}</Badge>}
           </div>
         </div>
         {canManage && (
@@ -128,8 +132,65 @@ export function SpaceDetail({
         )}
       </section>
 
+      {space.isCommon && <ReservationSettings key={space.id} site={site} space={space} canManage={canManage} />}
+
       <AccessPath site={site} space={space} tree={tree} />
     </Card>
+  )
+}
+
+type ReservationChoice = 'none' | 'guests' | 'everyone'
+
+/**
+ * Si el espacio común requiere reserva y a quién da acceso la reserva (add-common-space-reservations, D-43): solo a sus
+ * autorizados o también a los integrantes del grupo que reserva.
+ */
+function ReservationSettings({ site, space, canManage }: { site: Site; space: Space; canManage: boolean }) {
+  const { t } = useTranslation()
+  const session = useSession()
+  const organizationId = session.status === 'active' ? session.organizationId : null
+  const queryClient = useQueryClient()
+  const current: ReservationChoice = space.reservationRequired ? (space.reservationScope === 'everyone' ? 'everyone' : 'guests') : 'none'
+  const [choice, setChoice] = useState<ReservationChoice>(current)
+  const save = useMutation({
+    mutationFn: async () =>
+      unwrap(
+        await api.PUT('/api/v1/spaces/{id}/reservation', {
+          params: { path: { id: space.id } },
+          body: { required: choice !== 'none', scope: choice === 'none' ? null : choice },
+        }),
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: spacesKey(organizationId, site.id) })
+    },
+  })
+
+  return (
+    <section className="space-y-3 p-5" aria-labelledby="space-reservation-title">
+      <h3 id="space-reservation-title" className="flex items-center gap-2 text-sm font-semibold">
+        <CalendarCheck className="size-4 text-muted-foreground" aria-hidden="true" />
+        {t('spaces.reservation.title')}
+      </h3>
+      {save.error && <Alert variant="destructive">{describeError(save.error, t)}</Alert>}
+      {canManage ? (
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="space-y-1">
+            <Label htmlFor="space-reservation">{t('spaces.reservation.label')}</Label>
+            <Select id="space-reservation" className="w-80" value={choice} onChange={(e) => setChoice(e.target.value as ReservationChoice)}>
+              <option value="none">{t('spaces.reservation.choices.none')}</option>
+              <option value="guests">{t('spaces.reservation.choices.guests')}</option>
+              <option value="everyone">{t('spaces.reservation.choices.everyone')}</option>
+            </Select>
+          </div>
+          <Button size="sm" disabled={choice === current} loading={save.isPending} onClick={() => save.mutate()}>
+            {t('spaces.save')}
+          </Button>
+        </div>
+      ) : (
+        <p className="text-sm">{t(`spaces.reservation.choices.${current}`)}</p>
+      )}
+      <p className="text-xs text-muted-foreground">{t(`spaces.reservation.hints.${current === 'none' ? choice : current}`)}</p>
+    </section>
   )
 }
 

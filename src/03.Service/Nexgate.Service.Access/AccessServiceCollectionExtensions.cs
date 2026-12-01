@@ -84,6 +84,7 @@ public static class AccessServiceCollectionExtensions
         services.AddScoped<ISiteUsage, AccessSiteUsage>();
         services.AddScoped<ISubjectDocumentListener, DocumentCredentials>();
         services.AddScoped<IGroupAccessListener, OccupancyGrants>();
+        services.AddScoped<IReservationAccessListener, ReservationGrants>();
         return services;
     }
 }

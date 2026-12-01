@@ -48,6 +48,8 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, I
                 .HasMaxLength(30).IsRequired();
             space.Property(s => s.Name).HasColumnName("name").HasMaxLength(SpaceLimits.NameMaxLength).IsRequired();
             space.Property(s => s.IsCommon).HasColumnName("is_common");
+            space.Property(s => s.ReservationRequired).HasColumnName("reservation_required");
+            space.Property(s => s.ReservationScope).HasColumnName("reservation_scope").HasMaxLength(20);
             space.Property(s => s.CreatedAt).HasColumnName("created_at");
             space.Property(s => s.UpdatedAt).HasColumnName("updated_at");
             space.Ignore(s => s.IsRoot);

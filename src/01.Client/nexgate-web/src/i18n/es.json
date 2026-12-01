@@ -56,9 +56,11 @@
       "events": "Registro de entradas, salidas y rechazos.",
       "members": "Usuarios de la organización y sus roles.",
       "platform": "Organizaciones y operación de Nexgate.",
-      "households": "Hogares y equipos, con su titular, integrantes y espacios."
+      "households": "Hogares y equipos, con su titular, integrantes y espacios.",
+      "reservations": "Agenda de los espacios comunes que se reservan, con su aprobación."
     },
-    "households": "Grupos"
+    "households": "Grupos",
+    "reservations": "Reservas"
   },
   "home": {
     "welcome": "Hola, {{email}}",
@@ -241,6 +243,21 @@
         "turnstile": "Molinete",
         "elevator": "Ascensor"
       }
+    },
+    "reservation": {
+      "title": "Reserva",
+      "badge": "Con reserva",
+      "label": "Uso del espacio",
+      "choices": {
+        "none": "Libre: no requiere reserva",
+        "guests": "Con reserva: entran los autorizados",
+        "everyone": "Con reserva: entran el grupo y los autorizados"
+      },
+      "hints": {
+        "none": "Se entra con los permisos de siempre.",
+        "guests": "Solo entra quien tiene una reserva aprobada en su franja. Los integrantes de un grupo pueden tener además un permiso propio.",
+        "everyone": "Solo entra quien tiene una reserva aprobada en su franja: los integrantes del grupo que reservó y sus autorizados. No se dan permisos manuales."
+      }
     }
   },
   "groups": {
@@ -312,7 +329,8 @@
     "noGrants": "Los integrantes todavía no tienen permisos.",
     "origins": {
       "occupancy": "Por el grupo",
-      "manual": "Manual"
+      "manual": "Manual",
+      "reservation": "Por una reserva"
     },
     "ofPerson": "Grupos",
     "ofPersonLabel": "Grupos de {{name}}",
@@ -720,5 +738,51 @@
       "info": "Sincronizando",
       "danger": "Revocado"
     }
+  },
+  "reservations": {
+    "title": "Reservas",
+    "description": "Espacios comunes que se usan con reserva: la pide un integrante de un grupo y la aprueba la administración. Solo una reserva aprobada abre la puerta, durante su franja.",
+    "request": "Pedir reserva",
+    "requestTitle": "Pedir una reserva",
+    "requestDescription": "A nombre de un grupo y de uno de sus integrantes. Queda pendiente hasta que se apruebe.",
+    "requestHint": "Una reserva dura como mucho 24 horas. Las horas son las de la propiedad.",
+    "send": "Pedir",
+    "noSpaces": "Ningún espacio común requiere reserva.",
+    "noSpacesDescription": "Para usar un espacio con reserva, elegilo en Espacios y configurá su reserva.",
+    "space": "Espacio",
+    "allSpaces": "Todos los espacios con reserva",
+    "chooseSpace": "Elegí un espacio",
+    "group": "Grupo",
+    "chooseGroup": "Elegí un grupo",
+    "requester": "Quién la pide",
+    "chooseRequester": "Elegí un integrante",
+    "startsAt": "Desde",
+    "endsAt": "Hasta",
+    "required": "Este dato es obligatorio.",
+    "empty_one": "No hay reservas en el próximo día.",
+    "empty_other": "No hay reservas en los próximos {{count}} días.",
+    "itemLabel": "Reserva de {{space}} a las {{from}}",
+    "requestedBy": "{{group}} · la pidió {{name}}",
+    "note": "Motivo: {{note}}",
+    "statuses": {
+      "pending": "Pendiente",
+      "approved": "Aprobada",
+      "rejected": "Rechazada",
+      "cancelled": "Cancelada"
+    },
+    "approve": "Aprobar",
+    "reject": "Rechazar",
+    "rejectNote": "Motivo del rechazo (opcional)",
+    "confirmReject": "Rechazar reserva",
+    "cancel": "Cancelar reserva",
+    "keep": "Mantener",
+    "cancelTitle": "¿Cancelar la reserva de {{space}}?",
+    "cancelDescription": "Si estaba aprobada, sus autorizados pierden el acceso al espacio.",
+    "guests": "Autorizados",
+    "noGuests": "Sin autorizados todavía.",
+    "guestsOf": "Autorizados de la reserva de {{space}}",
+    "addGuest": "Autorizar",
+    "chooseGuest": "Elegí una persona",
+    "removeGuest": "Quitar a {{name}} de la reserva"
   }
 }

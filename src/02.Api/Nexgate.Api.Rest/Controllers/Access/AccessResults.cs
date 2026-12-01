@@ -31,7 +31,8 @@ internal static class AccessResults
     private static IResult Error(string kind, string? field, string? message, string? code) => kind switch
     {
         "Validation" => Results.ValidationProblem(
-            new Dictionary<string, string[]> { [field ?? string.Empty] = [message ?? "Valor inválido"] }, title: "Error de validación"),
+            new Dictionary<string, string[]> { [field ?? string.Empty] = [message ?? "Valor inválido"] }, title: "Error de validación",
+            extensions: code is null ? null : new Dictionary<string, object?> { ["code"] = code }),
         "Conflict" => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: message,
             extensions: new Dictionary<string, object?> { ["code"] = code }),
         // Lo inexistente y lo de otra organización responden igual (no revelar existencia).

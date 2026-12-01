@@ -173,6 +173,18 @@ Schema `events`. Ver `openspec/specs/event-ingestion`.
   - ven los permisos de todo el grupo solo el titular y el co-titular.
   - Lo responde `GET /groups/{id}/managers`. Las cuentas de residentes (cambios 10 y 19) lo van a usar para autorizar.
 
+## Reservas de espacios comunes (add-common-space-reservations)
+
+- **Configuración** (en `spaces.space`, D-43): un espacio común puede requerir reserva (`reservation_required`) con un alcance (`reservation_scope`):
+  - `guests`: la reserva da acceso solo a sus autorizados; los integrantes de un grupo pueden tener además un permiso propio;
+  - `everyone`: la reserva da acceso a los integrantes del grupo que reservó y a sus autorizados; no hay permisos manuales.
+  - Un espacio que deja de ser común pierde la configuración.
+- **Tablas** (esquema `occupancy`, con RLS):
+  - `reservation`: espacio, grupo, quién la pidió (un integrante vigente), franja `[starts_at, ends_at)` de hasta 24 horas, estado y decisión (quién, cuándo y motivo).
+  - `reservation_guest`: los autorizados, personas del padrón de la propiedad, una vez cada una.
+- **Estados** (D-44): `pending` → `approved` o `rejected`; `pending` o `approved` → `cancelled`. Lo aprueba el administrador, y no se aprueba una reserva que se pisa con otra aprobada del mismo espacio.
+- **Acceso**: solo una reserva aprobada da acceso, con otorgamientos de origen `reservation` al espacio y vigencia igual a la franja. Los mantiene Access a través del gancho `IReservationAccessListener`, y no se tocan a mano. Un grupo o un espacio con reservas no se eliminan.
+
 ## Cómo se resuelve "propietario con inquilino"
 
 Dos unidades distintas pueden tener ocupación sobre el mismo espacio:

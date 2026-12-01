@@ -30,6 +30,13 @@ public sealed record UpdateSpaceRequest(
     string? Type,
     bool? IsCommon);
 
+/// <summary>Reserva de un espacio común (D-43): si la requiere y a quién alcanza.</summary>
+public sealed record SpaceReservationRequest(
+    [Required(ErrorMessage = "Falta indicar si requiere reserva")]
+    bool? Required,
+    [AllowedValues(null, ReservationScopeNames.Guests, ReservationScopeNames.Everyone, ErrorMessage = "Alcance inválido: guests o everyone")]
+    string? Scope);
+
 /// <summary>Alta y modificación de un punto de acceso. El modo de fallo es obligatorio y no tiene valor por omisión.</summary>
 public sealed record AccessPointRequest(
     [Required(ErrorMessage = "El nombre es obligatorio")]

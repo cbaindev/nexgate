@@ -17,6 +17,8 @@ internal sealed class UnitService(
     ISiteReferences sites,
     ISpaceDirectory spaces,
     IEnumerable<IGroupAccessListener> listeners,
+    IReservationStore reservations,
+    ReservationAccessPublisher reservationAccess,
     TimeProvider clock) : IUnitService
 {
     public async Task<OccupancyResult<IReadOnlyList<UnitDto>>> ListAsync(Guid siteId, CancellationToken cancellationToken) =>
@@ -99,7 +101,8 @@ internal sealed class UnitService(
             return OccupancyResult<Guid>.NotFound();
         }
 
-        if (unit.Members.Count > 1 || unit.Occupancies.Count > 0 || unit.Delegations.Count > 0)
+        if (unit.Members.Count > 1 || unit.Occupancies.Count > 0 || unit.Delegations.Count > 0
+            || await reservations.UnitHasReservationsAsync(id, cancellationToken))
         {
             return OccupancyResult<Guid>.Fail(new OccupancyError(OccupancyErrorKind.Conflict, null,
                 "El grupo tiene integrantes, espacios o delegaciones: quitalos antes de eliminarlo.", UnitErrorCodes.UnitInUse));
@@ -252,6 +255,8 @@ internal sealed class UnitService(
         if (notify)
         {
             await NotifyAsync(unit.SiteId, unit.Id, unit.Access(), cancellationToken);
+            // Con alcance everyone, las reservas aprobadas del grupo dan acceso a sus integrantes vigentes.
+            await reservationAccess.RepublishAsync(unit.Id, cancellationToken);
         }
 
         return OccupancyResult<UnitDto>.Ok(ToDto(unit));
@@ -290,7 +295,8 @@ internal sealed class UnitService(
 }
 
 /// <summary>Un espacio que ocupa un grupo no se elimina (D-38: lo de un módulo que otro usa queda protegido).</summary>
-internal sealed class OccupiedSpaceUsage(IUnitStore units) : ISpaceUsage
+internal sealed class OccupiedSpaceUsage(IUnitStore units, IReservationStore reservations) : ISpaceUsage
 {
-    public Task<bool> IsUsedAsync(Guid spaceId, CancellationToken cancellationToken) => units.SpaceIsOccupiedAsync(spaceId, cancellationToken);
+    public async Task<bool> IsUsedAsync(Guid spaceId, CancellationToken cancellationToken) =>
+        await units.SpaceIsOccupiedAsync(spaceId, cancellationToken) || await reservations.SpaceHasReservationsAsync(spaceId, cancellationToken);
 }

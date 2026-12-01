@@ -50,6 +50,10 @@ SPA progresiva (PWA) de Nexgate (D-29): una sola aplicación web, instalable, co
   - Lista los grupos y muestra el detalle en pestañas: integrantes (con roles, pasar la titularidad y quitar), espacios ocupados, delegaciones y permisos de todo el grupo, con su origen.
   - Los textos dicen "hogar" o "equipo" según el tipo.
   - La ficha de la persona lista sus grupos con el rol.
+- **Reservas** (cambio `add-common-space-reservations`, D-43 y D-44; `src/features/reservations`):
+  - Es una sección de la propiedad en `/propiedades/{id}/reservas`, visible con `access.read` sobre la propiedad entera.
+  - Muestra la agenda de los próximos 30 días por día, con filtro por espacio. Con `access.manage` se pide una reserva a nombre de un grupo, se aprueba, se rechaza con motivo, se cancela y se suman o quitan autorizados.
+  - En el detalle de un espacio común se configura si requiere reserva y a quién da acceso.
 - **Métodos de ingreso** (cambio `add-entry-methods`, D-40):
   - En la interfaz, las credenciales se llaman "métodos de ingreso".
   - El documento es automático: sale de la ficha, va primero en la lista y solo se puede suspender o habilitar. Se muestra abreviado ("DNI ···456") solo con `people.read`.

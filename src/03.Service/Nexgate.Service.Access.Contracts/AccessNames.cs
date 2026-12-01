@@ -57,6 +57,9 @@ public static class GrantOriginNames
 
     /// <summary>Dado por integrar un grupo que ocupa el espacio (add-occupancy-model): lo mantiene el sistema.</summary>
     public const string Occupancy = "occupancy";
+
+    /// <summary>Dado por una reserva aprobada de un espacio común (add-common-space-reservations): lo mantiene el sistema.</summary>
+    public const string Reservation = "reservation";
 }
 
 /// <summary>Días de la semana de una ventana horaria (el bit de la máscara compilada es el índice: lunes = 0).</summary>
@@ -106,4 +109,5 @@ public static class AccessErrorCodes
     public const string ScheduleInUse = "schedule_in_use";
     public const string CredentialConflict = "credential_conflict";
     public const string CredentialManagedBySystem = "credential_managed_by_system";
+    public const string ReservationRequired = "reservation_required";
 }

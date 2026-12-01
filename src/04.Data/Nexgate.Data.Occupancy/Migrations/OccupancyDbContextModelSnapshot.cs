@@ -126,6 +126,115 @@ namespace Nexgate.Data.Occupancy.Migrations
                     b.HasAnnotation("Nexgate:TenantOwned", true);
                 });
 
+            modelBuilder.Entity("Nexgate.Domain.Occupancy.Reservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("decision_note");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<Guid>("SpaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("space_id");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_reservation_organization_id");
+
+                    b.HasIndex("UnitId")
+                        .HasDatabaseName("ix_reservation_unit_id");
+
+                    b.HasIndex("SpaceId", "StartsAt")
+                        .HasDatabaseName("ix_reservation_space_starts_at");
+
+                    b.ToTable("reservation", "occupancy");
+
+                    b.HasAnnotation("Nexgate:TenantOwned", true);
+                });
+
+            modelBuilder.Entity("Nexgate.Domain.Occupancy.ReservationGuest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ReservationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reservation_id");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_reservation_guest_organization_id");
+
+                    b.HasIndex("ReservationId", "SubjectId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_reservation_guest");
+
+                    b.ToTable("reservation_guest", "occupancy");
+
+                    b.HasAnnotation("Nexgate:TenantOwned", true);
+                });
+
             modelBuilder.Entity("Nexgate.Domain.Occupancy.Subject", b =>
                 {
                     b.Property<Guid>("Id")
@@ -286,6 +395,15 @@ namespace Nexgate.Data.Occupancy.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Nexgate.Domain.Occupancy.ReservationGuest", b =>
+                {
+                    b.HasOne("Nexgate.Domain.Occupancy.Reservation", null)
+                        .WithMany("Guests")
+                        .HasForeignKey("ReservationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Nexgate.Domain.Occupancy.UnitOccupancy", b =>
                 {
                     b.HasOne("Nexgate.Domain.Occupancy.Unit", null)
@@ -293,6 +411,11 @@ namespace Nexgate.Data.Occupancy.Migrations
                         .HasForeignKey("UnitId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Nexgate.Domain.Occupancy.Reservation", b =>
+                {
+                    b.Navigation("Guests");
                 });
 
             modelBuilder.Entity("Nexgate.Domain.Occupancy.Unit", b =>

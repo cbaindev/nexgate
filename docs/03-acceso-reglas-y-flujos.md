@@ -6,7 +6,7 @@ Todo permiso, sea de un residente, un empleado o un invitado, es un registro del
 
 > **Sujeto → Destino (espacio o punto) → Horario → Vigencia → Efecto (permitir o denegar) → Origen**
 
-El **origen** dice por qué existe: `ocupacion`, `invitacion`, `rol` o `manual`. Gracias a eso, cuando el origen termina, se revoca en cascada todo lo que dependía de él (por ejemplo, al cerrar una ocupación caen también las invitaciones de ese owner).
+El **origen** dice por qué existe: `ocupacion`, `reserva`, `invitacion`, `rol` o `manual`. Gracias a eso, cuando el origen termina, se revoca en cascada todo lo que dependía de él (por ejemplo, al cerrar una ocupación caen también las invitaciones de ese owner).
 
 ## 2. Evaluación: ¿puede pasar?
 
@@ -64,6 +64,13 @@ Formato v1 de la política de un punto de acceso (detalle en `vectors/access-eva
   - Tipeado, necesita además el hash de un PIN vigente de su lista. Si no, se deniega con `pin_required`, antes que cualquier entrada.
 - Las credenciales suspendidas no entran en la política.
 - Los vectores compartidos están en `vectors/access-evaluation/v2`.
+
+**Espacios con reserva** (`add-common-space-reservations`, D-43):
+
+- Una reserva aprobada da a sus autorizados (y, con alcance `everyone`, a los integrantes del grupo) un otorgamiento de origen `reservation` al espacio, válido solo durante la franja.
+- Al crear un permiso manual de permitir a un espacio con reserva, o a una puerta que da a él, se rechaza con `reservation_required`: con alcance `everyone`, siempre; con `guests`, si la persona no integra ningún grupo. Las denegaciones se aceptan siempre.
+- Al compilar la política de una puerta que da a un espacio con reserva, solo cuentan las denegaciones, los otorgamientos de origen `reservation` y, con alcance `guests`, los de los integrantes de algún grupo. Así, un permiso anterior a la configuración, o uno a un espacio que contiene al reservado, no abre la puerta.
+- El comando `migrate` vuelve a publicar el acceso de las reservas aprobadas que no terminaron.
 
 **Descuento de usos.** Al recibir un evento permitido de una credencial conocida, el backend descuenta un uso del otorgamiento limitado que vence antes, salvo que también aplique uno sin límite; un reenvío del mismo evento no descuenta de nuevo. Con varios dispositivos sin conexión, cada uno decide con su política: el límite es **eventual** (pueden pasar más veces que los usos disponibles) y nunca baja de cero. Es una decisión de diseño documentada.
 

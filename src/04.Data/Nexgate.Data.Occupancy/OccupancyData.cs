@@ -27,6 +27,10 @@ public sealed class OccupancyDbContext(DbContextOptions<OccupancyDbContext> opti
 
     public DbSet<Delegation> Delegations => Set<Delegation>();
 
+    public DbSet<Reservation> Reservations => Set<Reservation>();
+
+    public DbSet<ReservationGuest> ReservationGuests => Set<ReservationGuest>();
+
     protected override void ConfigureModel(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -121,6 +125,44 @@ public sealed class OccupancyDbContext(DbContextOptions<OccupancyDbContext> opti
             delegation.Property(d => d.RevokedAt).HasColumnName("revoked_at");
             delegation.Property(d => d.CreatedAt).HasColumnName("created_at");
             delegation.HasIndex(d => d.OrganizationId).HasDatabaseName("ix_delegation_organization_id");
+        });
+
+        modelBuilder.Entity<Reservation>(reservation =>
+        {
+            reservation.ToTable("reservation");
+            reservation.HasKey(r => r.Id);
+            reservation.Property(r => r.Id).HasColumnName("id").ValueGeneratedNever();
+            reservation.IsTenantOwned();
+            reservation.Property(r => r.SiteId).HasColumnName("site_id");
+            reservation.Property(r => r.SpaceId).HasColumnName("space_id");
+            reservation.Property(r => r.UnitId).HasColumnName("unit_id");
+            reservation.Property(r => r.RequestedBy).HasColumnName("requested_by");
+            reservation.Property(r => r.StartsAt).HasColumnName("starts_at");
+            reservation.Property(r => r.EndsAt).HasColumnName("ends_at");
+            reservation.Property(r => r.Status).HasColumnName("status")
+                .HasConversion(s => ReservationNames.ToName(s), s => ReservationNames.Parse(s)).HasMaxLength(20).IsRequired();
+            reservation.Property(r => r.DecidedBy).HasColumnName("decided_by");
+            reservation.Property(r => r.DecidedAt).HasColumnName("decided_at");
+            reservation.Property(r => r.DecisionNote).HasColumnName("decision_note").HasMaxLength(ReservationLimits.NoteMaxLength);
+            reservation.Property(r => r.CreatedAt).HasColumnName("created_at");
+            reservation.HasIndex(r => r.OrganizationId).HasDatabaseName("ix_reservation_organization_id");
+            reservation.HasIndex(r => new { r.SpaceId, r.StartsAt }).HasDatabaseName("ix_reservation_space_starts_at");
+            reservation.HasIndex(r => r.UnitId).HasDatabaseName("ix_reservation_unit_id");
+            reservation.HasMany(r => r.Guests).WithOne().HasForeignKey(g => g.ReservationId).OnDelete(DeleteBehavior.Cascade);
+            reservation.Navigation(r => r.Guests).HasField("_guests").UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        modelBuilder.Entity<ReservationGuest>(guest =>
+        {
+            guest.ToTable("reservation_guest");
+            guest.HasKey(g => g.Id);
+            guest.Property(g => g.Id).HasColumnName("id").ValueGeneratedNever();
+            guest.IsTenantOwned();
+            guest.Property(g => g.ReservationId).HasColumnName("reservation_id");
+            guest.Property(g => g.SubjectId).HasColumnName("subject_id");
+            guest.Property(g => g.CreatedAt).HasColumnName("created_at");
+            guest.HasIndex(g => g.OrganizationId).HasDatabaseName("ix_reservation_guest_organization_id");
+            guest.HasIndex(g => new { g.ReservationId, g.SubjectId }).IsUnique().HasDatabaseName("ux_reservation_guest");
         });
     }
 
@@ -256,6 +298,75 @@ internal sealed class UnitStore(OccupancyDbContext db) : IUnitStore
     }
 }
 
+/// <summary>Persistencia de reservas. Toda lectura y escritura está acotada a la organización activa.</summary>
+public interface IReservationStore
+{
+    Task<IReadOnlyList<Reservation>> ListAsync(Guid siteId, Guid? spaceId, DateTimeOffset? from, DateTimeOffset? to, CancellationToken cancellationToken);
+
+    Task<Reservation?> FindAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Otra reserva aprobada del mismo espacio que se cruza con [start, end).</summary>
+    Task<bool> ApprovedOverlapsAsync(Guid spaceId, DateTimeOffset start, DateTimeOffset end, Guid exceptId, CancellationToken cancellationToken);
+
+    /// <summary>Reservas aprobadas que no terminaron; con <paramref name="unitId"/>, solo las de ese grupo.</summary>
+    Task<IReadOnlyList<Reservation>> ApprovedCurrentAsync(Guid? unitId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    Task<bool> UnitHasReservationsAsync(Guid unitId, CancellationToken cancellationToken);
+
+    Task<bool> SpaceHasReservationsAsync(Guid spaceId, CancellationToken cancellationToken);
+
+    void Add(Reservation reservation);
+
+    Task SaveChangesAsync(CancellationToken cancellationToken);
+}
+
+internal sealed class ReservationStore(OccupancyDbContext db) : IReservationStore
+{
+    public async Task<IReadOnlyList<Reservation>> ListAsync(Guid siteId, Guid? spaceId, DateTimeOffset? from, DateTimeOffset? to,
+        CancellationToken cancellationToken)
+    {
+        var query = db.Reservations.Include(r => r.Guests).AsNoTracking().Where(r => r.SiteId == siteId);
+        if (spaceId is { } space)
+        {
+            query = query.Where(r => r.SpaceId == space);
+        }
+
+        if (from is { } f)
+        {
+            query = query.Where(r => r.EndsAt > f);
+        }
+
+        if (to is { } t)
+        {
+            query = query.Where(r => r.StartsAt < t);
+        }
+
+        return await query.OrderBy(r => r.StartsAt).ThenBy(r => r.Id).ToListAsync(cancellationToken);
+    }
+
+    public Task<Reservation?> FindAsync(Guid id, CancellationToken cancellationToken) =>
+        db.Reservations.Include(r => r.Guests).SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
+
+    public Task<bool> ApprovedOverlapsAsync(Guid spaceId, DateTimeOffset start, DateTimeOffset end, Guid exceptId, CancellationToken cancellationToken) =>
+        db.Reservations.AnyAsync(r => r.SpaceId == spaceId && r.Id != exceptId && r.Status == ReservationStatus.Approved
+                                      && r.StartsAt < end && start < r.EndsAt, cancellationToken);
+
+    public async Task<IReadOnlyList<Reservation>> ApprovedCurrentAsync(Guid? unitId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        await db.Reservations.Include(r => r.Guests).AsNoTracking()
+            .Where(r => r.Status == ReservationStatus.Approved && r.EndsAt > now && (unitId == null || r.UnitId == unitId))
+            .ToListAsync(cancellationToken);
+
+    public Task<bool> UnitHasReservationsAsync(Guid unitId, CancellationToken cancellationToken) =>
+        db.Reservations.AnyAsync(r => r.UnitId == unitId, cancellationToken);
+
+    public Task<bool> SpaceHasReservationsAsync(Guid spaceId, CancellationToken cancellationToken) =>
+        db.Reservations.AnyAsync(r => r.SpaceId == spaceId, cancellationToken);
+
+    public void Add(Reservation reservation) => db.Reservations.Add(reservation);
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
+}
+
 public static class OccupancyDataServiceCollectionExtensions
 {
     /// <summary>Persistencia de Occupancy (schema <c>occupancy</c>). La registra <c>AddOccupancyService</c>.</summary>
@@ -264,6 +375,7 @@ public static class OccupancyDataServiceCollectionExtensions
         services.AddModuleDbContext<OccupancyDbContext>(OccupancyDbContext.Schema);
         services.AddScoped<ISubjectStore, SubjectStore>();
         services.AddScoped<IUnitStore, UnitStore>();
+        services.AddScoped<IReservationStore, ReservationStore>();
         return services;
     }
 }

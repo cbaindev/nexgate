@@ -122,6 +122,15 @@ namespace Nexgate.Data.Spaces.Migrations
                         .HasColumnType("ltree")
                         .HasColumnName("path");
 
+                    b.Property<bool>("ReservationRequired")
+                        .HasColumnType("boolean")
+                        .HasColumnName("reservation_required");
+
+                    b.Property<string>("ReservationScope")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("reservation_scope");
+
                     b.Property<Guid>("SiteId")
                         .HasColumnType("uuid")
                         .HasColumnName("site_id");
