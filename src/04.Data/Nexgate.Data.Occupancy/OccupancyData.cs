@@ -177,6 +177,9 @@ public sealed class OccupancyDbContext(DbContextOptions<OccupancyDbContext> opti
 public interface ISiteReferences
 {
     Task<bool> SiteExistsAsync(Guid siteId, CancellationToken cancellationToken);
+
+    /// <summary>Zona horaria IANA de la propiedad; null si no existe.</summary>
+    Task<string?> GetTimeZoneAsync(Guid siteId, CancellationToken cancellationToken);
 }
 
 /// <summary>Persistencia de sujetos. Toda lectura y escritura está acotada a la organización activa.</summary>

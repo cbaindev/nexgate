@@ -14,7 +14,11 @@ public sealed record SpaceDto(
     int Depth,
     IReadOnlyList<Guid> AncestorIds,
     bool ReservationRequired = false,
-    string? ReservationScope = null)
+    string? ReservationScope = null,
+    string? ReservationUnit = null,
+    int? ReservationMax = null,
+    TimeOnly? ReservationOpensAt = null,
+    TimeOnly? ReservationClosesAt = null)
 {
     /// <summary>Camino desde la raíz hasta este espacio inclusive.</summary>
     public IEnumerable<Guid> PathIds() => AncestorIds.Append(Id);
@@ -89,6 +93,25 @@ public static class ReservationScopeNames
     public const string Everyone = "everyone";
 
     public static readonly IReadOnlyList<string> All = [Guests, Everyone];
+}
+
+/// <summary>
+/// Unidad de las reglas de tiempo de un espacio con reserva (D-46): por horas, con un horario habilitado, o por días
+/// enteros.
+/// </summary>
+public static class ReservationUnitNames
+{
+    public const string Hours = "hours";
+    public const string Days = "days";
+
+    public static readonly IReadOnlyList<string> All = [Hours, Days];
+}
+
+/// <summary>Máximo de una reserva según la unidad (D-46).</summary>
+public static class ReservationRuleLimits
+{
+    public const int MaxHours = 24;
+    public const int MaxDays = 30;
 }
 
 /// <summary>Códigos de error estables del módulo.</summary>

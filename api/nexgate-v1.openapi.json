@@ -6460,7 +6460,7 @@
           "Reservations"
         ],
         "summary": "Pedir una reserva",
-        "description": "Para un espacio común que requiere reserva, a nombre de una ocupación y de un integrante vigente, por hasta 24 horas. Queda pendiente hasta que el administrador la apruebe.",
+        "description": "Para un espacio común que requiere reserva, a nombre de una persona de la propiedad (D-46). La ocupación sale de la persona: si integra varias, hay que indicar una (400 unit_required); si ninguna, 400 requester_without_unit. El sistema calcula la franja en la hora de la propiedad desde el día, la hora de inicio (por horas) y la cantidad, dentro del máximo y del horario del espacio. Queda pendiente hasta que el administrador la apruebe.",
         "operationId": "createReservation",
         "parameters": [
           {
@@ -7462,7 +7462,7 @@
           "Spaces"
         ],
         "summary": "Configurar la reserva de un espacio común",
-        "description": "Si el espacio común requiere reserva y a quién alcanza: guests (solo invitados) o everyone (todos) (D-43). Solo espacios comunes. Las reservas aprobadas siguen valiendo hasta su fin aunque deje de requerirla.",
+        "description": "Si el espacio común requiere reserva y a quién alcanza: guests (solo invitados) o everyone (todos) (D-43). Con reserva, sus reglas de tiempo (D-46): por horas (máximo de 1 a 24, con un horario habilitado que puede pasar la medianoche) o por días (máximo de 1 a 30). Solo espacios comunes. Las reservas aprobadas siguen valiendo hasta su fin aunque deje de requerirla.",
         "operationId": "setSpaceReservation",
         "parameters": [
           {
@@ -8853,21 +8853,15 @@
       "CreateReservationRequest": {
         "required": [
           "spaceId",
-          "unitId",
           "requestedBy",
-          "startsAt",
-          "endsAt"
+          "unitId",
+          "date",
+          "startHour",
+          "quantity"
         ],
         "type": "object",
         "properties": {
           "spaceId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "unitId": {
             "type": [
               "null",
               "string"
@@ -8881,19 +8875,33 @@
             ],
             "format": "uuid"
           },
-          "startsAt": {
+          "unitId": {
             "type": [
               "null",
               "string"
             ],
-            "format": "date-time"
+            "format": "uuid"
           },
-          "endsAt": {
+          "date": {
             "type": [
               "null",
               "string"
             ],
-            "format": "date-time"
+            "format": "date"
+          },
+          "startHour": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "quantity": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -10738,13 +10746,44 @@
               "null",
               "string"
             ]
+          },
+          "reservationUnit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reservationMax": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reservationOpensAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "reservationClosesAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
           }
         }
       },
       "SpaceReservationRequest": {
         "required": [
           "required",
-          "scope"
+          "scope",
+          "unit",
+          "maxQuantity",
+          "opensAt",
+          "closesAt"
         ],
         "type": "object",
         "properties": {
@@ -10764,6 +10803,38 @@
               "null",
               "string"
             ]
+          },
+          "unit": {
+            "enum": [
+              null,
+              "hours",
+              "days"
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "maxQuantity": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "opensAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "closesAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
           }
         }
       },

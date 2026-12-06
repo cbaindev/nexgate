@@ -12,6 +12,8 @@ namespace Nexgate.Service.Occupancy;
 internal sealed class SiteReferences(ISiteDirectory sites) : ISiteReferences
 {
     public Task<bool> SiteExistsAsync(Guid siteId, CancellationToken cancellationToken) => sites.ExistsAsync(siteId, cancellationToken);
+
+    public Task<string?> GetTimeZoneAsync(Guid siteId, CancellationToken cancellationToken) => sites.GetTimeZoneAsync(siteId, cancellationToken);
 }
 
 internal sealed class SubjectService(

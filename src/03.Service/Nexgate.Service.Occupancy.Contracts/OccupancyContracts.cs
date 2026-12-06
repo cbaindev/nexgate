@@ -271,6 +271,12 @@ public static class ReservationErrorCodes
     public const string Overlap = "reservation_overlap";
     public const string State = "reservation_state";
     public const string GuestConflict = "reservation_guest_conflict";
+
+    /// <summary>La persona no integra ninguna ocupación vigente de la propiedad.</summary>
+    public const string RequesterWithoutUnit = "requester_without_unit";
+
+    /// <summary>La persona integra varias ocupaciones y no se indicó una de ellas.</summary>
+    public const string UnitRequired = "unit_required";
 }
 
 public sealed record ReservationDto(
@@ -287,7 +293,11 @@ public sealed record ReservationDto(
     string? DecisionNote,
     IReadOnlyList<Guid> GuestSubjectIds);
 
-public sealed record ReservationInput(Guid SpaceId, Guid UnitId, Guid RequestedBy, DateTimeOffset StartsAt, DateTimeOffset EndsAt);
+/// <summary>
+/// Pedido de reserva por persona (D-46): la ocupación sale de la persona y solo se indica si integra varias. La franja
+/// se calcula en la hora de la propiedad desde el día, la hora de inicio (solo por horas) y la cantidad de horas o días.
+/// </summary>
+public sealed record ReservationInput(Guid SpaceId, Guid RequestedBy, Guid? UnitId, DateOnly Date, int? StartHour, int Quantity);
 
 /// <summary>Reservas de los espacios comunes que la requieren, en las propiedades de la organización activa.</summary>
 public interface IReservationService

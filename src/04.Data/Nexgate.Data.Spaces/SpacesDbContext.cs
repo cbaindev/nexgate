@@ -50,6 +50,10 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, I
             space.Property(s => s.IsCommon).HasColumnName("is_common");
             space.Property(s => s.ReservationRequired).HasColumnName("reservation_required");
             space.Property(s => s.ReservationScope).HasColumnName("reservation_scope").HasMaxLength(20);
+            space.Property(s => s.ReservationUnit).HasColumnName("reservation_unit").HasMaxLength(10);
+            space.Property(s => s.ReservationMax).HasColumnName("reservation_max");
+            space.Property(s => s.ReservationOpensAt).HasColumnName("reservation_opens_at");
+            space.Property(s => s.ReservationClosesAt).HasColumnName("reservation_closes_at");
             space.Property(s => s.CreatedAt).HasColumnName("created_at");
             space.Property(s => s.UpdatedAt).HasColumnName("updated_at");
             space.Ignore(s => s.IsRoot);

@@ -9,7 +9,8 @@ internal static class SpacesMapping
 {
     public static SpaceDto ToDto(Space space) =>
         new(space.Id, space.SiteId, space.ParentId, SpaceNames.ToName(space.Type), space.Name, space.IsCommon, space.Depth,
-            space.PathIds.Take(space.Depth).ToList(), space.ReservationRequired, space.ReservationScope);
+            space.PathIds.Take(space.Depth).ToList(), space.ReservationRequired, space.ReservationScope, space.ReservationUnit,
+            space.ReservationMax, space.ReservationOpensAt, space.ReservationClosesAt);
 
     public static AccessPointDto ToDto(AccessPoint point) =>
         new(point.Id, point.SiteId, point.Name, SpaceNames.ToName(point.Type), point.ToSpaceId, point.FromSpaceId,
@@ -162,7 +163,7 @@ internal sealed class SpaceService(
 
         try
         {
-            space.SetReservation(update.Required, update.Scope, clock.GetUtcNow());
+            space.SetReservation(update.Required, update.Scope, update.Unit, update.Max, update.OpensAt, update.ClosesAt, clock.GetUtcNow());
         }
         catch (DomainValidationException e)
         {

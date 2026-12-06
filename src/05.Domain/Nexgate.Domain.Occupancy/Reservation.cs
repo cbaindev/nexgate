@@ -56,8 +56,6 @@ public sealed class ReservationGuest
 /// </summary>
 public sealed class Reservation
 {
-    public static readonly TimeSpan MaxDuration = TimeSpan.FromHours(24);
-
     private readonly List<ReservationGuest> _guests = [];
 
     private Reservation()
@@ -101,11 +99,6 @@ public sealed class Reservation
         if (endsAt <= startsAt)
         {
             throw new DomainValidationException(nameof(EndsAt), "El fin de la reserva tiene que ser posterior al inicio.");
-        }
-
-        if (endsAt - startsAt > MaxDuration)
-        {
-            throw new DomainValidationException(nameof(EndsAt), "Una reserva dura como mucho 24 horas.");
         }
 
         return new Reservation

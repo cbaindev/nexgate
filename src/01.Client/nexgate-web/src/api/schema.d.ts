@@ -1147,7 +1147,7 @@ export interface paths {
         put?: never;
         /**
          * Pedir una reserva
-         * @description Para un espacio común que requiere reserva, a nombre de una ocupación y de un integrante vigente, por hasta 24 horas. Queda pendiente hasta que el administrador la apruebe.
+         * @description Para un espacio común que requiere reserva, a nombre de una persona de la propiedad (D-46). La ocupación sale de la persona: si integra varias, hay que indicar una (400 unit_required); si ninguna, 400 requester_without_unit. El sistema calcula la franja en la hora de la propiedad desde el día, la hora de inicio (por horas) y la cantidad, dentro del máximo y del horario del espacio. Queda pendiente hasta que el administrador la apruebe.
          */
         post: operations["createReservation"];
         delete?: never;
@@ -1283,7 +1283,7 @@ export interface paths {
         get?: never;
         /**
          * Configurar la reserva de un espacio común
-         * @description Si el espacio común requiere reserva y a quién alcanza: guests (solo invitados) o everyone (todos) (D-43). Solo espacios comunes. Las reservas aprobadas siguen valiendo hasta su fin aunque deje de requerirla.
+         * @description Si el espacio común requiere reserva y a quién alcanza: guests (solo invitados) o everyone (todos) (D-43). Con reserva, sus reglas de tiempo (D-46): por horas (máximo de 1 a 24, con un horario habilitado que puede pasar la medianoche) o por días (máximo de 1 a 30). Solo espacios comunes. Las reservas aprobadas siguen valiendo hasta su fin aunque deje de requerirla.
          */
         put: operations["setSpaceReservation"];
         post?: never;
@@ -1553,14 +1553,16 @@ export interface components {
             name: null | string;
         };
         CreateReservationRequest: {
-            /** Format: date-time */
-            endsAt: null | string;
+            /** Format: date */
+            date: null | string;
+            /** Format: int32 */
+            quantity: null | number;
             /** Format: uuid */
             requestedBy: null | string;
             /** Format: uuid */
             spaceId: null | string;
-            /** Format: date-time */
-            startsAt: null | string;
+            /** Format: int32 */
+            startHour: null | number;
             /** Format: uuid */
             unitId: null | string;
         };
@@ -2003,17 +2005,32 @@ export interface components {
             name: string;
             /** Format: uuid */
             parentId: null | string;
+            /** Format: time */
+            reservationClosesAt?: null | string;
+            /** Format: int32 */
+            reservationMax?: null | number;
+            /** Format: time */
+            reservationOpensAt?: null | string;
             /** @default false */
             reservationRequired: boolean;
             reservationScope?: null | string;
+            reservationUnit?: null | string;
             /** Format: uuid */
             siteId: string;
             type: string;
         };
         SpaceReservationRequest: {
+            /** Format: time */
+            closesAt: null | string;
+            /** Format: int32 */
+            maxQuantity: null | number;
+            /** Format: time */
+            opensAt: null | string;
             required: null | boolean;
             /** @enum {null|string} */
             scope: null | "guests" | "everyone";
+            /** @enum {null|string} */
+            unit: null | "hours" | "days";
         };
         SubjectDto: {
             alias: string;

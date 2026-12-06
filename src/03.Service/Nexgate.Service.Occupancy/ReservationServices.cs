@@ -1,3 +1,4 @@
+using NodaTime;
 using Nexgate.Data.Occupancy;
 using Nexgate.Domain.Occupancy;
 using Nexgate.Service.Occupancy.Contracts;
@@ -72,7 +73,7 @@ internal sealed class ReservationService(
 
     public async Task<OccupancyResult<ReservationDto>> RequestAsync(Guid siteId, ReservationInput input, CancellationToken cancellationToken)
     {
-        if (!await sites.SiteExistsAsync(siteId, cancellationToken))
+        if (await sites.GetTimeZoneAsync(siteId, cancellationToken) is not { } timeZone)
         {
             return OccupancyResult<ReservationDto>.NotFound();
         }
@@ -83,20 +84,40 @@ internal sealed class ReservationService(
         }
 
         var now = clock.GetUtcNow();
-        if (await units.FindAsync(input.UnitId, cancellationToken) is not { } unit || unit.SiteId != siteId)
-        {
-            return Invalid(nameof(ReservationInput.UnitId), "La ocupación no existe en la propiedad.");
-        }
 
-        if (!unit.Members.Any(m => m.SubjectId == input.RequestedBy && m.CurrentAt(now)))
+        // La ocupación sale de la persona (design decisión 3): solo cuentan las vigentes de esta propiedad.
+        var unitsOfRequester = (await units.UnitsOfSubjectAsync(input.RequestedBy, cancellationToken))
+            .Where(u => u.SiteId == siteId && u.Members.Any(m => m.SubjectId == input.RequestedBy && m.CurrentAt(now)))
+            .Select(u => u.Id)
+            .ToList();
+        Guid unitId;
+        switch (unitsOfRequester.Count)
         {
-            return Invalid(nameof(ReservationInput.RequestedBy), "Quien pide la reserva tiene que ser un integrante vigente de la ocupación.");
+            case 0:
+                return Invalid(nameof(ReservationInput.RequestedBy), "La persona no integra ninguna ocupación vigente de la propiedad.",
+                    ReservationErrorCodes.RequesterWithoutUnit);
+            case 1 when input.UnitId is null || input.UnitId == unitsOfRequester[0]:
+                unitId = unitsOfRequester[0];
+                break;
+            case 1:
+                return Invalid(nameof(ReservationInput.UnitId), "La persona no integra esa ocupación.");
+            default:
+                if (input.UnitId is not { } chosen || !unitsOfRequester.Contains(chosen))
+                {
+                    return Invalid(nameof(ReservationInput.UnitId), "La persona integra varias ocupaciones: hay que elegir una de ellas.",
+                        ReservationErrorCodes.UnitRequired);
+                }
+
+                unitId = chosen;
+                break;
         }
 
         Reservation reservation;
         try
         {
-            reservation = Reservation.Request(siteId, input.SpaceId, input.UnitId, input.RequestedBy, input.StartsAt, input.EndsAt, now);
+            var (startsAt, endsAt) = ReservationSlot.Compute(RulesOf(space), DateTimeZoneProviders.Tzdb[timeZone], input.Date,
+                input.StartHour, input.Quantity, now);
+            reservation = Reservation.Request(siteId, input.SpaceId, unitId, input.RequestedBy, startsAt, endsAt, now);
         }
         catch (DomainValidationException e)
         {
@@ -107,6 +128,15 @@ internal sealed class ReservationService(
         await store.SaveChangesAsync(cancellationToken);
         return OccupancyResult<ReservationDto>.Ok(ToDto(reservation));
     }
+
+    /// <summary>Reglas de tiempo del espacio; sin unidad (anterior a D-46), por horas, 24 y todo el día.</summary>
+    private static ReservationRules RulesOf(SpaceDto space) => space.ReservationUnit switch
+    {
+        ReservationUnitNames.Days => new ReservationRules(true, space.ReservationMax ?? 1, null, null),
+        ReservationUnitNames.Hours => new ReservationRules(false, space.ReservationMax ?? ReservationRuleLimits.MaxHours,
+            space.ReservationOpensAt, space.ReservationClosesAt),
+        _ => ReservationRules.AllDay
+    };
 
     public Task<OccupancyResult<ReservationDto>> ApproveAsync(Guid id, Guid decidedBy, CancellationToken cancellationToken) =>
         ChangeAsync(id, async r =>
@@ -186,8 +216,8 @@ internal sealed class ReservationService(
         new(r.Id, r.SiteId, r.SpaceId, r.UnitId, r.RequestedBy, r.StartsAt, r.EndsAt, ReservationNames.ToName(r.Status), r.DecidedBy, r.DecidedAt,
             r.DecisionNote, r.Guests.Select(g => g.SubjectId).ToList());
 
-    private static OccupancyResult<ReservationDto> Invalid(string field, string message) =>
-        OccupancyResult<ReservationDto>.Fail(new OccupancyError(OccupancyErrorKind.Validation, field, message));
+    private static OccupancyResult<ReservationDto> Invalid(string field, string message, string? code = null) =>
+        OccupancyResult<ReservationDto>.Fail(new OccupancyError(OccupancyErrorKind.Validation, field, message, code));
 }
 
 /// <summary>Grupos para otros módulos: quién integra un grupo (lo usa Access con los espacios con reserva).</summary>

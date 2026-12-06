@@ -167,4 +167,54 @@ public class SpacesUnitTests
 
         Assert.False(SpaceNames.TryParseFailMode(null, out _));
     }
+
+    private static Space CommonSpace() => Space.Create(SiteId, Root(), SpaceType.CommonArea, "SUM", true, Now);
+
+    [Fact]
+    public void The_time_rules_of_a_reservation_keep_their_limits()
+    {
+        var sum = CommonSpace();
+        sum.SetReservation(true, "guests", "hours", 8, new TimeOnly(10, 0), new TimeOnly(2, 0), Now);
+
+        Assert.Equal(("hours", 8, new TimeOnly(10, 0), new TimeOnly(2, 0)),
+            (sum.ReservationUnit, sum.ReservationMax, sum.ReservationOpensAt!.Value, sum.ReservationClosesAt!.Value));
+        Assert.Equal("MaxQuantity", Assert.Throws<DomainValidationException>(() =>
+            sum.SetReservation(true, "guests", "hours", 25, new TimeOnly(10, 0), new TimeOnly(2, 0), Now)).Field);
+        Assert.Equal("MaxQuantity", Assert.Throws<DomainValidationException>(() =>
+            sum.SetReservation(true, "guests", "days", 31, null, null, Now)).Field);
+        Assert.Equal("MaxQuantity", Assert.Throws<DomainValidationException>(() =>
+            sum.SetReservation(true, "guests", "hours", 0, new TimeOnly(10, 0), new TimeOnly(2, 0), Now)).Field);
+        Assert.Equal("ClosesAt", Assert.Throws<DomainValidationException>(() =>
+            sum.SetReservation(true, "guests", "hours", 8, new TimeOnly(10, 0), null, Now)).Field);
+        Assert.Equal("OpensAt", Assert.Throws<DomainValidationException>(() =>
+            sum.SetReservation(true, "guests", "hours", 8, new TimeOnly(10, 30), new TimeOnly(2, 0), Now)).Field);
+        Assert.Equal("OpensAt", Assert.Throws<DomainValidationException>(() =>
+            sum.SetReservation(true, "guests", "days", 2, new TimeOnly(10, 0), new TimeOnly(2, 0), Now)).Field);
+        Assert.Equal("Unit", Assert.Throws<DomainValidationException>(() =>
+            sum.SetReservation(true, "guests", null, 8, null, null, Now)).Field);
+        // Lo rechazado no cambia nada.
+        Assert.Equal(8, sum.ReservationMax);
+    }
+
+    [Fact]
+    public void Days_have_no_schedule_and_clearing_the_reservation_clears_its_rules()
+    {
+        var quincho = CommonSpace();
+        quincho.SetReservation(true, "everyone", "days", 2, null, null, Now);
+
+        Assert.Equal(("days", 2), (quincho.ReservationUnit, quincho.ReservationMax!.Value));
+        Assert.Null(quincho.ReservationOpensAt);
+
+        quincho.SetReservation(false, null, null, null, null, null, Now);
+
+        Assert.False(quincho.ReservationRequired);
+        Assert.Null(quincho.ReservationUnit);
+        Assert.Null(quincho.ReservationMax);
+
+        quincho.SetReservation(true, "guests", "hours", 24, TimeOnly.MinValue, TimeOnly.MinValue, Now);
+        quincho.Update("Quincho", SpaceType.CommonArea, isCommon: false, Now);
+
+        Assert.Null(quincho.ReservationUnit);
+        Assert.Null(quincho.ReservationOpensAt);
+    }
 }

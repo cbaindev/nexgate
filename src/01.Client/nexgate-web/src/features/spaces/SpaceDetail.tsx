@@ -10,8 +10,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Alert } from '@/components/ui/alert'
-import { Label, Select } from '@/components/ui/form'
+import { FieldError, Input, Label, Select } from '@/components/ui/form'
 import { Skeleton } from '@/components/ui/skeleton'
+import { hourLabel, rulesOf, rulesText } from '@/features/reservations/slots'
 import { useSession } from '@/session/session'
 import { type AccessPoint, accessPathKey, accessPointIcons, canManageSpace, MaxDepth, type Space, spaceIcons, spacesKey, type SpaceTree } from './model'
 
@@ -141,9 +142,12 @@ export function SpaceDetail({
 
 type ReservationChoice = 'none' | 'guests' | 'everyone'
 
+const hoursOfDay = Array.from({ length: 24 }, (_, h) => h)
+
 /**
- * Si el espacio común requiere reserva y a quién da acceso la reserva (add-common-space-reservations, D-43): solo a sus
- * autorizados o también a los integrantes de la ocupación que reserva.
+ * Si el espacio común requiere reserva, a quién da acceso la reserva (add-common-space-reservations, D-43) y sus reglas de
+ * tiempo (refine-reservation-requests, D-46): por horas, con un máximo y un horario que puede pasar la medianoche, o por
+ * días.
  */
 function ReservationSettings({ site, space, canManage }: { site: Site; space: Space; canManage: boolean }) {
   const { t } = useTranslation()
@@ -151,13 +155,34 @@ function ReservationSettings({ site, space, canManage }: { site: Site; space: Sp
   const organizationId = session.status === 'active' ? session.organizationId : null
   const queryClient = useQueryClient()
   const current: ReservationChoice = space.reservationRequired ? (space.reservationScope === 'everyone' ? 'everyone' : 'guests') : 'none'
+  const saved = rulesOf(space)
   const [choice, setChoice] = useState<ReservationChoice>(current)
+  const [unit, setUnit] = useState(saved.unit)
+  const [max, setMax] = useState(String(saved.max))
+  const [opens, setOpens] = useState(saved.opens)
+  const [closes, setCloses] = useState(saved.closes)
+  const limit = unit === 'hours' ? 24 : 30
+  const maxValue = Number(max)
+  const validMax = Number.isInteger(maxValue) && maxValue >= 1 && maxValue <= limit
+  const changed =
+    choice !== current ||
+    (choice !== 'none' && (unit !== saved.unit || maxValue !== saved.max || (unit === 'hours' && (opens !== saved.opens || closes !== saved.closes))))
   const save = useMutation({
     mutationFn: async () =>
       unwrap(
         await api.PUT('/api/v1/spaces/{id}/reservation', {
           params: { path: { id: space.id } },
-          body: { required: choice !== 'none', scope: choice === 'none' ? null : choice },
+          body:
+            choice === 'none'
+              ? { required: false, scope: null, unit: null, maxQuantity: null, opensAt: null, closesAt: null }
+              : {
+                  required: true,
+                  scope: choice,
+                  unit,
+                  maxQuantity: maxValue,
+                  opensAt: unit === 'hours' ? `${hourLabel(opens)}:00` : null,
+                  closesAt: unit === 'hours' ? `${hourLabel(closes)}:00` : null,
+                },
         }),
       ),
     onSuccess: async () => {
@@ -173,21 +198,84 @@ function ReservationSettings({ site, space, canManage }: { site: Site; space: Sp
       </h3>
       {save.error && <Alert variant="destructive">{describeError(save.error, t)}</Alert>}
       {canManage ? (
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="space-y-3">
           <div className="space-y-1">
             <Label htmlFor="space-reservation">{t('spaces.reservation.label')}</Label>
-            <Select id="space-reservation" className="w-80" value={choice} onChange={(e) => setChoice(e.target.value as ReservationChoice)}>
+            <Select id="space-reservation" className="w-80 max-w-full" value={choice} onChange={(e) => setChoice(e.target.value as ReservationChoice)}>
               <option value="none">{t('spaces.reservation.choices.none')}</option>
               <option value="guests">{t('spaces.reservation.choices.guests')}</option>
               <option value="everyone">{t('spaces.reservation.choices.everyone')}</option>
             </Select>
           </div>
-          <Button size="sm" disabled={choice === current} loading={save.isPending} onClick={() => save.mutate()}>
+          {choice !== 'none' && (
+            <div className="flex flex-wrap items-start gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="space-reservation-unit">{t('spaces.reservation.unit')}</Label>
+                <Select id="space-reservation-unit" className="w-32" value={unit} onChange={(e) => setUnit(e.target.value as 'hours' | 'days')}>
+                  <option value="hours">{t('spaces.reservation.units.hours')}</option>
+                  <option value="days">{t('spaces.reservation.units.days')}</option>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="space-reservation-max">{t('spaces.reservation.max')}</Label>
+                <Input
+                  id="space-reservation-max"
+                  type="number"
+                  className="w-24"
+                  min={1}
+                  max={limit}
+                  value={max}
+                  aria-invalid={!validMax || undefined}
+                  aria-describedby="space-reservation-max-error"
+                  onChange={(e) => setMax(e.target.value)}
+                />
+                <FieldError
+                  id="space-reservation-max-error"
+                  message={validMax ? undefined : t(`spaces.reservation.maxRange.${unit}`, { max: limit })}
+                />
+              </div>
+              {unit === 'hours' && (
+                <>
+                  <div className="space-y-1">
+                    <Label htmlFor="space-reservation-opens">{t('spaces.reservation.opens')}</Label>
+                    <Select id="space-reservation-opens" className="w-28" value={opens} onChange={(e) => setOpens(Number(e.target.value))}>
+                      {hoursOfDay.map((h) => (
+                        <option key={h} value={h}>
+                          {hourLabel(h)}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="space-reservation-closes">{t('spaces.reservation.closes')}</Label>
+                    <Select id="space-reservation-closes" className="w-28" value={closes} onChange={(e) => setCloses(Number(e.target.value))}>
+                      {hoursOfDay.map((h) => (
+                        <option key={h} value={h}>
+                          {hourLabel(h)}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+          {choice !== 'none' && unit === 'hours' && (
+            <p className="text-xs text-muted-foreground">
+              {opens === closes ? t('spaces.reservation.allDay') : closes < opens ? t('spaces.reservation.crossesMidnight') : null}
+            </p>
+          )}
+          <Button size="sm" disabled={!changed || (choice !== 'none' && !validMax)} loading={save.isPending} onClick={() => save.mutate()}>
             {t('spaces.save')}
           </Button>
         </div>
       ) : (
         <p className="text-sm">{t(`spaces.reservation.choices.${current}`)}</p>
+      )}
+      {space.reservationRequired && (
+        <p className="text-sm">
+          <span className="text-muted-foreground">{t('spaces.reservation.rulesLabel')}:</span> {rulesText(saved, t)}
+        </p>
       )}
       <p className="text-xs text-muted-foreground">{t(`spaces.reservation.hints.${current === 'none' ? choice : current}`)}</p>
     </section>

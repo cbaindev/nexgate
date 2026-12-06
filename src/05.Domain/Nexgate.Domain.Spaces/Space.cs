@@ -57,6 +57,21 @@ public sealed class Space
     /// <summary><c>guests</c> o <c>everyone</c> cuando requiere reserva; si no, nulo.</summary>
     public string? ReservationScope { get; private set; }
 
+    /// <summary><c>hours</c> o <c>days</c> cuando requiere reserva (D-46); si no, nulo.</summary>
+    public string? ReservationUnit { get; private set; }
+
+    /// <summary>Máximo de horas o de días de una reserva; nulo sin reserva.</summary>
+    public int? ReservationMax { get; private set; }
+
+    /// <summary>Por horas, apertura del horario habilitado en la hora de la propiedad; nulo por días o sin reserva.</summary>
+    public TimeOnly? ReservationOpensAt { get; private set; }
+
+    /// <summary>
+    /// Por horas, cierre del horario habilitado. Si no es posterior a la apertura, el horario pasa la medianoche; igual a la
+    /// apertura, es todo el día.
+    /// </summary>
+    public TimeOnly? ReservationClosesAt { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -120,29 +135,90 @@ public sealed class Space
         if (!isCommon)
         {
             // Solo un espacio común requiere reserva.
-            ReservationRequired = false;
-            ReservationScope = null;
+            ClearReservation();
         }
 
         UpdatedAt = now;
     }
 
-    /// <summary>Marca o desmarca el espacio como espacio con reserva (D-43). Solo un espacio común puede requerirla.</summary>
-    public void SetReservation(bool required, string? scope, DateTimeOffset now)
+    /// <summary>
+    /// Marca o desmarca el espacio como espacio con reserva (D-43), con sus reglas de tiempo (D-46). Solo un espacio común
+    /// puede requerirla. Por horas, el máximo va de 1 a 24 y el horario es obligatorio y en horas enteras; por días, de 1 a
+    /// 30 y sin horario.
+    /// </summary>
+    public void SetReservation(bool required, string? scope, string? unit, int? max, TimeOnly? opensAt, TimeOnly? closesAt,
+        DateTimeOffset now)
     {
-        if (required && !IsCommon)
+        if (!required)
+        {
+            ClearReservation();
+            UpdatedAt = now;
+            return;
+        }
+
+        if (!IsCommon)
         {
             throw new DomainValidationException(nameof(ReservationRequired), "Solo un espacio común puede requerir reserva.");
         }
 
-        if (required && !ReservationScopeNames.All.Contains(scope))
+        if (!ReservationScopeNames.All.Contains(scope))
         {
             throw new DomainValidationException(nameof(ReservationScope), "Alcance inválido: guests o everyone.");
         }
 
-        ReservationRequired = required;
-        ReservationScope = required ? scope : null;
+        if (!ReservationUnitNames.All.Contains(unit))
+        {
+            throw new DomainValidationException("Unit", "Unidad inválida: hours o days.");
+        }
+
+        var byHours = unit == ReservationUnitNames.Hours;
+        var limit = byHours ? ReservationRuleLimits.MaxHours : ReservationRuleLimits.MaxDays;
+        if (max is not { } maximum || maximum < 1 || maximum > limit)
+        {
+            throw new DomainValidationException("MaxQuantity",
+                byHours ? $"El máximo va de 1 a {limit} horas." : $"El máximo va de 1 a {limit} días.");
+        }
+
+        if (byHours)
+        {
+            CheckWholeHour(opensAt, "OpensAt", "la apertura");
+            CheckWholeHour(closesAt, "ClosesAt", "el cierre");
+        }
+        else if (opensAt is not null || closesAt is not null)
+        {
+            throw new DomainValidationException("OpensAt", "Por días no hay horario habilitado: cada día va de 00:00 a 00:00.");
+        }
+
+        ReservationRequired = true;
+        ReservationScope = scope;
+        ReservationUnit = unit;
+        ReservationMax = maximum;
+        ReservationOpensAt = byHours ? opensAt : null;
+        ReservationClosesAt = byHours ? closesAt : null;
         UpdatedAt = now;
+    }
+
+    private static void CheckWholeHour(TimeOnly? value, string field, string what)
+    {
+        if (value is not { } time)
+        {
+            throw new DomainValidationException(field, $"Por horas, {what} del horario es obligatorio.");
+        }
+
+        if (time.Minute != 0 || time.Second != 0 || time.Millisecond != 0 || time.Microsecond != 0)
+        {
+            throw new DomainValidationException(field, $"Por horas, {what} del horario va en horas enteras.");
+        }
+    }
+
+    private void ClearReservation()
+    {
+        ReservationRequired = false;
+        ReservationScope = null;
+        ReservationUnit = null;
+        ReservationMax = null;
+        ReservationOpensAt = null;
+        ReservationClosesAt = null;
     }
 
     /// <summary>Le pone a la raíz el nombre de su propiedad. Solo lo usa el cambio de nombre de la propiedad (D-38).</summary>

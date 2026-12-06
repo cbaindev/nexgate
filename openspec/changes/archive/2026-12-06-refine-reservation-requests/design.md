@@ -48,7 +48,7 @@
 - **Validaciones**:
   - un inicio en el pasado es 400;
   - el tope de 24 horas de `Reservation.Request` se va: la duración ya la limita el espacio. La entidad conserva la regla de que el fin sea posterior al inicio.
-- **Conversión de zona**: `TimeZoneInfo.FindSystemTimeZoneById` con el id IANA, que .NET resuelve en Linux y en Windows. Una hora local inexistente (salto de horario) es 400 con un mensaje claro, y una ambigua toma el primer instante.
+- **Conversión de zona**: NodaTime con la base IANA (`DateTimeZoneProviders.Tzdb`), como Access y Tenancy. `TimeZoneInfo` no sirve: con `InvariantGlobalization` no convierte ids IANA en Windows. El cálculo vive en `Nexgate.Service.Occupancy` (`ReservationSlot`), porque el dominio no puede depender de paquetes externos. Una hora local inexistente (salto de horario) es 400 con un mensaje claro, y una ambigua toma el primer instante.
 
 ### 3. La ocupación sale de la persona
 
@@ -56,7 +56,7 @@
   - **ninguna**: 400 con `requester_without_unit` en `RequestedBy`;
   - **una**: se toma, y un `unitId` distinto es 400;
   - **varias**: `unitId` es obligatorio y tiene que ser una de ellas; si no, 400 con `unit_required` en `UnitId`.
-- La SPA usa `GET /subjects/{id}/groups`, que ya existe, para mostrar las ocupaciones solo cuando son varias.
+- La SPA toma las ocupaciones vigentes de la persona de la lista de ocupaciones de la propiedad, que el formulario ya carga, y las muestra solo cuando son varias. `GET /subjects/{id}/groups` no filtra por vigencia.
 - Alternativa descartada: tomar la primera ocupación sin preguntar. El usuario eligió que se elija entre las de la persona.
 
 ### 4. Contrato

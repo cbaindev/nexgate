@@ -36,14 +36,16 @@ public sealed class ReservationsController(IReservationService reservations, ICu
     [RequirePermission(Permissions.AccessManage)]
     [EndpointName("createReservation")]
     [EndpointSummary("Pedir una reserva")]
-    [EndpointDescription("Para un espacio común que requiere reserva, a nombre de una ocupación y de un integrante vigente, por hasta " +
-        "24 horas. Queda pendiente hasta que el administrador la apruebe.")]
+    [EndpointDescription("Para un espacio común que requiere reserva, a nombre de una persona de la propiedad (D-46). La ocupación " +
+        "sale de la persona: si integra varias, hay que indicar una (400 unit_required); si ninguna, 400 requester_without_unit. " +
+        "El sistema calcula la franja en la hora de la propiedad desde el día, la hora de inicio (por horas) y la cantidad, dentro " +
+        "del máximo y del horario del espacio. Queda pendiente hasta que el administrador la apruebe.")]
     [ProducesResponseType<ReservationDto>(StatusCodes.Status201Created)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<IResult> Create(Guid siteId, CreateReservationRequest request, CancellationToken ct) =>
         scope.DenyManage(siteId) ?? AccessResults.ToHttp(
-            await reservations.RequestAsync(siteId, new ReservationInput(request.SpaceId!.Value, request.UnitId!.Value, request.RequestedBy!.Value,
-                request.StartsAt!.Value, request.EndsAt!.Value), ct),
+            await reservations.RequestAsync(siteId, new ReservationInput(request.SpaceId!.Value, request.RequestedBy!.Value, request.UnitId,
+                request.Date!.Value, request.StartHour, request.Quantity!.Value), ct),
             reservation => Results.Created($"/api/v1/reservations/{reservation.Id}", reservation));
 
     [HttpGet("reservations/{id:guid}")]

@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="NodaTime" Version="3.3.7" />
+    <InternalsVisibleTo Include="Nexgate.Test.Api" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Nexgate.Service.Occupancy.Contracts\Nexgate.Service.Occupancy.Contracts.csproj" />
     <ProjectReference Include="..\Nexgate.Service.People.Contracts\Nexgate.Service.People.Contracts.csproj" />
     <ProjectReference Include="..\Nexgate.Service.Spaces.Contracts\Nexgate.Service.Spaces.Contracts.csproj" />

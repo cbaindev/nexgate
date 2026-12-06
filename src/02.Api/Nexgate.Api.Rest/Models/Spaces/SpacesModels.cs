@@ -30,12 +30,21 @@ public sealed record UpdateSpaceRequest(
     string? Type,
     bool? IsCommon);
 
-/// <summary>Reserva de un espacio común (D-43): si la requiere y a quién alcanza.</summary>
+/// <summary>
+/// Reserva de un espacio común (D-43): si la requiere, a quién alcanza y sus reglas de tiempo (D-46). Con reserva, la
+/// unidad y el máximo son obligatorios y, por horas, también el horario (en horas enteras de la propiedad; si el cierre no
+/// es posterior a la apertura, pasa la medianoche, y 00:00 a 00:00 es todo el día).
+/// </summary>
 public sealed record SpaceReservationRequest(
     [Required(ErrorMessage = "Falta indicar si requiere reserva")]
     bool? Required,
     [AllowedValues(null, ReservationScopeNames.Guests, ReservationScopeNames.Everyone, ErrorMessage = "Alcance inválido: guests o everyone")]
-    string? Scope);
+    string? Scope,
+    [AllowedValues(null, ReservationUnitNames.Hours, ReservationUnitNames.Days, ErrorMessage = "Unidad inválida: hours o days")]
+    string? Unit,
+    int? MaxQuantity,
+    TimeOnly? OpensAt,
+    TimeOnly? ClosesAt);
 
 /// <summary>Alta y modificación de un punto de acceso. El modo de fallo es obligatorio y no tiene valor por omisión.</summary>
 public sealed record AccessPointRequest(

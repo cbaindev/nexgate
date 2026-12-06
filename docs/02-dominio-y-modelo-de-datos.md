@@ -175,14 +175,24 @@ En el código, la ocupación es `Unit` y su vínculo con un espacio es `Occupanc
   - ven los permisos de toda la ocupación solo el titular y el co-titular.
   - Lo responde `GET /groups/{id}/managers`. Las cuentas de residentes (cambios 10 y 19) lo van a usar para autorizar.
 
-## Reservas de espacios comunes (add-common-space-reservations)
+## Reservas de espacios comunes (add-common-space-reservations y refine-reservation-requests)
 
 - **Configuración** (en `spaces.space`, D-43): un espacio común puede requerir reserva (`reservation_required`) con un alcance (`reservation_scope`):
   - `guests`: la reserva da acceso solo a sus autorizados; los integrantes de una ocupación pueden tener además un permiso propio;
   - `everyone`: la reserva da acceso a los integrantes de la ocupación que reservó y a sus autorizados; no hay permisos manuales.
   - Un espacio que deja de ser común pierde la configuración.
+- **Reglas de tiempo** (en `spaces.space`, D-46), obligatorias con reserva y nulas sin ella:
+  - `reservation_unit`: `hours` o `days`;
+  - `reservation_max`: de 1 a 24 horas o de 1 a 30 días;
+  - por horas, `reservation_opens_at` y `reservation_closes_at` (`time`, en horas enteras de la propiedad): si el cierre no es posterior a la apertura, el horario pasa la medianoche (de 10:00 a 02:00), y `00:00` a `00:00` es todo el día. Por días no hay horario.
+  - Los espacios que ya requerían reserva quedaron por horas, con máximo 24 y todo el día.
+- **Pedido** (D-46): se indica la persona (un sujeto de la propiedad), el espacio, el día, la cantidad y, por horas, la hora de inicio.
+  - La ocupación sale de la persona: si integra una sola ocupación vigente de la propiedad, es esa; si integra varias, se indica una de ellas (`unit_required`); si ninguna, no puede pedir (`requester_without_unit`).
+  - El sistema calcula la franja en la zona de la propiedad: por horas, desde el día a la hora de inicio y por la cantidad de horas en tiempo transcurrido (en un cambio de horario se conserva la duración; una hora que no existe ese día se rechaza); por días, de 00:00 a 00:00.
+  - La franja tiene que entrar en el horario: en uno que pasa la medianoche, las horas de la madrugada son las del día elegido y cuentan contra la apertura del día anterior ("el sábado a la 1" es la madrugada del sábado).
+  - Se rechaza una cantidad mayor que el máximo y un inicio en el pasado.
 - **Tablas** (esquema `occupancy`, con RLS):
-  - `reservation`: espacio, ocupación, quién la pidió (un integrante vigente), franja `[starts_at, ends_at)` de hasta 24 horas, estado y decisión (quién, cuándo y motivo).
+  - `reservation`: espacio, ocupación, quién la pidió (un integrante vigente), franja `[starts_at, ends_at)` que limitan las reglas del espacio, estado y decisión (quién, cuándo y motivo).
   - `reservation_guest`: los autorizados, personas del padrón de la propiedad, una vez cada una.
 - **Estados** (D-44): `pending` → `approved` o `rejected`; `pending` o `approved` → `cancelled`. Lo aprueba el administrador, y no se aprueba una reserva que se pisa con otra aprobada del mismo espacio.
 - **Acceso**: solo una reserva aprobada da acceso, con otorgamientos de origen `reservation` al espacio y vigencia igual a la franja. Los mantiene Access a través del gancho `IReservationAccessListener`, y no se tocan a mano. Una ocupación o un espacio con reservas no se eliminan.

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarCheck, Check, Plus, Trash2, UserPlus, X } from 'lucide-react'
+import { CalendarCheck, Check, Plus, Search, Trash2, UserPlus, X } from 'lucide-react'
 import { type FormEvent, useMemo, useState } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/api/client'
 import { ApiError, describeError, unwrap } from '@/api/errors'
@@ -18,10 +19,12 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { subjectsKey, type Subject } from '@/features/access/model'
-import { subjectName } from '@/features/access/person'
+import { formatDocumentNumber, subjectName, subjectSearchText } from '@/features/access/person'
 import { type Group, groupsKey } from '@/features/groups/GroupsPage'
+import { normalize } from '@/features/spaces/model'
 import { useSiteStructure } from '@/features/spaces/queries'
 import { formatSiteDateTime, toSiteInstant, toSiteLocal } from '@/lib/zoned-time'
+import { hourLabel, maxHoursFrom, type ReservationRules, rulesOf, rulesText, slotOf, startHours } from './slots'
 import { hasPermissionOnSite, useSession } from '@/session/session'
 
 export type Reservation = components['schemas']['ReservationDto']
@@ -53,7 +56,8 @@ function dayLabel(iso: string, timeZone: string) {
 
 /**
  * Reservas de los espacios comunes de la propiedad (add-common-space-reservations, D-43 y D-44): agenda de los próximos
- * días, pedido a nombre de una ocupación, aprobación del administrador y autorizados de cada reserva.
+ * días, pedido por persona dentro de las reglas de tiempo del espacio (refine-reservation-requests, D-46), aprobación del
+ * administrador y autorizados de cada reserva.
  */
 export function ReservationsPage() {
   const { t } = useTranslation()
@@ -165,13 +169,13 @@ export function ReservationsPage() {
       )}
       <Sheet open={requesting} onOpenChange={setRequesting}>
         <SheetContent closeLabel={t('spaces.close')}>
-          {requesting && groups.data && (
+          {requesting && groups.data && subjects.data && (
             <RequestForm
               site={site}
-              spaces={reservable.map((s) => ({ id: s.id, name: tree.path(s.id) }))}
+              spaces={reservable.map((s) => ({ id: s.id, name: tree.path(s.id), rules: rulesOf(s) }))}
               initialSpace={spaceId}
               groups={groups.data}
-              nameOf={nameOf}
+              subjects={subjects.data ?? []}
               onDone={() => setRequesting(false)}
             />
           )}
@@ -345,19 +349,46 @@ function ReservationItem({
   )
 }
 
+/** Si la persona integra la ocupación hoy (vigencia de su membresía). */
+function isCurrentMember(group: Group, subjectId: string, now: number) {
+  return group.members.some(
+    (m) =>
+      m.subjectId === subjectId &&
+      (!m.validFrom || Date.parse(m.validFrom) <= now) &&
+      (!m.validUntil || now < Date.parse(m.validUntil)),
+  )
+}
+
+/** Hoy en la propiedad (`YYYY-MM-DD`). */
+function siteToday(timeZone: string) {
+  return toSiteLocal(new Date().toISOString(), timeZone).slice(0, 10)
+}
+
+/** "sábado 5, de 20:00 a 02:00" o, por días, "del sábado 5 al lunes 7". */
+function slotLabel(slot: { startsAt: string; endsAt: string }, byDays: boolean, timeZone: string, t: TFunction) {
+  const day = (iso: string) => new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', timeZone }).format(new Date(iso))
+  const time = (iso: string) => formatSiteDateTime(iso, timeZone).slice(11)
+  return byDays
+    ? t('reservations.slotDays', { from: day(slot.startsAt), to: day(slot.endsAt) })
+    : t('reservations.slotHours', { day: day(slot.startsAt), from: time(slot.startsAt), to: time(slot.endsAt) })
+}
+
+/** Cuántos resultados del buscador de personas se muestran. */
+const PersonMatches = 8
+
 function RequestForm({
   site,
   spaces,
   initialSpace,
   groups,
-  nameOf,
+  subjects,
   onDone,
 }: {
   site: Site
-  spaces: { id: string; name: string }[]
+  spaces: { id: string; name: string; rules: ReservationRules }[]
   initialSpace: string
   groups: Group[]
-  nameOf: (id: string) => string
+  subjects: Subject[]
   onDone: () => void
 }) {
   const { t } = useTranslation()
@@ -365,12 +396,35 @@ function RequestForm({
   const organizationId = session.status === 'active' ? session.organizationId : null
   const queryClient = useQueryClient()
   const [spaceId, setSpaceId] = useState(initialSpace)
-  const [unitId, setUnitId] = useState('')
+  const [query, setQuery] = useState('')
   const [requestedBy, setRequestedBy] = useState('')
-  const [startsAt, setStartsAt] = useState('')
-  const [endsAt, setEndsAt] = useState('')
+  const [unitId, setUnitId] = useState('')
+  const [date, setDate] = useState('')
+  const [startHour, setStartHour] = useState('')
+  const [quantity, setQuantity] = useState('')
   const [checked, setChecked] = useState(false)
-  const group = groups.find((g) => g.id === unitId)
+  const today = siteToday(site.timeZone)
+  const space = spaces.find((s) => s.id === spaceId)
+  const rules = space?.rules
+  const byDays = rules?.unit === 'days'
+  const person = subjects.find((s) => s.id === requestedBy)
+  const personGroups = useMemo(() => {
+    const now = Date.now()
+    return requestedBy ? groups.filter((g) => isCurrentMember(g, requestedBy, now)).sort((a, b) => a.name.localeCompare(b.name)) : []
+  }, [groups, requestedBy])
+  const wanted = normalize(query.trim())
+  // El documento se busca también tipeado con puntos ("30.111").
+  const wantedDigits = /^[\d.\s-]+$/.test(query.trim()) ? query.replace(/\D/g, '') : ''
+  const matches = wanted
+    ? subjects
+        .filter((s) => normalize(subjectSearchText(s)).includes(wanted) || (wantedDigits && s.person?.documentNumber.includes(wantedDigits)))
+        .slice(0, PersonMatches)
+    : []
+  const hours = rules && !byDays ? startHours(rules) : []
+  const limit = rules ? (byDays ? rules.max : startHour === '' ? 0 : maxHoursFrom(rules, Number(startHour))) : 0
+  const count = Number(quantity)
+  const ready = rules && date && (byDays || startHour !== '') && count >= 1 && count <= limit
+  const slot = ready ? slotOf(rules, date, byDays ? null : Number(startHour), count, site.timeZone) : null
   const save = useMutation({
     mutationFn: async () =>
       unwrap(
@@ -378,10 +432,11 @@ function RequestForm({
           params: { path: { siteId: site.id } },
           body: {
             spaceId,
-            unitId,
             requestedBy,
-            startsAt: toSiteInstant(startsAt, site.timeZone),
-            endsAt: toSiteInstant(endsAt, site.timeZone),
+            unitId: personGroups.length > 1 ? unitId : null,
+            date,
+            startHour: byDays ? null : Number(startHour),
+            quantity: count,
           },
         }),
       ),
@@ -392,12 +447,24 @@ function RequestForm({
   })
   const error = save.error instanceof ApiError ? save.error : null
   const required = (value: string) => (checked && !value ? t('reservations.required') : undefined)
-  const fieldErrors = ['spaceId', 'unitId', 'requestedBy', 'startsAt', 'endsAt'].some((f) => error?.fieldError(f))
+  const fieldErrors = ['spaceId', 'unitId', 'requestedBy', 'date', 'startHour', 'quantity'].some((f) => error?.fieldError(f))
+
+  function changeSpace(id: string) {
+    setSpaceId(id)
+    setStartHour('')
+    setQuantity('')
+  }
+
+  function choosePerson(id: string) {
+    setRequestedBy(id)
+    setUnitId('')
+    setQuery('')
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault()
     setChecked(true)
-    if (!spaceId || !unitId || !requestedBy || !startsAt || !endsAt) return
+    if (!spaceId || !requestedBy || personGroups.length === 0 || (personGroups.length > 1 && !unitId) || !ready) return
     save.mutate()
   }
 
@@ -411,7 +478,7 @@ function RequestForm({
         {save.error && !fieldErrors && <Alert variant="destructive">{describeError(save.error, t)}</Alert>}
         <div className="space-y-2">
           <Label htmlFor="reservation-space">{t('reservations.space')}</Label>
-          <Select id="reservation-space" value={spaceId} onChange={(e) => setSpaceId(e.target.value)}>
+          <Select id="reservation-space" value={spaceId} onChange={(e) => changeSpace(e.target.value)}>
             <option value="" disabled>
               {t('reservations.chooseSpace')}
             </option>
@@ -421,62 +488,146 @@ function RequestForm({
               </option>
             ))}
           </Select>
+          {rules && <p className="text-xs text-muted-foreground">{rulesText(rules, t)}</p>}
           <FieldError id="reservation-space-error" message={required(spaceId) ?? error?.fieldError('spaceId')} />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="reservation-group">{t('reservations.group')}</Label>
-          <Select
-            id="reservation-group"
-            value={unitId}
-            onChange={(e) => {
-              setUnitId(e.target.value)
-              setRequestedBy(groups.find((g) => g.id === e.target.value)?.holderSubjectId ?? '')
-            }}
-          >
-            <option value="" disabled>
-              {t('reservations.chooseGroup')}
-            </option>
-            {groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </Select>
-          <FieldError id="reservation-group-error" message={required(unitId) ?? error?.fieldError('unitId')} />
+          <Label htmlFor="reservation-person">{t('reservations.person')}</Label>
+          {person ? (
+            <div className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{subjectName(person)}</span>
+                {person.person && (
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {t(`access.person.documentShort.${person.person.documentType}`, { defaultValue: person.person.documentType })}{' '}
+                    {formatDocumentNumber(person.person.documentType, person.person.documentNumber)}
+                  </span>
+                )}
+              </span>
+              <Button type="button" size="sm" variant="ghost" onClick={() => choosePerson('')}>
+                {t('reservations.changePerson')}
+              </Button>
+            </div>
+          ) : (
+            <>
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Input
+                  id="reservation-person"
+                  type="search"
+                  className="pl-9"
+                  value={query}
+                  placeholder={t('reservations.personPlaceholder')}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
+              {wanted &&
+                (matches.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">{t('reservations.noPersonMatches')}</p>
+                ) : (
+                  <ul aria-label={t('reservations.personMatches')} className="space-y-0.5 rounded-lg border p-1">
+                    {matches.map((s) => (
+                      <li key={s.id}>
+                        <button
+                          type="button"
+                          onClick={() => choosePerson(s.id)}
+                          className="flex w-full flex-col rounded-md px-2.5 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <span className="truncate">{subjectName(s)}</span>
+                          {s.person && (
+                            <span className="truncate text-xs text-muted-foreground">
+                              {t(`access.person.documentShort.${s.person.documentType}`, { defaultValue: s.person.documentType })}{' '}
+                              {formatDocumentNumber(s.person.documentType, s.person.documentNumber)}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ))}
+            </>
+          )}
+          <FieldError id="reservation-person-error" message={required(requestedBy) ?? error?.fieldError('requestedBy')} />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="reservation-requester">{t('reservations.requester')}</Label>
-          <Select id="reservation-requester" value={requestedBy} disabled={!group} onChange={(e) => setRequestedBy(e.target.value)}>
-            <option value="" disabled>
-              {t('reservations.chooseRequester')}
-            </option>
-            {group?.members.map((m) => (
-              <option key={m.subjectId} value={m.subjectId}>
-                {nameOf(m.subjectId)}
-              </option>
-            ))}
-          </Select>
-          <FieldError id="reservation-requester-error" message={required(requestedBy) ?? error?.fieldError('requestedBy')} />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        {person && personGroups.length === 0 && <Alert variant="destructive">{t('reservations.personWithoutGroup')}</Alert>}
+        {personGroups.length === 1 && (
+          <p className="text-sm">
+            <span className="text-muted-foreground">{t('reservations.group')}:</span> {personGroups[0]!.name}
+          </p>
+        )}
+        {personGroups.length > 1 && (
           <div className="space-y-2">
-            <Label htmlFor="reservation-starts">{t('reservations.startsAt')}</Label>
-            <Input id="reservation-starts" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
-            <FieldError id="reservation-starts-error" message={required(startsAt) ?? error?.fieldError('startsAt')} />
+            <Label htmlFor="reservation-group">{t('reservations.group')}</Label>
+            <Select id="reservation-group" value={unitId} onChange={(e) => setUnitId(e.target.value)}>
+              <option value="" disabled>
+                {t('reservations.chooseGroup')}
+              </option>
+              {personGroups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </Select>
+            <FieldError id="reservation-group-error" message={required(unitId) ?? error?.fieldError('unitId')} />
           </div>
+        )}
+        <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-2">
-            <Label htmlFor="reservation-ends">{t('reservations.endsAt')}</Label>
-            <Input id="reservation-ends" type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
-            <FieldError id="reservation-ends-error" message={required(endsAt) ?? error?.fieldError('endsAt')} />
+            <Label htmlFor="reservation-date">{t('reservations.date')}</Label>
+            <Input id="reservation-date" type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} />
+            <FieldError id="reservation-date-error" message={required(date) ?? error?.fieldError('date')} />
+          </div>
+          {!byDays && (
+            <div className="space-y-2">
+              <Label htmlFor="reservation-start">{t('reservations.startHour')}</Label>
+              <Select
+                id="reservation-start"
+                value={startHour}
+                disabled={!rules}
+                onChange={(e) => {
+                  setStartHour(e.target.value)
+                  if (rules && Number(quantity) > maxHoursFrom(rules, Number(e.target.value))) setQuantity('')
+                }}
+              >
+                <option value="" disabled>
+                  {t('reservations.chooseStart')}
+                </option>
+                {hours.map((h) => (
+                  <option key={h} value={h}>
+                    {hourLabel(h)}
+                  </option>
+                ))}
+              </Select>
+              <FieldError id="reservation-start-error" message={required(startHour) ?? error?.fieldError('startHour')} />
+            </div>
+          )}
+          <div className="space-y-2">
+            <Label htmlFor="reservation-quantity">{byDays ? t('reservations.days') : t('reservations.hours')}</Label>
+            <Select id="reservation-quantity" value={quantity} disabled={limit === 0} onChange={(e) => setQuantity(e.target.value)}>
+              <option value="" disabled>
+                {t('reservations.chooseQuantity')}
+              </option>
+              {Array.from({ length: limit }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>
+                  {byDays ? t('reservations.dayCount', { count: n }) : t('reservations.hourCount', { count: n })}
+                </option>
+              ))}
+            </Select>
+            <FieldError id="reservation-quantity-error" message={required(quantity) ?? error?.fieldError('quantity')} />
           </div>
         </div>
+        {slot && (
+          <p role="status" className="rounded-lg bg-muted px-3 py-2 text-sm font-medium first-letter:uppercase">
+            {slotLabel(slot, byDays, site.timeZone, t)}
+          </p>
+        )}
         <p className="text-xs text-muted-foreground">{t('reservations.requestHint')}</p>
       </div>
       <SheetFooter>
         <Button type="button" variant="outline" onClick={onDone}>
           {t('spaces.cancel')}
         </Button>
-        <Button type="submit" loading={save.isPending}>
+        <Button type="submit" loading={save.isPending} disabled={!!person && personGroups.length === 0}>
           {t('reservations.send')}
         </Button>
       </SheetFooter>

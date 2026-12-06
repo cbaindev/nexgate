@@ -122,6 +122,18 @@ namespace Nexgate.Data.Spaces.Migrations
                         .HasColumnType("ltree")
                         .HasColumnName("path");
 
+                    b.Property<TimeOnly?>("ReservationClosesAt")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("reservation_closes_at");
+
+                    b.Property<int?>("ReservationMax")
+                        .HasColumnType("integer")
+                        .HasColumnName("reservation_max");
+
+                    b.Property<TimeOnly?>("ReservationOpensAt")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("reservation_opens_at");
+
                     b.Property<bool>("ReservationRequired")
                         .HasColumnType("boolean")
                         .HasColumnName("reservation_required");
@@ -130,6 +142,11 @@ namespace Nexgate.Data.Spaces.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("reservation_scope");
+
+                    b.Property<string>("ReservationUnit")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("reservation_unit");
 
                     b.Property<Guid>("SiteId")
                         .HasColumnType("uuid")

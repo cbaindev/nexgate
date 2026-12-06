@@ -111,7 +111,9 @@ public sealed class SpacesController(ISpaceService spaces, ICurrentPermissions p
     [EndpointName("setSpaceReservation")]
     [EndpointSummary("Configurar la reserva de un espacio común")]
     [EndpointDescription("Si el espacio común requiere reserva y a quién alcanza: guests (solo invitados) o everyone (todos) (D-43). " +
-        "Solo espacios comunes. Las reservas aprobadas siguen valiendo hasta su fin aunque deje de requerirla.")]
+        "Con reserva, sus reglas de tiempo (D-46): por horas (máximo de 1 a 24, con un horario habilitado que puede pasar la " +
+        "medianoche) o por días (máximo de 1 a 30). Solo espacios comunes. Las reservas aprobadas siguen valiendo hasta su fin " +
+        "aunque deje de requerirla.")]
     [ProducesResponseType<SpaceDto>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<IResult> SetReservation(Guid id, SpaceReservationRequest request, CancellationToken ct)
@@ -122,7 +124,8 @@ public sealed class SpacesController(ISpaceService spaces, ICurrentPermissions p
         }
 
         return scope.DenyManage(space)
-            ?? SpacesResults.ToHttp(await spaces.SetReservationAsync(id, new SpaceReservationUpdate(request.Required!.Value, request.Scope), ct), Results.Ok);
+            ?? SpacesResults.ToHttp(await spaces.SetReservationAsync(id, new SpaceReservationUpdate(request.Required!.Value, request.Scope,
+                request.Unit, request.MaxQuantity, request.OpensAt, request.ClosesAt), ct), Results.Ok);
     }
 
     [HttpDelete("spaces/{id:guid}")]

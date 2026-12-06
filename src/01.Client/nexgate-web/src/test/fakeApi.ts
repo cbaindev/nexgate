@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
+import { maxHoursFrom, rulesOf, slotOf, startHours } from '@/features/reservations/slots'
 import { siteDayAndMinute } from '@/lib/zoned-time'
 
 type Site = components['schemas']['SiteDto']
@@ -91,6 +92,19 @@ const permissionsByRole: Record<Role, string[]> = {
 
 export const orgA = { id: '11111111-1111-4111-8111-111111111111', name: 'Consorcio Alvear' }
 export const orgB = { id: '22222222-2222-4222-8222-222222222222', name: 'Barrio Las Lomas' }
+
+/** Un espacio sin reserva (D-43) ni reglas de tiempo (D-46). */
+const noReservation = {
+  reservationRequired: false,
+  reservationScope: null,
+  reservationUnit: null,
+  reservationMax: null,
+  reservationOpensAt: null,
+  reservationClosesAt: null,
+}
+
+/** `10:00` → `10:00:00`, como serializa la API un `TimeOnly`. */
+const normalTime = (value: string) => (value.length === 5 ? `${value}:00` : value)
 
 const problem = (status: number, title: string, code: string, extra: Record<string, unknown> = {}) =>
   HttpResponse.json({ type: 'about:blank', title, status, code, correlationId: `corr-${status}`, ...extra }, { status })
@@ -371,7 +385,7 @@ export class FakeApi {
         }
 
         Object.assign(space, { name: body.name, type: body.type, isCommon: body.isCommon })
-        if (!body.isCommon) Object.assign(space, { reservationRequired: false, reservationScope: null })
+        if (!body.isCommon) Object.assign(space, noReservation)
         return HttpResponse.json(space)
       }),
       http.put('*/api/v1/spaces/:id/reservation', async ({ request, params }) => {
@@ -381,13 +395,38 @@ export class FakeApi {
           return denied ?? problem(404, 'No encontrado', 'not_found')
         }
 
-        const body = (await request.json()) as { required: boolean; scope: string | null }
+        const body = (await request.json()) as {
+          required: boolean
+          scope: string | null
+          unit?: string | null
+          maxQuantity?: number | null
+          opensAt?: string | null
+          closesAt?: string | null
+        }
         this.requests.push(`PUT /spaces/${space.id}/reservation`)
-        if (body.required && !space.isCommon) {
+        if (!body.required) {
+          Object.assign(space, noReservation)
+          return HttpResponse.json(space)
+        }
+        if (!space.isCommon) {
           return problem(400, 'Datos inválidos', 'validation', { errors: { Required: ['Solo un espacio común puede requerir reserva.'] } })
         }
+        const limit = body.unit === 'days' ? 30 : 24
+        if (!body.maxQuantity || body.maxQuantity < 1 || body.maxQuantity > limit) {
+          return problem(400, 'Datos inválidos', 'validation', { errors: { MaxQuantity: [`El máximo va de 1 a ${limit}.`] } })
+        }
+        if (body.unit === 'hours' && (!body.opensAt || !body.closesAt)) {
+          return problem(400, 'Datos inválidos', 'validation', { errors: { ClosesAt: ['Por horas, el cierre del horario es obligatorio.'] } })
+        }
 
-        Object.assign(space, { reservationRequired: body.required, reservationScope: body.required ? body.scope : null })
+        Object.assign(space, {
+          reservationRequired: true,
+          reservationScope: body.scope,
+          reservationUnit: body.unit,
+          reservationMax: body.maxQuantity,
+          reservationOpensAt: body.unit === 'hours' ? normalTime(body.opensAt!) : null,
+          reservationClosesAt: body.unit === 'hours' ? normalTime(body.closesAt!) : null,
+        })
         return HttpResponse.json(space)
       }),
       http.delete('*/api/v1/spaces/:id', ({ request, params }) => {
@@ -1129,22 +1168,44 @@ export class FakeApi {
         const siteId = params.siteId as string
         const denied = this.guard(request, siteId)
         if (denied) return denied
-        const body = (await request.json()) as { spaceId: string; unitId: string; requestedBy: string; startsAt: string; endsAt: string }
+        const body = (await request.json()) as {
+          spaceId: string
+          requestedBy: string
+          unitId: string | null
+          date: string
+          startHour: number | null
+          quantity: number
+        }
+        const invalid = (field: string, message: string, code = 'validation') =>
+          problem(400, 'Datos inválidos', code, { errors: { [field]: [message] } })
         const space = this.spaces.find((s) => s.id === body.spaceId && s.siteId === siteId)
-        if (!space?.reservationRequired) {
-          return problem(400, 'Datos inválidos', 'validation', { errors: { SpaceId: ['El espacio no requiere reserva en esta propiedad.'] } })
+        if (!space?.reservationRequired) return invalid('SpaceId', 'El espacio no requiere reserva en esta propiedad.')
+        const now = Date.now()
+        const groups = this.groups.filter(
+          (g) =>
+            g.siteId === siteId &&
+            g.members.some(
+              (m) =>
+                m.subjectId === body.requestedBy &&
+                (!m.validFrom || Date.parse(m.validFrom) <= now) &&
+                (!m.validUntil || now < Date.parse(m.validUntil)),
+            ),
+        )
+        if (groups.length === 0) {
+          return invalid('RequestedBy', 'La persona no integra ninguna ocupación vigente de la propiedad.', 'requester_without_unit')
         }
-        const group = this.groups.find((g) => g.id === body.unitId && g.siteId === siteId)
-        if (!group?.members.some((m) => m.subjectId === body.requestedBy)) {
-          return problem(400, 'Datos inválidos', 'validation', {
-            errors: { RequestedBy: ['Quien pide la reserva tiene que ser un integrante vigente del grupo.'] },
-          })
+        const group = groups.length === 1 && !body.unitId ? groups[0] : groups.find((g) => g.id === body.unitId)
+        if (!group) return invalid('UnitId', 'La persona integra varias ocupaciones: hay que elegir una de ellas.', 'unit_required')
+        const rules = rulesOf(space)
+        if (body.quantity < 1 || body.quantity > rules.max) return invalid('Quantity', `El espacio se reserva por hasta ${rules.max}.`)
+        if (rules.unit === 'hours' && (body.startHour === null || !startHours(rules).includes(body.startHour) || body.quantity > maxHoursFrom(rules, body.startHour))) {
+          return invalid('StartHour', 'La reserva tiene que entrar en el horario del espacio.')
         }
-        if (Date.parse(body.endsAt) <= Date.parse(body.startsAt)) {
-          return problem(400, 'Datos inválidos', 'validation', { errors: { EndsAt: ['El fin de la reserva tiene que ser posterior al inicio.'] } })
-        }
+        const timeZone = this.sites.find((s) => s.id === siteId)?.timeZone ?? 'America/Argentina/Cordoba'
+        const slot = slotOf(rules, body.date, body.startHour, body.quantity, timeZone)
+        if (Date.parse(slot.startsAt) < now) return invalid('Date', 'La reserva no puede empezar en el pasado.')
         this.requests.push(`POST /sites/${siteId}/reservations`)
-        return HttpResponse.json(this.addReservation(group, space, body.startsAt, body.endsAt, { requestedBy: body.requestedBy }), { status: 201 })
+        return HttpResponse.json(this.addReservation(group, space, slot.startsAt, slot.endsAt, { requestedBy: body.requestedBy }), { status: 201 })
       }),
       change('approval', (r) => {
         if (r.status !== 'pending') return stateConflict()
@@ -1342,8 +1403,7 @@ export class FakeApi {
       type,
       name,
       isCommon,
-      reservationRequired: false,
-      reservationScope: null,
+      ...noReservation,
       depth: parent ? parent.depth + 1 : 0,
       ancestorIds: parent ? [...parent.ancestorIds, parent.id] : [],
     }

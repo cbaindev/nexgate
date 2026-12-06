@@ -25,8 +25,17 @@ public sealed record SpaceInput(string Name, string Type, Guid? ParentId, bool I
 
 public sealed record SpaceUpdate(string Name, string Type, bool IsCommon);
 
-/// <summary>Si el espacio común requiere reserva y a quién alcanza (guests o everyone); sin reserva, el alcance es nulo.</summary>
-public sealed record SpaceReservationUpdate(bool Required, string? Scope);
+/// <summary>
+/// Si el espacio común requiere reserva, a quién alcanza (guests o everyone) y sus reglas de tiempo (D-46): la unidad
+/// (hours o days), el máximo y, por horas, el horario habilitado en la hora de la propiedad. Sin reserva, todo es nulo.
+/// </summary>
+public sealed record SpaceReservationUpdate(
+    bool Required,
+    string? Scope,
+    string? Unit = null,
+    int? Max = null,
+    TimeOnly? OpensAt = null,
+    TimeOnly? ClosesAt = null);
 
 public sealed record AccessPointInput(string Name, string Type, Guid ToSpaceId, Guid? FromSpaceId, string FailMode);
 
