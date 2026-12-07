@@ -50,11 +50,11 @@ describe('Navegación por permisos', () => {
   })
 
   it('una sección sin pantallas todavía dice que llega en un próximo cambio', async () => {
-    signedInAs('administrator')
-    renderApp('/miembros')
+    signedInAs('administrator', true)
+    renderApp('/plataforma')
 
     expect(await screen.findByText('Esta sección llega en un próximo cambio.')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Miembros' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Plataforma' })).toBeInTheDocument()
   })
 
   it('una dirección inexistente muestra "página no encontrada"', async () => {

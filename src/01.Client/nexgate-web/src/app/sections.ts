@@ -34,7 +34,7 @@ export interface Section {
 export const sections: Section[] = [
   { id: 'home', group: 'main', descriptionKey: 'sections.descriptions.home', path: '/', labelKey: 'sections.home', icon: LayoutDashboard, requirement: null, built: true },
   { id: 'sites', group: 'operation', descriptionKey: 'sections.descriptions.sites', path: '/propiedades', labelKey: 'sections.sites', icon: Building2, requirement: { permission: 'sites.read' }, built: true },
-  { id: 'members', group: 'administration', descriptionKey: 'sections.descriptions.members', path: '/miembros', labelKey: 'sections.members', icon: Users, requirement: { permission: 'members.read' }, built: false },
+  { id: 'members', group: 'administration', descriptionKey: 'sections.descriptions.members', path: '/miembros', labelKey: 'sections.members', icon: Users, requirement: { permission: 'members.read' }, built: true },
   { id: 'platform', group: 'administration', descriptionKey: 'sections.descriptions.platform', path: '/plataforma', labelKey: 'sections.platform', icon: ShieldCheck, requirement: { platformOperator: true }, built: false },
 ]
 

@@ -52,8 +52,8 @@ SPA progresiva (PWA) de Nexgate (D-29): una sola aplicación web, instalable, co
   - La ficha de la persona lista sus ocupaciones con el rol.
 - **Reservas** (cambio `add-common-space-reservations`, D-43 y D-44; `src/features/reservations`):
   - Es una sección de la propiedad en `/propiedades/{id}/reservas`, visible con `access.read` sobre la propiedad entera.
-  - Muestra la agenda de los próximos 30 días por día, con filtro por espacio. Con `access.manage` se pide una reserva a nombre de una ocupación, se aprueba, se rechaza con motivo, se cancela y se suman o quitan autorizados.
-  - En el detalle de un espacio común se configura si requiere reserva y a quién da acceso.
+  - Muestra la agenda de los próximos 30 días por día, con filtro por espacio. Con `access.manage` se pide una reserva para una persona, buscada por nombre o documento (`refine-reservation-requests`, D-46), se aprueba, se rechaza con motivo, se cancela y se suman o quitan autorizados.
+  - En el detalle de un espacio común se configura si requiere reserva, a quién da acceso y sus reglas de tiempo (horas o días, máximo y horario). `src/features/reservations/slots.ts` calcula las horas válidas y el fin como lo hace la API.
 - **Métodos de ingreso** (cambio `add-entry-methods`, D-40):
   - En la interfaz, las credenciales se llaman "métodos de ingreso".
   - El documento es automático: sale de la ficha, va primero en la lista y solo se puede suspender o habilitar. Se muestra abreviado ("DNI ···456") solo con `people.read`.
@@ -69,11 +69,16 @@ SPA progresiva (PWA) de Nexgate (D-29): una sola aplicación web, instalable, co
 - **Código de reclamo de un dispositivo** (`src/features/devices/ClaimCodeDialog.tsx`):
   - Se muestra una sola vez, en texto y en QR (`src/components/ui/qr-code.tsx`, con `uqr`), y se descarta al cerrar el diálogo.
   - Nunca va a la caché de consultas, a la dirección ni al navegador.
+- **Miembros** (cambio `add-members-screen`, D-03 y D-05; `src/features/members`):
+  - Sección de la organización en `/miembros`, visible con `members.read`. Invitar, asignar y revocar roles y dar de baja exigen `members.manage` con alcance de organización.
+  - El alcance de cada rol se dice en palabras con las propiedades y sus árboles de espacios (`useScopeDirectory`); un rol de espacio no trae la propiedad, se busca en los árboles.
+  - El enlace de la invitación (`/invitacion#token=…`) se muestra una sola vez en `InvitationLinkDialog`, como el código de reclamo: no va a la caché, a la dirección ni al navegador. Mientras no haya correos, quien invita lo comparte.
+- **Aceptar una invitación** (`src/features/invitations`): página pública fuera de la barrera de sesión. Lee el token del fragmento, que no viaja al servidor, y lo quita de la dirección. Sin cuenta, se elige la contraseña; con cuenta, se inicia sesión ahí mismo y se acepta, y se entra a la organización nueva.
 - **Eventos**:
   - La lista se actualiza sola cada 15 s mientras la pestaña está visible, el rango no tiene fin y no está en pausa.
   - La actualización pide solo la primera página, en una consulta aparte, y suma arriba lo nuevo.
   - Los filtros van en la dirección (`?puerta=`, `?persona=`, `?desde=` y `?hasta=`).
-- **Carga por sección**: espacios, ocupaciones, reservas, permisos, dispositivos y eventos se cargan con `lazy` al abrirlos, así el inicio no crece con cada pantalla. El service worker igual precarga todos los fragmentos.
+- **Carga por sección**: espacios, ocupaciones, reservas, permisos, dispositivos, eventos, miembros y la aceptación de invitaciones se cargan con `lazy` al abrirlos, así el inicio no crece con cada pantalla. El service worker igual precarga todos los fragmentos.
 - **Permisos con alcance:**
   - `hasPermissionOnSite` y `hasPermissionOnSpace` en `session.ts` deciden qué acciones se muestran.
   - Un permiso con alcance de un espacio alcanza a ese espacio y a todo lo que tiene adentro; las puertas se manejan con permiso sobre el espacio al que dan.

@@ -19,6 +19,10 @@ type Device = components['schemas']['DeviceDto']
 export type Group = components['schemas']['UnitDto']
 export type Reservation = components['schemas']['ReservationDto']
 type AccessEvent = components['schemas']['AccessEventDto']
+export type Member = components['schemas']['MemberResponse']
+type RoleAssignment = components['schemas']['RoleAssignmentResponse']
+/** Invitación emitida, con lo que la API real guarda del lado del servidor. */
+type StoredInvitation = { token: string; email: string; organizationId: string; role: string; used: boolean; expired: boolean }
 /** La API guarda solo un hash; la simulada guarda el valor para detectar duplicados y simular, y nunca lo devuelve. */
 type StoredCredential = Credential & { value: string }
 
@@ -158,6 +162,56 @@ export class FakeApi {
   simulationBodies: unknown[] = []
   /** Si está, reemplaza los permisos del rol (para probar alcances por espacio). */
   permissionsOverride: Permission[] | null = null
+  /** Miembros de cada organización (add-members-screen). El usuario de la sesión es el administrador de cada una. */
+  members: Record<string, Member[]> = {}
+  /** Invitaciones emitidas, con su token (la API real lo devuelve una sola vez). */
+  invitations: StoredInvitation[] = []
+  /** Correos con cuenta: aceptar una invitación para ellos exige iniciar sesión. */
+  accounts = new Set<string>()
+  /** Contraseñas de las cuentas creadas al aceptar. */
+  createdAccounts: { email: string; password: string }[] = []
+
+  /** Un miembro de la organización con un rol. */
+  addOrganizationMember(organizationId: string, email: string, role = 'guard', scope: Partial<RoleAssignment> = {}): Member {
+    const member: Member = {
+      userId: crypto.randomUUID(),
+      email,
+      roleAssignments: [
+        { id: crypto.randomUUID(), role, scopeType: 'organization', siteId: null, spaceId: null, validFrom: null, validUntil: null, ...scope },
+      ],
+    }
+    this.members[organizationId] = [...this.membersOf(organizationId), member]
+    return member
+  }
+
+  /** Miembros de la organización, con el usuario de la sesión como administrador. */
+  membersOf(organizationId: string): Member[] {
+    this.members[organizationId] ??= [
+      {
+        userId: '99999999-9999-4999-8999-999999999999',
+        email: this.email,
+        roleAssignments: [
+          { id: crypto.randomUUID(), role: 'administrator', scopeType: 'organization', siteId: null, spaceId: null, validFrom: null, validUntil: null },
+        ],
+      },
+    ]
+    return this.members[organizationId]
+  }
+
+  /** Una invitación ya emitida (para armar escenarios de aceptación). */
+  addInvitation(email: string, options: Partial<StoredInvitation> = {}): StoredInvitation {
+    const invitation: StoredInvitation = {
+      token: `inv-${crypto.randomUUID()}`,
+      email,
+      organizationId: orgB.id,
+      role: 'guard',
+      used: false,
+      expired: false,
+      ...options,
+    }
+    this.invitations.push(invitation)
+    return invitation
+  }
 
   private issue() {
     this.tokenCount += 1
@@ -522,6 +576,7 @@ export class FakeApi {
       ...this.accessHandlers(),
       ...this.groupHandlers(),
       ...this.reservationHandlers(),
+      ...this.memberHandlers(),
       ...this.deviceAndEventHandlers(),
     ]
   }
@@ -1129,6 +1184,120 @@ export class FakeApi {
     }
     this.reservations.push(reservation)
     return reservation
+  }
+
+  /** Miembros, invitaciones y roles (add-members-screen), como Identity. */
+  private memberHandlers() {
+    const unauthorized = () => problem(401, 'Se requiere autenticación', 'authentication_required')
+    const invalid = (errors: Record<string, string[]>) => problem(400, 'Datos inválidos', 'validation_error', { errors })
+    const scopeErrors = (body: { scopeType?: string | null; siteId?: string | null; spaceId?: string | null }): Record<string, string[]> | null => {
+      if (body.scopeType === 'site' && !this.sites.some((s) => s.id === body.siteId && s.organizationId === this.activeOrganization)) {
+        return { SiteId: ['La propiedad no existe en la organización.'] }
+      }
+      if (body.scopeType === 'space' && !this.spaces.some((s) => s.id === body.spaceId)) {
+        return { SpaceId: ['El espacio no existe en la organización.'] }
+      }
+      if (!['organization', 'site', 'space'].includes(body.scopeType ?? '')) {
+        return { ScopeType: ['Alcance inválido: organization, site o space.'] }
+      }
+      return null
+    }
+    const assignmentOf = (body: { role: string; scopeType: string; siteId?: string | null; spaceId?: string | null; validFrom?: string | null; validUntil?: string | null }) => ({
+      id: crypto.randomUUID(),
+      role: body.role,
+      scopeType: body.scopeType,
+      siteId: body.scopeType === 'organization' ? null : (body.siteId ?? null),
+      spaceId: body.scopeType === 'space' ? (body.spaceId ?? null) : null,
+      validFrom: body.validFrom ?? null,
+      validUntil: body.validUntil ?? null,
+    })
+    const isAdministrator = (m: Member) => m.roleAssignments.some((a) => a.role === 'administrator' && a.scopeType === 'organization')
+    const lastAdministrator = () =>
+      problem(409, 'La organización no puede quedarse sin administrador.', 'last_administrator')
+
+    return [
+      http.get('*/api/v1/members', ({ request }) => {
+        if (!this.authorized(request) || !this.activeOrganization) return unauthorized()
+        this.requests.push('GET /members')
+        return HttpResponse.json(this.membersOf(this.activeOrganization))
+      }),
+      http.post('*/api/v1/invitations', async ({ request }) => {
+        if (!this.authorized(request) || !this.activeOrganization) return unauthorized()
+        const body = (await request.json()) as { email: string; role: string; scopeType: string; siteId: string | null; spaceId: string | null }
+        this.requests.push('POST /invitations')
+        if (!/^[^@\s]+@[^@\s]+$/.test(body.email ?? '')) return invalid({ Email: ['Correo inválido.'] })
+        const errors = scopeErrors(body)
+        if (errors) return invalid(errors)
+        const invitation = this.addInvitation(body.email.trim().toLowerCase(), { organizationId: this.activeOrganization, role: body.role })
+        return HttpResponse.json(
+          {
+            id: crypto.randomUUID(),
+            email: invitation.email,
+            role: body.role,
+            scopeType: body.scopeType,
+            siteId: body.siteId,
+            spaceId: body.spaceId,
+            expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+            token: invitation.token,
+          },
+          { status: 201 },
+        )
+      }),
+      http.post('*/api/v1/invitations/accept', async ({ request }) => {
+        const body = (await request.json()) as { token: string | null; password: string | null }
+        const invitation = this.invitations.find((i) => i.token === body.token)
+        if (!invitation || invitation.used || invitation.expired) {
+          return problem(400, 'La invitación no es válida o ya venció.', 'invalid_invitation')
+        }
+        if (this.accounts.has(invitation.email) || invitation.email === this.email) {
+          if (!this.authorized(request) || invitation.email !== this.email) return unauthorized()
+          const organization = [orgA, orgB].find((o) => o.id === invitation.organizationId)!
+          if (!this.organizations.some((o) => o.id === organization.id)) this.organizations = [...this.organizations, organization]
+          this.roles[organization.id] = (invitation.role as Role) ?? 'guard'
+        } else {
+          if (!body.password || body.password.length < 12) {
+            return invalid({ Password: ['La contraseña debe tener al menos 12 caracteres.'] })
+          }
+          this.createdAccounts.push({ email: invitation.email, password: body.password })
+          this.accounts.add(invitation.email)
+        }
+        invitation.used = true
+        return HttpResponse.json({ userId: crypto.randomUUID(), organizationId: invitation.organizationId })
+      }),
+      http.post('*/api/v1/members/:userId/role-assignments', async ({ request, params }) => {
+        if (!this.authorized(request) || !this.activeOrganization) return unauthorized()
+        const member = this.membersOf(this.activeOrganization).find((m) => m.userId === params.userId)
+        if (!member) return problem(404, 'No encontrado', 'not_found')
+        const body = (await request.json()) as Parameters<typeof assignmentOf>[0]
+        const errors = scopeErrors(body)
+        if (errors) return invalid(errors)
+        const assignment = assignmentOf(body)
+        member.roleAssignments = [...member.roleAssignments, assignment]
+        this.requests.push(`POST /members/${member.userId}/role-assignments`)
+        return HttpResponse.json(assignment, { status: 201 })
+      }),
+      http.delete('*/api/v1/members/:userId/role-assignments/:assignmentId', ({ request, params }) => {
+        if (!this.authorized(request) || !this.activeOrganization) return unauthorized()
+        const members = this.membersOf(this.activeOrganization)
+        const member = members.find((m) => m.userId === params.userId)
+        const assignment = member?.roleAssignments.find((a) => a.id === params.assignmentId)
+        if (!member || !assignment) return problem(404, 'No encontrado', 'not_found')
+        if (assignment.role === 'administrator' && assignment.scopeType === 'organization' && members.filter(isAdministrator).length === 1) {
+          return lastAdministrator()
+        }
+        member.roleAssignments = member.roleAssignments.filter((a) => a.id !== assignment.id)
+        return new HttpResponse(null, { status: 204 })
+      }),
+      http.delete('*/api/v1/members/:userId', ({ request, params }) => {
+        if (!this.authorized(request) || !this.activeOrganization) return unauthorized()
+        const members = this.membersOf(this.activeOrganization)
+        const member = members.find((m) => m.userId === params.userId)
+        if (!member) return problem(404, 'No encontrado', 'not_found')
+        if (isAdministrator(member) && members.filter(isAdministrator).length === 1) return lastAdministrator()
+        this.members[this.activeOrganization] = members.filter((m) => m.userId !== member.userId)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    ]
   }
 
   /** Reservas de espacios comunes (add-common-space-reservations). */

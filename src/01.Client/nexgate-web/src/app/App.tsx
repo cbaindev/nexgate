@@ -5,6 +5,7 @@ import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import { ApiError } from '@/api/errors'
 import { propertyPath, PropertyLayout, useCurrentSite } from '@/components/property/property'
 import { Skeleton } from '@/components/ui/skeleton'
+import { InvitationPath } from '@/features/invitations/path'
 import { SitesPage } from '@/features/sites/SitesPage'
 import { onSessionReset, restore, useSession } from '@/session/session'
 import { ChooseOrganizationPage } from './ChooseOrganizationPage'
@@ -37,9 +38,14 @@ const ReservationsPage = lazy(() => import('@/features/reservations/Reservations
 const AccessPage = lazy(() => import('@/features/access/AccessPage').then((m) => ({ default: m.AccessPage })))
 const DevicesPage = lazy(() => import('@/features/devices/DevicesPage').then((m) => ({ default: m.DevicesPage })))
 const EventsPage = lazy(() => import('@/features/events/EventsPage').then((m) => ({ default: m.EventsPage })))
+const MembersPage = lazy(() => import('@/features/members/MembersPage').then((m) => ({ default: m.MembersPage })))
+const AcceptInvitationPage = lazy(() =>
+  import('@/features/invitations/AcceptInvitationPage').then((m) => ({ default: m.AcceptInvitationPage })),
+)
 
 const screens: Record<string, () => ReactNode> = {
   sites: () => <SitesPage />,
+  members: () => <MembersPage />,
 }
 
 const propertyScreens: Record<PropertySection['id'], () => ReactNode> = {
@@ -165,6 +171,15 @@ export function AppRoutes() {
     return (
       <Suspense fallback={<LoadingPage />}>
         <DesignPage />
+      </Suspense>
+    )
+  }
+
+  // La aceptación de una invitación se abre desde un enlace, con o sin sesión (design de add-members-screen, decisión 4).
+  if (location.pathname === InvitationPath) {
+    return (
+      <Suspense fallback={<LoadingPage />}>
+        <AcceptInvitationPage />
       </Suspense>
     )
   }

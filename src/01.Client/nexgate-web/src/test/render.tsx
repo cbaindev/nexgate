@@ -4,12 +4,16 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { App, createQueryClient } from '@/app/App'
 import { fake } from './setup'
 
-/** Dirección actual de la aplicación montada (ruta y consulta), para verificar lo que queda en la dirección. */
-export const location = { current: '' }
+/**
+ * Dirección actual de la aplicación montada (ruta y consulta), para verificar lo que queda en la dirección. `hash` es el
+ * fragmento, aparte para no cambiar lo que verifican las pruebas existentes.
+ */
+export const location = { current: '', hash: '' }
 
 function LocationProbe() {
-  const { pathname, search } = useLocation()
+  const { pathname, search, hash } = useLocation()
   location.current = pathname + search
+  location.hash = hash
   return null
 }
 
