@@ -577,35 +577,12 @@ The web application SHALL call credentials "métodos de ingreso", SHALL show for
 - **WHEN** a user tests an access point with a document typed without the PIN
 - **THEN** the result is denied and says that the PIN is required, and neither value stays in the page address or the browser
 
-### Requirement: Groups screen
-The web application SHALL show, inside a site and to users who can read access on the whole site, a groups section with each group's name, kind, holder and number of members, and a group detail with its members and roles, occupied spaces, delegations and the permissions of the whole group. Users who can manage access SHALL be able to change all of them. Texts SHALL say "hogar" for household groups and "equipo" for office groups.
-
-#### Scenario: List groups
-- **WHEN** an administrator opens the groups section of a site
-- **THEN** the application lists each group with its name, kind, holder and number of members
-
-#### Scenario: Permissions of the whole group
-- **WHEN** an administrator opens the permissions of a group
-- **THEN** the application lists the grants of all members, each with the member and marked as from occupancy or manual
-
-#### Scenario: Transfer the holder role
-- **WHEN** an administrator transfers the holder role to another member and confirms
-- **THEN** the detail shows the new holder and the previous one as a member
-
-#### Scenario: Office group
-- **WHEN** an administrator opens an office group
-- **THEN** the texts speak of the members of the team, not of the household
-
-#### Scenario: Read-only users
-- **WHEN** a guard opens a group
-- **THEN** the application shows the detail without actions to change it
-
 ### Requirement: Groups in the person record
-The web application SHALL show, in the details of a subject, the groups the subject belongs to with its role in each, linked to the group.
+The web application SHALL show, in the details of a subject, the groups the subject belongs to with its role in each, each identified by its occupied spaces and its holder and linked to the detail of its first space.
 
 #### Scenario: Groups of a person
-- **WHEN** an administrator opens a subject who is the holder of "Familia García" and a member of "Estudio Pérez"
-- **THEN** the details show both groups with the roles holder and member
+- **WHEN** an administrator opens a subject who is the holder of the occupancy of 5B and a member of the occupancy of office 3
+- **THEN** the details show both occupancies by their spaces with the roles holder and member, each linked to its space
 
 ### Requirement: Reservations screen
 The web application SHALL show, inside a site and to users who can read access on the whole site, a reservations section with the reservations of the next 30 days by day, with status, group, time and authorized persons. Users who can manage access SHALL request by person, found by name or document, with a day, a start and a quantity within the space rules, and SHALL approve, reject, cancel and change authorized persons. Times SHALL use the site time zone.
@@ -650,15 +627,15 @@ The web application SHALL show, in the detail of a common space, whether it requ
 - **THEN** the detail of the space shows those rules
 
 ### Requirement: Occupancy and permissions naming
-The web application SHALL call a group "ocupación" and its link to a space "espacio ocupado" in every text, SHALL call the access section "Permisos", SHALL serve them at `ocupaciones` and `permisos` inside a site, SHALL redirect the old addresses keeping the query, and SHALL NOT show the word "grupo". Identifiers of the API SHALL NOT change.
+The web application SHALL call a group "ocupación" and its link to a space "espacio ocupado" in every text, SHALL call the access section "Permisos" and serve it at `permisos` inside a site, SHALL NOT show the word "grupo", and SHALL redirect the old addresses of the occupancies section (`ocupaciones?ocupacion=X` and `grupos?grupo=X`) to the detail of the first space of that occupancy with the occupancy open. Identifiers of the API SHALL NOT change.
 
 #### Scenario: Section names
 - **WHEN** an administrator looks at the sections of a site
-- **THEN** they are called "Ocupaciones" and "Permisos" and open the addresses ending in `ocupaciones` and `permisos`
+- **THEN** there is a section called "Permisos" at the address ending in `permisos`, and there is no occupancies section
 
 #### Scenario: Old addresses
-- **WHEN** a user opens a saved address of a site ending in `grupos?grupo=X` or in `accesos`
-- **THEN** the application shows the occupancies section with the occupancy X chosen, or the permissions section
+- **WHEN** a user opens a saved address of a site ending in `ocupaciones?ocupacion=X`, `grupos?grupo=X` or `accesos`
+- **THEN** the application shows the detail of the first space of the occupancy X with that occupancy open, or the permissions section
 
 #### Scenario: Grant origin
 - **WHEN** an administrator looks at a grant given by an occupancy
@@ -751,3 +728,37 @@ The web application SHALL offer a page, reachable without a session from the inv
 #### Scenario: Token out of the address
 - **WHEN** the page reads the token of the link
 - **THEN** the token no longer appears in the address bar or in the browser history
+
+### Requirement: Occupancies in the space detail
+The web application SHALL show, in the detail of a space that is neither common nor the root and to users who can read access on the whole site, the groups that occupy that space, each identified by its occupied spaces and its holder, with its members and validity.
+
+#### Scenario: Occupancies of a unit
+- **WHEN** an administrator opens unit 5B, occupied by the group of García that also occupies parking 12
+- **THEN** the detail shows that group as "5B, Cochera 12 · García, Laura" with its members
+
+#### Scenario: Common space
+- **WHEN** an administrator opens the party room, a common space
+- **THEN** the detail does not show the occupancies section
+
+#### Scenario: Read-only users
+- **WHEN** a guard opens unit 5B
+- **THEN** the application shows its occupancies without actions to change them
+
+### Requirement: Occupancy management from the space
+The web application SHALL let users who can manage access, from the detail of a space, add a new group with its holder, assign a group of the site that already exists, remove a group from the space, and manage a group (members and roles, holder transfer, delegations, other occupied spaces and the permissions of the whole group) without leaving the space.
+
+#### Scenario: New occupancy
+- **WHEN** an administrator adds an occupancy to 5B choosing García as holder
+- **THEN** the detail of 5B shows the new occupancy without reloading the page
+
+#### Scenario: Assign an existing occupancy
+- **WHEN** an administrator opens parking 12 and assigns the occupancy of 5B
+- **THEN** parking 12 shows that occupancy, and the occupancy lists both spaces
+
+#### Scenario: Remove the last space
+- **WHEN** an administrator removes from 5B an occupancy that occupies no other space
+- **THEN** the confirmation says that the occupancy will be deleted with its members, and after confirming it no longer appears
+
+#### Scenario: Manage from the space
+- **WHEN** an administrator transfers the holder of an occupancy from the detail of 5B and confirms
+- **THEN** the occupancy shows the new holder without leaving the spaces section

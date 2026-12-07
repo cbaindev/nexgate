@@ -45,11 +45,12 @@ SPA progresiva (PWA) de Nexgate (D-29): una sola aplicación web, instalable, co
   - Lo que se elige dentro de una sección sigue en la consulta: `?espacio=`, `?vista=`, `?sujeto=`, `?dispositivo=` y los filtros de eventos.
   - Las direcciones viejas (`/espacios?propiedad=X`) redirigen.
 - **Hora de la propiedad** (`src/lib/zoned-time.ts`): las fechas y horas se cargan y se muestran en la zona horaria de la propiedad, no en la del navegador (`toSiteInstant`, `toSiteLocal` y `formatSiteDateTime`, solo con `Intl`). Las pruebas corren con `TZ=Asia/Tokyo` para que nada dependa de la zona del proceso.
-- **Ocupaciones** (cambio `add-occupancy-model`, D-42 y D-45; `src/features/groups`):
-  - Es una sección de la propiedad en `/propiedades/{id}/ocupaciones?ocupacion=` (las direcciones viejas con `grupos?grupo=` redirigen), visible con `access.read` sobre la propiedad entera.
-  - Lista las ocupaciones y muestra el detalle en pestañas: integrantes (con roles, pasar la titularidad y quitar), espacios ocupados, delegaciones y permisos de toda la ocupación, con su origen.
-  - Los textos dicen "hogar" o "equipo" según el tipo.
-  - La ficha de la persona lista sus ocupaciones con el rol.
+- **Ocupaciones** (cambios `add-occupancy-model` y `define-occupancies-in-spaces`, D-42, D-45 y D-47; `src/features/groups`):
+  - Se cargan en el detalle del espacio (`SpaceOccupancies`), para espacios que no son comunes ni la raíz y con `access.read` sobre la propiedad entera. No hay sección propia en el menú.
+  - Cada ocupación se muestra por sus espacios y su titular (`groupLabel` en `model.ts`), en el espacio, las reservas y la ficha de la persona.
+  - Desde el espacio se agrega una nueva (titular con `PersonPicker`) o una existente, se quita del espacio (avisa si es el último, que la elimina) y se gestiona en un panel lateral (`OccupancyPanel`, con `?ocupacion=` en la dirección): integrantes, titular, espacios, delegaciones y permisos de toda la ocupación.
+  - Las direcciones viejas (`ocupaciones?ocupacion=` y `grupos?grupo=`) llevan al primer espacio de la ocupación con el panel abierto (`OldOccupancyAddress`).
+  - La ficha de la persona lista sus ocupaciones con el rol y enlaza a su espacio.
 - **Reservas** (cambio `add-common-space-reservations`, D-43 y D-44; `src/features/reservations`):
   - Es una sección de la propiedad en `/propiedades/{id}/reservas`, visible con `access.read` sobre la propiedad entera.
   - Muestra la agenda de los próximos 30 días por día, con filtro por espacio. Con `access.manage` se pide una reserva para una persona, buscada por nombre o documento (`refine-reservation-requests`, D-46), se aprueba, se rechaza con motivo, se cancela y se suman o quitan autorizados.
@@ -78,7 +79,7 @@ SPA progresiva (PWA) de Nexgate (D-29): una sola aplicación web, instalable, co
   - La lista se actualiza sola cada 15 s mientras la pestaña está visible, el rango no tiene fin y no está en pausa.
   - La actualización pide solo la primera página, en una consulta aparte, y suma arriba lo nuevo.
   - Los filtros van en la dirección (`?puerta=`, `?persona=`, `?desde=` y `?hasta=`).
-- **Carga por sección**: espacios, ocupaciones, reservas, permisos, dispositivos, eventos, miembros y la aceptación de invitaciones se cargan con `lazy` al abrirlos, así el inicio no crece con cada pantalla. El service worker igual precarga todos los fragmentos.
+- **Carga por sección**: espacios, reservas, permisos, dispositivos, eventos, miembros y la aceptación de invitaciones se cargan con `lazy` al abrirlos, así el inicio no crece con cada pantalla. El service worker igual precarga todos los fragmentos.
 - **Permisos con alcance:**
   - `hasPermissionOnSite` y `hasPermissionOnSpace` en `session.ts` deciden qué acciones se muestran.
   - Un permiso con alcance de un espacio alcanza a ese espacio y a todo lo que tiene adentro; las puertas se manejan con permiso sobre el espacio al que dan.

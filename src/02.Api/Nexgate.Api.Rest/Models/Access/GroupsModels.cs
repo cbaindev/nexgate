@@ -5,24 +5,14 @@ namespace Nexgate.Api.Rest.Models.Access;
 
 // Solicitudes de los grupos (add-occupancy-model). Los atributos van sobre los parámetros del constructor.
 
-/// <summary>Alta de un grupo con su titular.</summary>
+/// <summary>Alta de una ocupación en un espacio, con su titular y la vigencia del espacio ocupado (D-47).</summary>
 public sealed record CreateGroupRequest(
-    [Required(ErrorMessage = "El nombre es obligatorio")]
-    [StringLength(UnitLimits.NameMaxLength, ErrorMessage = "El nombre no puede superar 100 caracteres")]
-    string? Name,
-    [Required(ErrorMessage = "El tipo es obligatorio")]
-    [AllowedValues(UnitKindNames.Household, UnitKindNames.Office, ErrorMessage = "Tipo de ocupación inválido: household u office")]
-    string? Kind,
     [Required(ErrorMessage = "El titular es obligatorio")]
-    Guid? HolderSubjectId);
-
-public sealed record UpdateGroupRequest(
-    [Required(ErrorMessage = "El nombre es obligatorio")]
-    [StringLength(UnitLimits.NameMaxLength, ErrorMessage = "El nombre no puede superar 100 caracteres")]
-    string? Name,
-    [Required(ErrorMessage = "El tipo es obligatorio")]
-    [AllowedValues(UnitKindNames.Household, UnitKindNames.Office, ErrorMessage = "Tipo de ocupación inválido: household u office")]
-    string? Kind);
+    Guid? HolderSubjectId,
+    [Required(ErrorMessage = "El espacio es obligatorio")]
+    Guid? SpaceId,
+    DateTimeOffset? ValidFrom,
+    DateTimeOffset? ValidUntil);
 
 public sealed record AddMemberRequest(
     [Required(ErrorMessage = "La persona es obligatoria")]

@@ -296,18 +296,6 @@ namespace Nexgate.Data.Occupancy.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("kind");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("name");
-
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid")
                         .HasColumnName("organization_id");
@@ -320,10 +308,6 @@ namespace Nexgate.Data.Occupancy.Migrations
 
                     b.HasIndex("OrganizationId")
                         .HasDatabaseName("ix_unit_organization_id");
-
-                    b.HasIndex("SiteId", "Name")
-                        .IsUnique()
-                        .HasDatabaseName("ux_unit_site_name");
 
                     b.ToTable("unit", "occupancy");
 

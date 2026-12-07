@@ -124,16 +124,7 @@ public interface ISubjectUsage
     Task<bool> IsUsedAsync(Guid subjectId, CancellationToken cancellationToken);
 }
 
-// --- Ocupaciones (add-occupancy-model, D-41, D-42 y D-45). En el código es "Unit"; en la interfaz, "Ocupación". ---
-
-/// <summary>Valores públicos del tipo de grupo: vivienda (la familia) u oficina (el equipo).</summary>
-public static class UnitKindNames
-{
-    public const string Household = "household";
-    public const string Office = "office";
-
-    public static readonly IReadOnlyList<string> All = [Household, Office];
-}
+// --- Ocupaciones (add-occupancy-model, D-42, D-45 y D-47). En el código es "Unit"; en la interfaz, "Ocupación". ---
 
 /// <summary>Valores públicos del rol de un integrante.</summary>
 public static class MembershipRoleNames
@@ -145,15 +136,9 @@ public static class MembershipRoleNames
     public static readonly IReadOnlyList<string> All = [Holder, CoHolder, Member];
 }
 
-public static class UnitLimits
-{
-    public const int NameMaxLength = 100;
-}
-
 /// <summary>Códigos de error estables de los grupos.</summary>
 public static class UnitErrorCodes
 {
-    public const string NameConflict = "unit_name_conflict";
     public const string MembershipConflict = "membership_conflict";
     public const string CoHolderTaken = "co_holder_taken";
     public const string HolderRequired = "holder_required";
@@ -168,12 +153,13 @@ public sealed record UnitOccupancyDto(Guid Id, Guid SpaceId, DateTimeOffset? Val
 public sealed record UnitDelegationDto(Guid Id, Guid SubjectId, Guid GrantedBy, DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil,
     DateTimeOffset? RevokedAt, bool InForce);
 
-/// <summary>Un grupo con todo lo suyo: integrantes, espacios ocupados y delegaciones.</summary>
+/// <summary>
+/// Una ocupación con todo lo suyo: integrantes, espacios ocupados y delegaciones. No tiene nombre ni tipo (D-47): se la
+/// reconoce por sus espacios y su titular.
+/// </summary>
 public sealed record UnitDto(
     Guid Id,
     Guid SiteId,
-    string Name,
-    string Kind,
     Guid HolderSubjectId,
     IReadOnlyList<UnitMemberDto> Members,
     IReadOnlyList<UnitOccupancyDto> Occupancies,
@@ -185,12 +171,11 @@ public sealed record UnitDto(
 /// </summary>
 public sealed record UnitManagersDto(IReadOnlyList<Guid> Managers, IReadOnlyList<Guid> FullViewers);
 
-/// <summary>Un grupo de un sujeto, para su ficha.</summary>
-public sealed record SubjectUnitDto(Guid UnitId, string Name, string Kind, string Role);
+/// <summary>Una ocupación de un sujeto, para su ficha: su rol, el titular y los espacios que ocupa.</summary>
+public sealed record SubjectUnitDto(Guid UnitId, string Role, Guid HolderSubjectId, IReadOnlyList<Guid> SpaceIds);
 
-public sealed record UnitInput(string? Name, string? Kind, Guid HolderSubjectId);
-
-public sealed record UnitUpdate(string? Name, string? Kind);
+/// <summary>Alta de una ocupación en un espacio, con su titular y la vigencia del espacio ocupado (D-47).</summary>
+public sealed record UnitInput(Guid HolderSubjectId, Guid SpaceId, DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil);
 
 public sealed record MemberInput(Guid SubjectId, string? Role, DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil);
 
@@ -207,9 +192,10 @@ public interface IUnitService
 
     Task<OccupancyResult<UnitDto>> CreateAsync(Guid siteId, UnitInput input, CancellationToken cancellationToken);
 
-    Task<OccupancyResult<UnitDto>> UpdateAsync(Guid id, UnitUpdate update, CancellationToken cancellationToken);
-
-    /// <summary>Solo sin integrantes aparte del titular, sin espacios ni delegaciones.</summary>
+    /// <summary>
+    /// Solo sin integrantes aparte del titular, sin espacios ni delegaciones. Queda para las ocupaciones sin espacio de
+    /// antes de D-47: las demás se eliminan quitándoles el último espacio.
+    /// </summary>
     Task<OccupancyResult<Guid>> DeleteAsync(Guid id, CancellationToken cancellationToken);
 
     Task<OccupancyResult<UnitDto>> AddMemberAsync(Guid id, MemberInput input, CancellationToken cancellationToken);
@@ -222,7 +208,11 @@ public interface IUnitService
 
     Task<OccupancyResult<UnitDto>> OccupyAsync(Guid id, OccupancyInput input, CancellationToken cancellationToken);
 
-    Task<OccupancyResult<UnitDto>> VacateAsync(Guid id, Guid occupancyId, CancellationToken cancellationToken);
+    /// <summary>
+    /// Deja un espacio. Si es el último, elimina la ocupación con sus integrantes y delegaciones (Value nulo), salvo que
+    /// esté en uso (Conflict unit_in_use).
+    /// </summary>
+    Task<OccupancyResult<UnitDto?>> VacateAsync(Guid id, Guid occupancyId, CancellationToken cancellationToken);
 
     Task<OccupancyResult<UnitDto>> DelegateAsync(Guid id, DelegationInput input, CancellationToken cancellationToken);
 

@@ -13,7 +13,8 @@ public sealed record GroupGrantDto(Guid SubjectId, GrantDto Grant);
 
 /// <summary>
 /// Ocupaciones de una propiedad (add-occupancy-model; en el código "Unit", en la interfaz "Ocupación", D-45): integrantes con su
-/// rol, espacios ocupados, delegaciones y los permisos de todo el grupo. Con el alcance de accesos: la propiedad entera.
+/// rol, espacios ocupados, delegaciones y los permisos de todo el grupo. Nacen en un espacio y no tienen nombre ni tipo
+/// (D-47). Con el alcance de accesos: la propiedad entera.
 /// </summary>
 [Tags("Groups")]
 [Route(Prefix)]
@@ -25,7 +26,7 @@ public sealed class GroupsController(IUnitService units, IGrantService grants, I
     [RequirePermission(Permissions.AccessRead)]
     [EndpointName("listGroups")]
     [EndpointSummary("Listar las ocupaciones de una propiedad")]
-    [EndpointDescription("Cada ocupación con sus integrantes, espacios ocupados y delegaciones, ordenadas por nombre.")]
+    [EndpointDescription("Cada ocupación con su titular, integrantes, espacios ocupados y delegaciones.")]
     [ProducesResponseType<List<UnitDto>>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<IResult> List(Guid siteId, CancellationToken ct) =>
@@ -34,14 +35,16 @@ public sealed class GroupsController(IUnitService units, IGrantService grants, I
     [HttpPost("sites/{siteId:guid}/groups")]
     [RequirePermission(Permissions.AccessManage)]
     [EndpointName("createGroup")]
-    [EndpointSummary("Crear una ocupación")]
-    [EndpointDescription("Vivienda (la familia) u oficina (el equipo), con su titular, que tiene que ser una persona de la propiedad.")]
+    [EndpointSummary("Crear una ocupación en un espacio")]
+    [EndpointDescription("Con su titular, una persona de la propiedad, y el primer espacio que ocupa, con vigencia opcional (D-47). " +
+        "El espacio tiene que ser de la propiedad y no ser común ni la raíz. La ocupación no tiene nombre ni tipo.")]
     [ProducesResponseType<UnitDto>(StatusCodes.Status201Created)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     [ProblemResponse(StatusCodes.Status409Conflict)]
     public async Task<IResult> Create(Guid siteId, CreateGroupRequest request, CancellationToken ct) =>
         scope.DenyManage(siteId) ?? AccessResults.ToHttp(
-            await units.CreateAsync(siteId, new UnitInput(request.Name, request.Kind, request.HolderSubjectId!.Value), ct),
+            await units.CreateAsync(siteId, new UnitInput(request.HolderSubjectId!.Value, request.SpaceId!.Value, request.ValidFrom,
+                request.ValidUntil), ct),
             unit => Results.Created($"/api/v1/groups/{unit.Id}", unit));
 
     [HttpGet("groups/{id:guid}")]
@@ -53,21 +56,12 @@ public sealed class GroupsController(IUnitService units, IGrantService grants, I
     public async Task<IResult> Get(Guid id, CancellationToken ct) =>
         await VisibleAsync(id, ct) is { } unit ? Results.Ok(unit) : NotFoundProblem();
 
-    [HttpPut("groups/{id:guid}")]
-    [RequirePermission(Permissions.AccessManage)]
-    [EndpointName("updateGroup")]
-    [EndpointSummary("Cambiar el nombre o el tipo de una ocupación")]
-    [ProducesResponseType<UnitDto>(StatusCodes.Status200OK)]
-    [ProblemResponse(StatusCodes.Status404NotFound)]
-    [ProblemResponse(StatusCodes.Status409Conflict)]
-    public Task<IResult> Update(Guid id, UpdateGroupRequest request, CancellationToken ct) =>
-        ManageAsync(id, () => units.UpdateAsync(id, new UnitUpdate(request.Name, request.Kind), ct), ct);
-
     [HttpDelete("groups/{id:guid}")]
     [RequirePermission(Permissions.AccessManage)]
     [EndpointName("deleteGroup")]
     [EndpointSummary("Eliminar una ocupación")]
-    [EndpointDescription("Solo una ocupación que no tiene integrantes aparte del titular, espacios ocupados ni delegaciones (409 unit_in_use).")]
+    [EndpointDescription("Para las ocupaciones sin espacio de antes de D-47: solo sin integrantes aparte del titular, espacios ocupados " +
+        "ni delegaciones (409 unit_in_use). Las demás se eliminan quitándoles su último espacio.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     [ProblemResponse(StatusCodes.Status409Conflict)]
@@ -124,8 +118,8 @@ public sealed class GroupsController(IUnitService units, IGrantService grants, I
     [RequirePermission(Permissions.AccessManage)]
     [EndpointName("addGroupOccupancy")]
     [EndpointSummary("Ocupar un espacio")]
-    [EndpointDescription("Un espacio de la misma propiedad (el departamento, la oficina, el lote), con vigencia opcional. Los " +
-        "integrantes reciben un permiso de origen occupancy a ese espacio.")]
+    [EndpointDescription("Un espacio de la misma propiedad que no sea común ni la raíz (el departamento, la cochera, el lote), con " +
+        "vigencia opcional. Un espacio puede tener varias ocupaciones. Los integrantes reciben un permiso de origen occupancy a ese espacio.")]
     [ProducesResponseType<UnitDto>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     [ProblemResponse(StatusCodes.Status409Conflict)]
@@ -136,10 +130,17 @@ public sealed class GroupsController(IUnitService units, IGrantService grants, I
     [RequirePermission(Permissions.AccessManage)]
     [EndpointName("removeGroupOccupancy")]
     [EndpointSummary("Liberar un espacio")]
+    [EndpointDescription("Si es el último espacio de la ocupación, la elimina con sus integrantes y delegaciones y responde 204 " +
+        "(D-47); si tiene reservas, 409 unit_in_use.")]
     [ProducesResponseType<UnitDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
-    public Task<IResult> Vacate(Guid id, Guid occupancyId, CancellationToken ct) =>
-        ManageAsync(id, () => units.VacateAsync(id, occupancyId, ct), ct);
+    [ProblemResponse(StatusCodes.Status409Conflict)]
+    public async Task<IResult> Vacate(Guid id, Guid occupancyId, CancellationToken ct) =>
+        await VisibleAsync(id, ct) is not { } unit
+            ? NotFoundProblem()
+            : scope.DenyManage(unit.SiteId) ?? AccessResults.ToHttp(await units.VacateAsync(id, occupancyId, ct),
+                remaining => remaining is null ? Results.NoContent() : Results.Ok(remaining));
 
     [HttpPost("groups/{id:guid}/delegations")]
     [RequirePermission(Permissions.AccessManage)]

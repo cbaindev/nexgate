@@ -32,7 +32,8 @@ public class ReservationsApiTests
         var member = await SubjectAsync(admin, site, "López");
         var guest = await SubjectAsync(admin, site, "Ruiz");
         var outsider = await SubjectAsync(admin, site, "Pérez");
-        var group = (await Json(await admin.PostAsJsonAsync($"/api/v1/sites/{site}/groups", new { name = "Familia García", kind = "household", holderSubjectId = holder })))
+        var unit5B = await SpaceAsync(admin, site, root, "unit", "5B");
+        var group = (await Json(await admin.PostAsJsonAsync($"/api/v1/sites/{site}/groups", new { holderSubjectId = holder, spaceId = unit5B })))
             .GetProperty("id").GetGuid();
         await admin.PostAsJsonAsync($"/api/v1/groups/{group}/members", new { subjectId = member });
         Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/v1/spaces/{sum}/reservation", Rules(scope))).StatusCode);
@@ -275,6 +276,10 @@ public class ReservationsApiTests
         await ReservationAsync(admin, b);
 
         Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"/api/v1/groups/{b.Group}")).StatusCode);
+        var occupancy = (await Json(await admin.GetAsync($"/api/v1/groups/{b.Group}"))).GetProperty("occupancies")[0].GetProperty("id").GetGuid();
+        var lastSpace = await admin.DeleteAsync($"/api/v1/groups/{b.Group}/occupancies/{occupancy}");
+        Assert.Equal(HttpStatusCode.Conflict, lastSpace.StatusCode);
+        Assert.Equal("unit_in_use", (await Json(lastSpace)).GetProperty("code").GetString());
         await admin.DeleteAsync($"/api/v1/access-points/{b.SumDoor}");
         Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"/api/v1/spaces/{b.Sum}")).StatusCode);
     }
@@ -370,8 +375,9 @@ public class ReservationsApiTests
         using var factory = new NexgateFactory();
         using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
         var b = await BuildingAsync(admin);
+        var officeSpace = await SpaceAsync(admin, b.Site, b.Root, "unit", "Oficina 1");
         var office = (await Json(await admin.PostAsJsonAsync($"/api/v1/sites/{b.Site}/groups",
-            new { name = "Oficina López", kind = "household", holderSubjectId = b.Member }))).GetProperty("id").GetGuid();
+            new { holderSubjectId = b.Member, spaceId = officeSpace }))).GetProperty("id").GetGuid();
 
         var withoutChoice = await RequestAsync(admin, b, requestedBy: b.Member);
         var chosen = await Json(await RequestAsync(admin, b, requestedBy: b.Member, unitId: office));

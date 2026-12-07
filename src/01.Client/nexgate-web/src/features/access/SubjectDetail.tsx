@@ -13,6 +13,7 @@ import { Card } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
+import { groupAddress, groupLabel } from '@/features/groups/model'
 import { useSiteStructure } from '@/features/spaces/queries'
 import { formatSiteDateTime } from '@/lib/zoned-time'
 import { hasPermissionOnSite, useSession } from '@/session/session'
@@ -25,6 +26,7 @@ import {
   type Grant,
   grantsKey,
   schedulesKey,
+  subjectsKey,
   type Subject,
   validityState,
 } from './model'
@@ -268,7 +270,7 @@ function PersonRecordView({ record }: { record: PersonRecord }) {
   )
 }
 
-/** Ocupaciones que integra la persona, con su rol en cada una (add-occupancy-model, D-45). */
+/** Ocupaciones que integra la persona, con su rol en cada una (add-occupancy-model y define-occupancies-in-spaces, D-47). */
 function Groups({ site, subject }: { site: Site; subject: Subject }) {
   const { t } = useTranslation()
   const session = useSession()
@@ -277,6 +279,16 @@ function Groups({ site, subject }: { site: Site; subject: Subject }) {
     queryKey: ['org', organizationId, 'sites', site.id, 'groups', 'of', subject.id],
     queryFn: async () => unwrap(await api.GET('/api/v1/subjects/{subjectId}/groups', { params: { path: { subjectId: subject.id } } })),
   })
+  // Sin nombre (D-47), cada ocupación se muestra por sus espacios y su titular.
+  const { tree } = useSiteStructure(site.id)
+  const subjects = useQuery({
+    queryKey: subjectsKey(organizationId, site.id),
+    queryFn: async () => unwrap(await api.GET('/api/v1/sites/{siteId}/subjects', { params: { path: { siteId: site.id } } })),
+  })
+  const nameOf = (id: string) => {
+    const found = subjects.data?.find((s) => s.id === id)
+    return found ? subjectName(found) : '…'
+  }
   return (
     <Section id="subject-groups-title" icon={House} title={t('groups.ofPerson')}>
       {groups.isPending && <Loading />}
@@ -286,11 +298,13 @@ function Groups({ site, subject }: { site: Site; subject: Subject }) {
         <ul className="space-y-2" aria-label={t('groups.ofPersonLabel', { name: subjectName(subject) })}>
           {groups.data.map((group) => (
             <li key={group.unitId} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
-              <Link to={`/propiedades/${site.id}/ocupaciones?ocupacion=${group.unitId}`} className="font-medium text-primary underline-offset-4 hover:underline">
-                {group.name}
+              <Link
+                to={group.spaceIds[0] ? groupAddress(site.id, group.spaceIds[0], group.unitId) : `/propiedades/${site.id}/espacios`}
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                {groupLabel(group, tree, nameOf)}
               </Link>
               <Badge variant={group.role === 'member' ? 'secondary' : 'info'}>{t(`groups.roles.${group.role}`)}</Badge>
-              <span className="text-xs text-muted-foreground">{t(`groups.kinds.${group.kind}`)}</span>
             </li>
           ))}
         </ul>

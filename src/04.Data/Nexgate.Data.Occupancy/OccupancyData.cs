@@ -13,7 +13,6 @@ public sealed class OccupancyDbContext(DbContextOptions<OccupancyDbContext> opti
 {
     public const string Schema = "occupancy";
 
-    public const string UnitNameIndex = "ux_unit_site_name";
     public const string MembershipIndex = "ux_membership_unit_subject";
     public const string OccupancyIndex = "ux_occupancy_unit_space";
 
@@ -60,15 +59,10 @@ public sealed class OccupancyDbContext(DbContextOptions<OccupancyDbContext> opti
             unit.Property(u => u.Id).HasColumnName("id").ValueGeneratedNever();
             unit.IsTenantOwned();
             unit.Property(u => u.SiteId).HasColumnName("site_id");
-            unit.Property(u => u.Name).HasColumnName("name").HasMaxLength(UnitLimits.NameMaxLength).IsRequired();
-            unit.Property(u => u.Kind).HasColumnName("kind")
-                .HasConversion(k => UnitNames.ToName(k), k => k == UnitKindNames.Office ? UnitKind.Office : UnitKind.Household)
-                .HasMaxLength(20).IsRequired();
             unit.Property(u => u.CreatedAt).HasColumnName("created_at");
             unit.Ignore(u => u.Holder);
             unit.Ignore(u => u.CoHolder);
             unit.HasIndex(u => u.OrganizationId).HasDatabaseName("ix_unit_organization_id");
-            unit.HasIndex(u => new { u.SiteId, u.Name }).IsUnique().HasDatabaseName(UnitNameIndex);
             unit.HasMany(u => u.Members).WithOne().HasForeignKey(m => m.UnitId).OnDelete(DeleteBehavior.Cascade);
             unit.HasMany(u => u.Occupancies).WithOne().HasForeignKey(o => o.UnitId).OnDelete(DeleteBehavior.Cascade);
             unit.HasMany(u => u.Delegations).WithOne().HasForeignKey(d => d.UnitId).OnDelete(DeleteBehavior.Cascade);
@@ -214,7 +208,6 @@ internal sealed class SubjectStore(OccupancyDbContext db) : ISubjectStore
 public enum UnitSaveOutcome
 {
     Saved,
-    NameConflict,
     MembershipConflict,
     OccupancyConflict
 }
@@ -228,8 +221,6 @@ public interface IUnitStore
 
     /// <summary>El grupo con sus integrantes, ocupaciones y delegaciones, con seguimiento de cambios.</summary>
     Task<Unit?> FindAsync(Guid id, CancellationToken cancellationToken);
-
-    Task<bool> NameInUseAsync(Guid siteId, string name, Guid? exceptId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Unit>> UnitsOfSubjectAsync(Guid subjectId, CancellationToken cancellationToken);
 
@@ -251,7 +242,7 @@ internal sealed class UnitStore(OccupancyDbContext db) : IUnitStore
     private IQueryable<Unit> Full => db.Units.Include(u => u.Members).Include(u => u.Occupancies).Include(u => u.Delegations).AsSplitQuery();
 
     public async Task<IReadOnlyList<Unit>> ListBySiteAsync(Guid siteId, CancellationToken cancellationToken) =>
-        await Full.AsNoTracking().Where(u => u.SiteId == siteId).OrderBy(u => u.Name).ToListAsync(cancellationToken);
+        await Full.AsNoTracking().Where(u => u.SiteId == siteId).OrderBy(u => u.CreatedAt).ThenBy(u => u.Id).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Unit>> ListAllAsync(CancellationToken cancellationToken) =>
         await Full.AsNoTracking().ToListAsync(cancellationToken);
@@ -259,14 +250,8 @@ internal sealed class UnitStore(OccupancyDbContext db) : IUnitStore
     public Task<Unit?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         Full.SingleOrDefaultAsync(u => u.Id == id, cancellationToken);
 
-    public Task<bool> NameInUseAsync(Guid siteId, string name, Guid? exceptId, CancellationToken cancellationToken)
-    {
-        var normalized = name.ToLower();
-        return db.Units.AnyAsync(u => u.SiteId == siteId && u.Name.ToLower() == normalized && u.Id != exceptId, cancellationToken);
-    }
-
     public async Task<IReadOnlyList<Unit>> UnitsOfSubjectAsync(Guid subjectId, CancellationToken cancellationToken) =>
-        await Full.AsNoTracking().Where(u => u.Members.Any(m => m.SubjectId == subjectId)).OrderBy(u => u.Name).ToListAsync(cancellationToken);
+        await Full.AsNoTracking().Where(u => u.Members.Any(m => m.SubjectId == subjectId)).OrderBy(u => u.CreatedAt).ThenBy(u => u.Id).ToListAsync(cancellationToken);
 
     public Task<bool> SubjectIsMemberAsync(Guid subjectId, CancellationToken cancellationToken) =>
         db.Memberships.AnyAsync(m => m.SubjectId == subjectId, cancellationToken);
@@ -293,7 +278,6 @@ internal sealed class UnitStore(OccupancyDbContext db) : IUnitStore
             db.ChangeTracker.Clear();
             return p.ConstraintName switch
             {
-                OccupancyDbContext.UnitNameIndex => UnitSaveOutcome.NameConflict,
                 OccupancyDbContext.MembershipIndex => UnitSaveOutcome.MembershipConflict,
                 _ => UnitSaveOutcome.OccupancyConflict
             };

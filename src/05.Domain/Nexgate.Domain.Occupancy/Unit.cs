@@ -2,12 +2,6 @@ using Nexgate.Service.Occupancy.Contracts;
 
 namespace Nexgate.Domain.Occupancy;
 
-public enum UnitKind
-{
-    Household,
-    Office
-}
-
 public enum MembershipRole
 {
     Holder,
@@ -18,19 +12,6 @@ public enum MembershipRole
 /// <summary>Conversión entre los valores del dominio de grupos y sus valores públicos.</summary>
 public static class UnitNames
 {
-    public static bool TryParseKind(string? value, out UnitKind kind)
-    {
-        (var ok, kind) = value switch
-        {
-            UnitKindNames.Household => (true, UnitKind.Household),
-            UnitKindNames.Office => (true, UnitKind.Office),
-            _ => (false, default)
-        };
-        return ok;
-    }
-
-    public static string ToName(UnitKind kind) => kind == UnitKind.Office ? UnitKindNames.Office : UnitKindNames.Household;
-
     public static bool TryParseRole(string? value, out MembershipRole role)
     {
         (var ok, role) = value switch
@@ -194,7 +175,6 @@ public sealed class Unit
 
     private Unit()
     {
-        Name = string.Empty;
     }
 
     public Guid Id { get; private set; }
@@ -202,10 +182,6 @@ public sealed class Unit
     public Guid OrganizationId { get; private set; }
 
     public Guid SiteId { get; private set; }
-
-    public string Name { get; private set; }
-
-    public UnitKind Kind { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -219,24 +195,17 @@ public sealed class Unit
 
     public Membership? CoHolder => _members.SingleOrDefault(m => m.Role == MembershipRole.CoHolder);
 
-    public static Unit Create(Guid siteId, string name, UnitKind kind, Guid holderSubjectId, DateTimeOffset now)
+    /// <summary>
+    /// Crea la ocupación en un espacio, con su titular (D-47): nace ocupando ese espacio y nunca queda sin espacios. No
+    /// tiene nombre ni tipo: se la reconoce por sus espacios y su titular.
+    /// </summary>
+    public static Unit Create(Guid siteId, Guid holderSubjectId, Guid spaceId, DateTimeOffset? from, DateTimeOffset? until, DateTimeOffset now)
     {
-        var unit = new Unit { Id = Guid.CreateVersion7(now), SiteId = siteId, Kind = kind, CreatedAt = now };
-        unit.Rename(name, kind);
+        Period.Check(from, until);
+        var unit = new Unit { Id = Guid.CreateVersion7(now), SiteId = siteId, CreatedAt = now };
         unit._members.Add(Membership.Create(unit.Id, holderSubjectId, MembershipRole.Holder, null, null, now));
+        unit._occupancies.Add(UnitOccupancy.Create(unit.Id, spaceId, from, until, now));
         return unit;
-    }
-
-    public void Rename(string? name, UnitKind kind)
-    {
-        var trimmed = name?.Trim();
-        if (string.IsNullOrEmpty(trimmed) || trimmed.Length > UnitLimits.NameMaxLength)
-        {
-            throw new DomainValidationException(nameof(Name), $"El nombre es obligatorio y no puede superar {UnitLimits.NameMaxLength} caracteres.");
-        }
-
-        Name = trimmed;
-        Kind = kind;
     }
 
     /// <summary>Suma un integrante o un co-titular. El titular se cambia solo con <see cref="TransferHolder"/>.</summary>
@@ -329,12 +298,24 @@ public sealed class Unit
         return occupancy;
     }
 
+    /// <summary>
+    /// Deja un espacio. El último no se deja así: la ocupación siempre ocupa al menos uno, y quitarle el último es
+    /// eliminarla (lo decide el servicio, que sabe si está en uso).
+    /// </summary>
     public void Vacate(Guid occupancyId)
     {
         var occupancy = _occupancies.SingleOrDefault(o => o.Id == occupancyId)
             ?? throw new UnitNotFoundException();
+        if (_occupancies.Count == 1)
+        {
+            throw new InvalidOperationException("El último espacio se quita eliminando la ocupación.");
+        }
+
         _occupancies.Remove(occupancy);
     }
+
+    /// <summary>Si ese espacio ocupado es el único de la ocupación.</summary>
+    public bool IsLastOccupancy(Guid occupancyId) => _occupancies.Count == 1 && _occupancies[0].Id == occupancyId;
 
     /// <summary>
     /// El titular o el co-titular delegan la gestión en un integrante común (D-42). A ellos dos no se les delega: ya

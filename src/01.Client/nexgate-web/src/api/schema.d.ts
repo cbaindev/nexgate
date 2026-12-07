@@ -363,12 +363,11 @@ export interface paths {
         };
         /** Obtener una ocupación */
         get: operations["getGroup"];
-        /** Cambiar el nombre o el tipo de una ocupación */
-        put: operations["updateGroup"];
+        put?: never;
         post?: never;
         /**
          * Eliminar una ocupación
-         * @description Solo una ocupación que no tiene integrantes aparte del titular, espacios ocupados ni delegaciones (409 unit_in_use).
+         * @description Para las ocupaciones sin espacio de antes de D-47: solo sin integrantes aparte del titular, espacios ocupados ni delegaciones (409 unit_in_use). Las demás se eliminan quitándoles su último espacio.
          */
         delete: operations["deleteGroup"];
         options?: never;
@@ -544,7 +543,7 @@ export interface paths {
         put?: never;
         /**
          * Ocupar un espacio
-         * @description Un espacio de la misma propiedad (el departamento, la oficina, el lote), con vigencia opcional. Los integrantes reciben un permiso de origen occupancy a ese espacio.
+         * @description Un espacio de la misma propiedad que no sea común ni la raíz (el departamento, la cochera, el lote), con vigencia opcional. Un espacio puede tener varias ocupaciones. Los integrantes reciben un permiso de origen occupancy a ese espacio.
          */
         post: operations["addGroupOccupancy"];
         delete?: never;
@@ -563,7 +562,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Liberar un espacio */
+        /**
+         * Liberar un espacio
+         * @description Si es el último espacio de la ocupación, la elimina con sus integrantes y delegaciones y responde 204 (D-47); si tiene reservas, 409 unit_in_use.
+         */
         delete: operations["removeGroupOccupancy"];
         options?: never;
         head?: never;
@@ -1117,13 +1119,13 @@ export interface paths {
         };
         /**
          * Listar las ocupaciones de una propiedad
-         * @description Cada ocupación con sus integrantes, espacios ocupados y delegaciones, ordenadas por nombre.
+         * @description Cada ocupación con su titular, integrantes, espacios ocupados y delegaciones.
          */
         get: operations["listGroups"];
         put?: never;
         /**
-         * Crear una ocupación
-         * @description Vivienda (la familia) u oficina (el equipo), con su titular, que tiene que ser una persona de la propiedad.
+         * Crear una ocupación en un espacio
+         * @description Con su titular, una persona de la propiedad, y el primer espacio que ocupa, con vigencia opcional (D-47). El espacio tiene que ser de la propiedad y no ser común ni la raíz. La ocupación no tiene nombre ni tipo.
          */
         post: operations["createGroup"];
         delete?: never;
@@ -1544,9 +1546,12 @@ export interface components {
         CreateGroupRequest: {
             /** Format: uuid */
             holderSubjectId: null | string;
-            /** @enum {null|string} */
-            kind: "household" | "office" | null;
-            name: null | string;
+            /** Format: uuid */
+            spaceId: null | string;
+            /** Format: date-time */
+            validFrom: null | string;
+            /** Format: date-time */
+            validUntil: null | string;
         };
         CreateOrganizationRequest: {
             administratorEmail: null | string;
@@ -2051,9 +2056,10 @@ export interface components {
             lastNames: string;
         };
         SubjectUnitDto: {
-            kind: string;
-            name: string;
+            /** Format: uuid */
+            holderSubjectId: string;
             role: string;
+            spaceIds: string[];
             /** Format: uuid */
             unitId: string;
         };
@@ -2087,9 +2093,7 @@ export interface components {
             holderSubjectId: string;
             /** Format: uuid */
             id: string;
-            kind: string;
             members: components["schemas"]["UnitMemberDto"][];
-            name: string;
             occupancies: components["schemas"]["UnitOccupancyDto"][];
             /** Format: uuid */
             siteId: string;
@@ -2124,11 +2128,6 @@ export interface components {
             validFrom: null | string;
             /** Format: date-time */
             validUntil: null | string;
-        };
-        UpdateGroupRequest: {
-            /** @enum {null|string} */
-            kind: "household" | "office" | null;
-            name: null | string;
         };
         UpdateSiteRequest: {
             configuration: null | components["schemas"]["JsonElement"];
@@ -3661,86 +3660,6 @@ export interface operations {
             };
         };
     };
-    updateGroup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateGroupRequest"];
-            };
-        };
-        responses: {
-            /** @description Operación correcta. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UnitDto"];
-                };
-            };
-            /** @description Solicitud inválida: el detalle de cada campo viene en errors. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description El recurso no existe o no es visible para el usuario. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflicto con el estado actual; el código indica cuál. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Error inesperado; el identificador de correlación sirve para buscarlo en los logs. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
     deleteGroup: {
         parameters: {
             query?: never;
@@ -4442,6 +4361,13 @@ export interface operations {
                     "application/json": components["schemas"]["UnitDto"];
                 };
             };
+            /** @description Operación correcta, sin contenido. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas. */
             401: {
                 headers: {
@@ -4462,6 +4388,15 @@ export interface operations {
             };
             /** @description El recurso no existe o no es visible para el usuario. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflicto con el estado actual; el código indica cuál. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

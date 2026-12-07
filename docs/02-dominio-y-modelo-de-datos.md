@@ -159,12 +159,17 @@ Schema `events`. Ver `openspec/specs/event-ingestion`.
 | `presencia` | sujeto_id, espacio_id, desde, expira_en, evento_id |
 | `novedad` | id, sitio_id, tipo (invitado_vencido_sin_salir, puerta_forzada, dispositivo_offline, ...), estado (abierta, revisada, cerrada), referencias, creado_en, revisado_por |
 
-## Ocupaciones (add-occupancy-model)
+## Ocupaciones (add-occupancy-model y define-occupancies-in-spaces)
 
 En el código, la ocupación es `Unit` y su vínculo con un espacio es `Occupancy`; en la interfaz, ese vínculo se dice "espacio ocupado" (D-45).
 
+- **Se define en el espacio** (D-47):
+  - Nace en un espacio, con su titular, y ocupa siempre al menos uno. Al quitarle el último deja de existir con sus integrantes y delegaciones, salvo que tenga reservas.
+  - Ocupa espacios de su propiedad que no son comunes ni la raíz. Un espacio puede tener varias ocupaciones (propietario e inquilino) y una ocupación, varios espacios (el departamento y su cochera).
+  - No tiene nombre ni tipo: se la reconoce por sus espacios y su titular ("5B, Cochera 12 · García, Laura").
+  - Las ocupaciones sin espacio de antes de D-47 no se borraron: siguen en la API (`DELETE /groups/{id}`), pero la interfaz no las ofrece al asignar ocupaciones.
 - **Tablas** (esquema `occupancy`, con RLS):
-  - `unit`: nombre único en la propiedad y tipo, `household` u `office`.
+  - `unit`: la propiedad y la fecha de alta.
   - `membership`: rol `holder`, `co_holder` o `member`, con vigencia.
   - `occupancy`: espacio ocupado, con vigencia.
   - `delegation`: a quién se delega, quién delegó, vigencia y revocación.

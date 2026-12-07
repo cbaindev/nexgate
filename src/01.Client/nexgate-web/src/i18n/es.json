@@ -56,10 +56,8 @@
       "events": "Registro de entradas, salidas y rechazos.",
       "members": "Usuarios de la organización y sus roles.",
       "platform": "Organizaciones y operación de Nexgate.",
-      "households": "Hogares y equipos, con su titular, integrantes y espacios.",
       "reservations": "Agenda de los espacios comunes que se reservan, con su aprobación."
     },
-    "households": "Ocupaciones",
     "reservations": "Reservas"
   },
   "home": {
@@ -277,21 +275,27 @@
   },
   "groups": {
     "title": "Ocupaciones",
-    "description": "Hogares y equipos de la propiedad: quién vive o trabaja en cada espacio, con su titular y co-titular.",
-    "create": "Nueva ocupación",
-    "createTitle": "Nueva ocupación",
-    "createDescription": "Una familia en una vivienda o el equipo de una oficina. El titular tiene que ser una persona de la propiedad.",
-    "empty": "Todavía no hay ocupaciones.",
-    "emptyDescription": "Una ocupación junta a quienes viven o trabajan en un espacio: al integrarla, cada persona entra a los espacios que ocupa.",
-    "listLabel": "Ocupaciones de la propiedad",
-    "pick": "Elegí una ocupación para ver sus integrantes, espacios y permisos.",
-    "name": "Nombre",
-    "nameRequired": "El nombre es obligatorio.",
-    "kind": "Tipo",
-    "kinds": {
-      "household": "Vivienda",
-      "office": "Oficina"
-    },
+    "ofSpace": "Ocupaciones de {{name}}",
+    "noneInSpace": "Nadie ocupa este espacio todavía.",
+    "manage": "Gestionar",
+    "view": "Ver",
+    "manageNamed": "Gestionar la ocupación {{name}}",
+    "removeFromSpace": "Quitar del espacio",
+    "removeFromSpaceTitle": "¿Quitar {{name}} de {{space}}?",
+    "removeFromSpaceDescription": "La ocupación deja de ocupar {{space}} y sus integrantes pierden el acceso que les daba a este espacio. Sigue ocupando sus otros espacios.",
+    "vacateTitle": "¿Liberar {{name}}?",
+    "vacateDescription": "Los integrantes pierden el acceso que les daba este espacio. La ocupación sigue en sus otros espacios.",
+    "vacateLastDescription": "Es el último espacio de la ocupación: al quitarlo, la ocupación se elimina con sus integrantes y delegaciones, y todos pierden el acceso que les daba.",
+    "addTitle": "Ocupación de {{space}}",
+    "addDescription": "Una ocupación nueva, con su titular, o una que ya ocupa otro espacio de la propiedad (por ejemplo, la cochera de quienes viven en el 5B).",
+    "addMode": "¿Qué ocupación?",
+    "addNew": "Una nueva, con su titular",
+    "addExisting": "Una que ya existe en la propiedad",
+    "existing": "Ocupación",
+    "chooseExisting": "Elegí una ocupación",
+    "existingRequired": "Elegí la ocupación.",
+    "occupancyUntil": "Ocupa el espacio hasta (opcional)",
+    "membersOf": "Integrantes de {{name}}",
     "holder": "Titular",
     "holderRequired": "Elegí al titular.",
     "holderNamed": "Titular: {{name}}",
@@ -301,14 +305,11 @@
     "chooseSpace": "Elegí un espacio",
     "tabsLabel": "Detalle de la ocupación",
     "tabs": {
-      "membersHousehold": "Integrantes del hogar",
-      "membersOffice": "Integrantes del equipo",
+      "members": "Integrantes",
       "spaces": "Espacios",
       "delegations": "Delegaciones",
       "grants": "Permisos"
     },
-    "membersOfHousehold": "Integrantes del hogar {{name}}",
-    "membersOfOffice": "Integrantes del equipo {{name}}",
     "roles": {
       "holder": "Titular",
       "co_holder": "Co-titular",
@@ -327,7 +328,6 @@
     "removeTitle": "¿Quitar a {{name}} de la ocupación?",
     "removeDescription": "Pierde el acceso que le daba la ocupación y sus delegaciones.",
     "spacesOf": "Espacios ocupados por {{name}}",
-    "noSpaces": "La ocupación todavía no tiene espacios ocupados.",
     "occupy": "Ocupar",
     "vacate": "Liberar",
     "spacesHint": "Cada integrante entra a los espacios ocupados, y a las puertas del camino hasta ellos.",
@@ -770,10 +770,6 @@
     "group": "Ocupación",
     "chooseGroup": "Elegí una ocupación",
     "person": "Persona",
-    "personPlaceholder": "Nombre, apellido o documento",
-    "personMatches": "Personas encontradas",
-    "noPersonMatches": "Ninguna persona coincide con la búsqueda.",
-    "changePerson": "Cambiar",
     "personWithoutGroup": "La persona no integra ninguna ocupación de la propiedad: no puede pedir reservas.",
     "date": "Día",
     "startHour": "Desde",
@@ -920,5 +916,11 @@
     "createdTitle": "Cuenta creada",
     "createdDescription": "Ya sos miembro de la organización. Iniciá sesión con el correo de la invitación y tu contraseña.",
     "goSignIn": "Iniciar sesión"
+  },
+  "personPicker": {
+    "placeholder": "Nombre, apellido o documento",
+    "matches": "Personas encontradas",
+    "noMatches": "Ninguna persona coincide con la búsqueda.",
+    "change": "Cambiar"
   }
 }

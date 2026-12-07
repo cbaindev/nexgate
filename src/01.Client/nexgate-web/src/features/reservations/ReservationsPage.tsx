@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarCheck, Check, Plus, Search, Trash2, UserPlus, X } from 'lucide-react'
+import { CalendarCheck, Check, Plus, Trash2, UserPlus, X } from 'lucide-react'
 import { type FormEvent, useMemo, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -19,9 +19,9 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { subjectsKey, type Subject } from '@/features/access/model'
-import { formatDocumentNumber, subjectName, subjectSearchText } from '@/features/access/person'
-import { type Group, groupsKey } from '@/features/groups/GroupsPage'
-import { normalize } from '@/features/spaces/model'
+import { PersonPicker } from '@/features/access/PersonPicker'
+import { subjectName } from '@/features/access/person'
+import { type Group, groupLabel, spaceIdsOf, useGroups } from '@/features/groups/model'
 import { useSiteStructure } from '@/features/spaces/queries'
 import { formatSiteDateTime, toSiteInstant, toSiteLocal } from '@/lib/zoned-time'
 import { hourLabel, maxHoursFrom, type ReservationRules, rulesOf, rulesText, slotOf, startHours } from './slots'
@@ -79,10 +79,7 @@ export function ReservationsPage() {
         }),
       ),
   })
-  const groups = useQuery({
-    queryKey: groupsKey(organizationId, site.id),
-    queryFn: async () => unwrap(await api.GET('/api/v1/sites/{siteId}/groups', { params: { path: { siteId: site.id } } })),
-  })
+  const groups = useGroups(site.id)
   const subjects = useQuery({
     queryKey: subjectsKey(organizationId, site.id),
     queryFn: async () => unwrap(await api.GET('/api/v1/sites/{siteId}/subjects', { params: { path: { siteId: site.id } } })),
@@ -91,6 +88,8 @@ export function ReservationsPage() {
     const subject = subjects.data?.find((s) => s.id === id)
     return subject ? subjectName(subject) : '…'
   }
+  // Una ocupación no tiene nombre (D-47): se la reconoce por sus espacios y su titular.
+  const labelOf = (group: Group) => groupLabel({ holderSubjectId: group.holderSubjectId, spaceIds: spaceIdsOf(group) }, tree, nameOf)
   const days = useMemo(() => {
     const byDay = new Map<string, Reservation[]>()
     for (const reservation of reservations.data ?? []) {
@@ -154,7 +153,10 @@ export function ReservationsPage() {
                         site={site}
                         reservation={reservation}
                         spaceName={tree.path(reservation.spaceId)}
-                        group={groups.data.find((g) => g.id === reservation.unitId)}
+                        groupName={(() => {
+                          const group = groups.data.find((g) => g.id === reservation.unitId)
+                          return group ? labelOf(group) : '…'
+                        })()}
                         subjects={subjects.data}
                         nameOf={nameOf}
                         canManage={canManage}
@@ -176,6 +178,7 @@ export function ReservationsPage() {
               initialSpace={spaceId}
               groups={groups.data}
               subjects={subjects.data ?? []}
+              labelOf={labelOf}
               onDone={() => setRequesting(false)}
             />
           )}
@@ -189,7 +192,7 @@ function ReservationItem({
   site,
   reservation,
   spaceName,
-  group,
+  groupName,
   subjects,
   nameOf,
   canManage,
@@ -197,7 +200,7 @@ function ReservationItem({
   site: Site
   reservation: Reservation
   spaceName: string
-  group: Group | undefined
+  groupName: string
   subjects: Subject[]
   nameOf: (id: string) => string
   canManage: boolean
@@ -245,7 +248,7 @@ function ReservationItem({
               {spaceName} · <span className="tabular-nums">{time(reservation.startsAt)}–{time(reservation.endsAt)}</span>
             </p>
             <p className="text-sm text-muted-foreground">
-              {t('reservations.requestedBy', { group: group?.name ?? '…', name: nameOf(reservation.requestedBy) })}
+              {t('reservations.requestedBy', { group: groupName, name: nameOf(reservation.requestedBy) })}
             </p>
             {reservation.decisionNote && <p className="text-sm text-muted-foreground">{t('reservations.note', { note: reservation.decisionNote })}</p>}
           </div>
@@ -373,15 +376,13 @@ function slotLabel(slot: { startsAt: string; endsAt: string }, byDays: boolean, 
     : t('reservations.slotHours', { day: day(slot.startsAt), from: time(slot.startsAt), to: time(slot.endsAt) })
 }
 
-/** Cuántos resultados del buscador de personas se muestran. */
-const PersonMatches = 8
-
 function RequestForm({
   site,
   spaces,
   initialSpace,
   groups,
   subjects,
+  labelOf,
   onDone,
 }: {
   site: Site
@@ -389,6 +390,7 @@ function RequestForm({
   initialSpace: string
   groups: Group[]
   subjects: Subject[]
+  labelOf: (group: Group) => string
   onDone: () => void
 }) {
   const { t } = useTranslation()
@@ -396,7 +398,6 @@ function RequestForm({
   const organizationId = session.status === 'active' ? session.organizationId : null
   const queryClient = useQueryClient()
   const [spaceId, setSpaceId] = useState(initialSpace)
-  const [query, setQuery] = useState('')
   const [requestedBy, setRequestedBy] = useState('')
   const [unitId, setUnitId] = useState('')
   const [date, setDate] = useState('')
@@ -408,17 +409,9 @@ function RequestForm({
   const rules = space?.rules
   const byDays = rules?.unit === 'days'
   const person = subjects.find((s) => s.id === requestedBy)
-  const personGroups = useMemo(() => {
-    const now = Date.now()
-    return requestedBy ? groups.filter((g) => isCurrentMember(g, requestedBy, now)).sort((a, b) => a.name.localeCompare(b.name)) : []
-  }, [groups, requestedBy])
-  const wanted = normalize(query.trim())
-  // El documento se busca también tipeado con puntos ("30.111").
-  const wantedDigits = /^[\d.\s-]+$/.test(query.trim()) ? query.replace(/\D/g, '') : ''
-  const matches = wanted
-    ? subjects
-        .filter((s) => normalize(subjectSearchText(s)).includes(wanted) || (wantedDigits && s.person?.documentNumber.includes(wantedDigits)))
-        .slice(0, PersonMatches)
+  const now = Date.now()
+  const personGroups = requestedBy
+    ? groups.filter((g) => isCurrentMember(g, requestedBy, now)).sort((a, b) => labelOf(a).localeCompare(labelOf(b)))
     : []
   const hours = rules && !byDays ? startHours(rules) : []
   const limit = rules ? (byDays ? rules.max : startHour === '' ? 0 : maxHoursFrom(rules, Number(startHour))) : 0
@@ -458,7 +451,6 @@ function RequestForm({
   function choosePerson(id: string) {
     setRequestedBy(id)
     setUnitId('')
-    setQuery('')
   }
 
   function submit(event: FormEvent) {
@@ -493,66 +485,13 @@ function RequestForm({
         </div>
         <div className="space-y-2">
           <Label htmlFor="reservation-person">{t('reservations.person')}</Label>
-          {person ? (
-            <div className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{subjectName(person)}</span>
-                {person.person && (
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {t(`access.person.documentShort.${person.person.documentType}`, { defaultValue: person.person.documentType })}{' '}
-                    {formatDocumentNumber(person.person.documentType, person.person.documentNumber)}
-                  </span>
-                )}
-              </span>
-              <Button type="button" size="sm" variant="ghost" onClick={() => choosePerson('')}>
-                {t('reservations.changePerson')}
-              </Button>
-            </div>
-          ) : (
-            <>
-              <div className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <Input
-                  id="reservation-person"
-                  type="search"
-                  className="pl-9"
-                  value={query}
-                  placeholder={t('reservations.personPlaceholder')}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </div>
-              {wanted &&
-                (matches.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t('reservations.noPersonMatches')}</p>
-                ) : (
-                  <ul aria-label={t('reservations.personMatches')} className="space-y-0.5 rounded-lg border p-1">
-                    {matches.map((s) => (
-                      <li key={s.id}>
-                        <button
-                          type="button"
-                          onClick={() => choosePerson(s.id)}
-                          className="flex w-full flex-col rounded-md px-2.5 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <span className="truncate">{subjectName(s)}</span>
-                          {s.person && (
-                            <span className="truncate text-xs text-muted-foreground">
-                              {t(`access.person.documentShort.${s.person.documentType}`, { defaultValue: s.person.documentType })}{' '}
-                              {formatDocumentNumber(s.person.documentType, s.person.documentNumber)}
-                            </span>
-                          )}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ))}
-            </>
-          )}
+          <PersonPicker id="reservation-person" subjects={subjects} value={requestedBy} onChange={choosePerson} />
           <FieldError id="reservation-person-error" message={required(requestedBy) ?? error?.fieldError('requestedBy')} />
         </div>
         {person && personGroups.length === 0 && <Alert variant="destructive">{t('reservations.personWithoutGroup')}</Alert>}
         {personGroups.length === 1 && (
           <p className="text-sm">
-            <span className="text-muted-foreground">{t('reservations.group')}:</span> {personGroups[0]!.name}
+            <span className="text-muted-foreground">{t('reservations.group')}:</span> {labelOf(personGroups[0]!)}
           </p>
         )}
         {personGroups.length > 1 && (
@@ -564,7 +503,7 @@ function RequestForm({
               </option>
               {personGroups.map((g) => (
                 <option key={g.id} value={g.id}>
-                  {g.name}
+                  {labelOf(g)}
                 </option>
               ))}
             </Select>

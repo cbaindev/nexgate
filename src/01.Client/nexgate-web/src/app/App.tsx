@@ -33,7 +33,7 @@ const DesignPage = import.meta.env.DEV ? lazy(() => import('./DesignPage')) : nu
 // Las secciones por sitio se cargan al abrirlas: cada una baja su código aparte y el inicio no crece con cada pantalla
 // nueva (design de add-device-and-event-screens). El service worker igual las precarga para usarlas sin conexión.
 const SpacesPage = lazy(() => import('@/features/spaces/SpacesPage').then((m) => ({ default: m.SpacesPage })))
-const GroupsPage = lazy(() => import('@/features/groups/GroupsPage').then((m) => ({ default: m.GroupsPage })))
+const OldOccupancyAddress = lazy(() => import('@/features/groups/OldOccupancyAddress').then((m) => ({ default: m.OldOccupancyAddress })))
 const ReservationsPage = lazy(() => import('@/features/reservations/ReservationsPage').then((m) => ({ default: m.ReservationsPage })))
 const AccessPage = lazy(() => import('@/features/access/AccessPage').then((m) => ({ default: m.AccessPage })))
 const DevicesPage = lazy(() => import('@/features/devices/DevicesPage').then((m) => ({ default: m.DevicesPage })))
@@ -50,7 +50,6 @@ const screens: Record<string, () => ReactNode> = {
 
 const propertyScreens: Record<PropertySection['id'], () => ReactNode> = {
   spaces: () => <SpacesPage />,
-  groups: () => <GroupsPage />,
   reservations: () => <ReservationsPage />,
   access: () => <AccessPage />,
   devices: () => <DevicesPage />,
@@ -157,6 +156,19 @@ function PropertyNotFound() {
   return <Navigate replace to={propertyPath(siteId!)} />
 }
 
+/** `/grupos?propiedad=X&grupo=Y`, de antes de add-property-navigation: a la dirección de ocupaciones de esa propiedad. */
+function OldGroupsAddress() {
+  const location = useLocation()
+  const params = new URLSearchParams(location.search)
+  const siteId = params.get('propiedad')
+  const group = params.get('grupo')
+  return siteId ? (
+    <Navigate replace to={{ pathname: propertyPath(siteId, 'ocupaciones'), search: group ? `?ocupacion=${group}` : '' }} />
+  ) : (
+    <Navigate replace to="/propiedades" />
+  )
+}
+
 /** La sección de propiedades se llamaba "sitios" (D-37): las direcciones guardadas siguen andando, con su consulta. */
 function OldSitesAddress() {
   const location = useLocation()
@@ -208,6 +220,18 @@ export function AppRoutes() {
               {propertySections.map((section) => (
                 <Route key={section.id} path={section.path} element={<RequirePropertySection section={section} />} />
               ))}
+              {/* La sección de ocupaciones ya no existe (D-47): sus direcciones llevan al espacio con la ocupación abierta. */}
+              {['ocupaciones', 'grupos'].map((path) => (
+                <Route
+                  key={`occupancies-${path}`}
+                  path={path}
+                  element={
+                    <Suspense fallback={<SectionLoading />}>
+                      <OldOccupancyAddress />
+                    </Suspense>
+                  }
+                />
+              ))}
               {propertySections
                 .filter((section) => section.renamedFrom)
                 .map((section) => (
@@ -218,6 +242,7 @@ export function AppRoutes() {
             {propertySections.map((section) => (
               <Route key={`old-${section.id}`} path={section.oldPath} element={<OldSectionAddress section={section} />} />
             ))}
+            <Route path="/grupos" element={<OldGroupsAddress />} />
             <Route path="/sitios" element={<OldSitesAddress />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>

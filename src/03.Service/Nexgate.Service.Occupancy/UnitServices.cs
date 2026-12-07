@@ -7,7 +7,7 @@ using Nexgate.Service.Tenancy.Contracts;
 namespace Nexgate.Service.Occupancy;
 
 /// <summary>
-/// Grupos (add-occupancy-model, D-41 y D-42). Después de cada cambio de integrantes u ocupaciones avisa a los
+/// Ocupaciones (add-occupancy-model y define-occupancies-in-spaces, D-42 y D-47). Después de cada cambio de integrantes u ocupaciones avisa a los
 /// <see cref="IGroupAccessListener"/> con el conjunto completo de lo que da el grupo; no hay transacción compartida, y un
 /// paso de <c>migrate</c> lo vuelve a aplicar (design, decisión 2).
 /// </summary>
@@ -36,62 +36,28 @@ internal sealed class UnitService(
             return OccupancyResult<UnitDto>.NotFound();
         }
 
-        if (!UnitNames.TryParseKind(input.Kind, out var kind))
-        {
-            return Invalid<UnitDto>("Kind", "Tipo de ocupación inválido: household u office.");
-        }
-
         if (!await SubjectOfSiteAsync(input.HolderSubjectId, siteId, cancellationToken))
         {
             return Invalid<UnitDto>(nameof(UnitInput.HolderSubjectId), "La persona no existe en la propiedad.");
         }
 
+        if (await OccupiableSpaceErrorAsync(input.SpaceId, siteId, cancellationToken) is { } spaceError)
+        {
+            return Invalid<UnitDto>(nameof(UnitInput.SpaceId), spaceError);
+        }
+
         Unit unit;
         try
         {
-            unit = Unit.Create(siteId, input.Name!, kind, input.HolderSubjectId, clock.GetUtcNow());
+            unit = Unit.Create(siteId, input.HolderSubjectId, input.SpaceId, input.ValidFrom, input.ValidUntil, clock.GetUtcNow());
         }
         catch (DomainValidationException e)
         {
             return Invalid<UnitDto>(e.Field, e.Message);
-        }
-
-        if (await store.NameInUseAsync(siteId, unit.Name, null, cancellationToken))
-        {
-            return NameConflict();
         }
 
         store.Add(unit);
         return await SaveAsync(unit, cancellationToken);
-    }
-
-    public async Task<OccupancyResult<UnitDto>> UpdateAsync(Guid id, UnitUpdate update, CancellationToken cancellationToken)
-    {
-        if (await store.FindAsync(id, cancellationToken) is not { } unit)
-        {
-            return OccupancyResult<UnitDto>.NotFound();
-        }
-
-        if (!UnitNames.TryParseKind(update.Kind, out var kind))
-        {
-            return Invalid<UnitDto>("Kind", "Tipo de ocupación inválido: household u office.");
-        }
-
-        try
-        {
-            unit.Rename(update.Name, kind);
-        }
-        catch (DomainValidationException e)
-        {
-            return Invalid<UnitDto>(e.Field, e.Message);
-        }
-
-        if (await store.NameInUseAsync(unit.SiteId, unit.Name, unit.Id, cancellationToken))
-        {
-            return NameConflict();
-        }
-
-        return await SaveAsync(unit, cancellationToken, notify: false);
     }
 
     public async Task<OccupancyResult<Guid>> DeleteAsync(Guid id, CancellationToken cancellationToken)
@@ -160,20 +126,44 @@ internal sealed class UnitService(
     public async Task<OccupancyResult<UnitDto>> OccupyAsync(Guid id, OccupancyInput input, CancellationToken cancellationToken) =>
         await ChangeAsync(id, async unit =>
         {
-            if (await spaces.GetSpaceAsync(input.SpaceId, cancellationToken) is not { } space || space.SiteId != unit.SiteId)
+            if (await OccupiableSpaceErrorAsync(input.SpaceId, unit.SiteId, cancellationToken) is { } spaceError)
             {
-                throw new DomainValidationException(nameof(OccupancyInput.SpaceId), "El espacio no existe en la propiedad.");
+                throw new DomainValidationException(nameof(OccupancyInput.SpaceId), spaceError);
             }
 
             unit.Occupy(input.SpaceId, input.ValidFrom, input.ValidUntil, clock.GetUtcNow());
         }, cancellationToken);
 
-    public async Task<OccupancyResult<UnitDto>> VacateAsync(Guid id, Guid occupancyId, CancellationToken cancellationToken) =>
-        await ChangeAsync(id, unit =>
+    public async Task<OccupancyResult<UnitDto?>> VacateAsync(Guid id, Guid occupancyId, CancellationToken cancellationToken)
+    {
+        if (await store.FindAsync(id, cancellationToken) is not { } unit)
         {
-            unit.Vacate(occupancyId);
-            return Task.CompletedTask;
-        }, cancellationToken);
+            return OccupancyResult<UnitDto?>.NotFound();
+        }
+
+        if (!unit.IsLastOccupancy(occupancyId))
+        {
+            var changed = await ChangeAsync(id, u =>
+            {
+                u.Vacate(occupancyId);
+                return Task.CompletedTask;
+            }, cancellationToken);
+            return changed.Error is null ? OccupancyResult<UnitDto?>.Ok(changed.Value) : OccupancyResult<UnitDto?>.Fail(changed.Error);
+        }
+
+        // El último espacio se lleva la ocupación, con sus integrantes y delegaciones (D-47), salvo que esté en uso.
+        if (await reservations.UnitHasReservationsAsync(id, cancellationToken))
+        {
+            return OccupancyResult<UnitDto?>.Fail(new OccupancyError(OccupancyErrorKind.Conflict, null,
+                "La ocupación tiene reservas: no se le puede quitar su último espacio.", UnitErrorCodes.UnitInUse));
+        }
+
+        var siteId = unit.SiteId;
+        store.Remove(unit);
+        await store.SaveChangesAsync(cancellationToken);
+        await NotifyAsync(siteId, id, [], cancellationToken);
+        return OccupancyResult<UnitDto?>.Ok(null);
+    }
 
     public async Task<OccupancyResult<UnitDto>> DelegateAsync(Guid id, DelegationInput input, CancellationToken cancellationToken) =>
         await ChangeAsync(id, unit =>
@@ -196,8 +186,8 @@ internal sealed class UnitService(
 
     public async Task<IReadOnlyList<SubjectUnitDto>> UnitsOfSubjectAsync(Guid subjectId, CancellationToken cancellationToken) =>
         (await store.UnitsOfSubjectAsync(subjectId, cancellationToken))
-        .Select(u => new SubjectUnitDto(u.Id, u.Name, UnitNames.ToName(u.Kind),
-            UnitNames.ToName(u.Members.Single(m => m.SubjectId == subjectId).Role)))
+        .Select(u => new SubjectUnitDto(u.Id, UnitNames.ToName(u.Members.Single(m => m.SubjectId == subjectId).Role), u.Holder.SubjectId,
+            u.Occupancies.OrderBy(o => o.CreatedAt).Select(o => o.SpaceId).ToList()))
         .ToList();
 
     public async Task<int> RepublishAccessAsync(CancellationToken cancellationToken)
@@ -242,8 +232,6 @@ internal sealed class UnitService(
     {
         switch (await store.SaveChangesAsync(cancellationToken))
         {
-            case UnitSaveOutcome.NameConflict:
-                return NameConflict();
             case UnitSaveOutcome.MembershipConflict:
                 return OccupancyResult<UnitDto>.Fail(new OccupancyError(OccupancyErrorKind.Conflict, null, "La persona ya integra la ocupación.",
                     UnitErrorCodes.MembershipConflict));
@@ -277,7 +265,7 @@ internal sealed class UnitService(
     private UnitDto ToDto(Unit unit)
     {
         var now = clock.GetUtcNow();
-        return new UnitDto(unit.Id, unit.SiteId, unit.Name, UnitNames.ToName(unit.Kind), unit.Holder.SubjectId,
+        return new UnitDto(unit.Id, unit.SiteId, unit.Holder.SubjectId,
             unit.Members.OrderBy(m => m.Role).ThenBy(m => m.CreatedAt)
                 .Select(m => new UnitMemberDto(m.Id, m.SubjectId, UnitNames.ToName(m.Role), m.ValidFrom, m.ValidUntil)).ToList(),
             unit.Occupancies.OrderBy(o => o.CreatedAt).Select(o => new UnitOccupancyDto(o.Id, o.SpaceId, o.ValidFrom, o.ValidUntil)).ToList(),
@@ -289,9 +277,18 @@ internal sealed class UnitService(
     private static OccupancyResult<T> Invalid<T>(string field, string message) =>
         OccupancyResult<T>.Fail(new OccupancyError(OccupancyErrorKind.Validation, field, message));
 
-    private static OccupancyResult<UnitDto> NameConflict() =>
-        OccupancyResult<UnitDto>.Fail(new OccupancyError(OccupancyErrorKind.Conflict, "Name", "Ya hay una ocupación con ese nombre en la propiedad.",
-            UnitErrorCodes.NameConflict));
+    /// <summary>
+    /// Una ocupación ocupa un espacio de su propiedad que no es común ni la raíz (D-47); null si se puede, o el motivo.
+    /// </summary>
+    private async Task<string?> OccupiableSpaceErrorAsync(Guid spaceId, Guid siteId, CancellationToken cancellationToken) =>
+        await spaces.GetSpaceAsync(spaceId, cancellationToken) switch
+        {
+            null => "El espacio no existe en la propiedad.",
+            { } space when space.SiteId != siteId => "El espacio no existe en la propiedad.",
+            { IsCommon: true } => "Un espacio común no se ocupa: se usa con permisos o reservas.",
+            { ParentId: null } => "La raíz de la propiedad no se ocupa: elegí un espacio dentro de ella.",
+            _ => null
+        };
 }
 
 /// <summary>Un espacio que ocupa un grupo no se elimina (D-38: lo de un módulo que otro usa queda protegido).</summary>

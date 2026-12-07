@@ -1,4 +1,4 @@
-import { Building2, CalendarCheck, CalendarClock, DoorOpen, House, KeyRound, LayoutDashboard, type LucideIcon, Router, ShieldCheck, Users } from 'lucide-react'
+import { Building2, CalendarCheck, CalendarClock, DoorOpen, KeyRound, LayoutDashboard, type LucideIcon, Router, ShieldCheck, Users } from 'lucide-react'
 import { hasPermissionOnSite, type Session } from '@/session/session'
 
 /** Qué hace falta para ver una sección: un permiso (con cualquier alcance) o ser operador de plataforma. */
@@ -39,7 +39,7 @@ export const sections: Section[] = [
 ]
 
 export interface PropertySection {
-  id: 'spaces' | 'groups' | 'reservations' | 'access' | 'devices' | 'events'
+  id: 'spaces' | 'reservations' | 'access' | 'devices' | 'events'
   /** Tramo de la dirección debajo de `/propiedades/{id}/`. */
   path: string
   /** Dirección vieja de la sección, con la propiedad en `?propiedad=` (se redirige). */
@@ -63,7 +63,6 @@ export interface PropertySection {
 /** Secciones de una propiedad, en el orden de la navegación (design de add-property-navigation, decisión 2). */
 export const propertySections: PropertySection[] = [
   { id: 'spaces', path: 'espacios', oldPath: '/espacios', labelKey: 'sections.spaces', descriptionKey: 'sections.descriptions.spaces', icon: DoorOpen, permission: 'spaces.read', whole: false },
-  { id: 'groups', path: 'ocupaciones', oldPath: '/grupos', renamedFrom: { path: 'grupos', params: { grupo: 'ocupacion' } }, labelKey: 'sections.households', descriptionKey: 'sections.descriptions.households', icon: House, permission: 'access.read', whole: true },
   { id: 'reservations', path: 'reservas', oldPath: '/reservas', labelKey: 'sections.reservations', descriptionKey: 'sections.descriptions.reservations', icon: CalendarCheck, permission: 'access.read', whole: true },
   { id: 'access', path: 'permisos', oldPath: '/accesos', renamedFrom: { path: 'accesos' }, labelKey: 'sections.access', descriptionKey: 'sections.descriptions.access', icon: KeyRound, permission: 'access.read', whole: true },
   { id: 'devices', path: 'dispositivos', oldPath: '/dispositivos', labelKey: 'sections.devices', descriptionKey: 'sections.descriptions.devices', icon: Router, permission: 'devices.read', whole: true },

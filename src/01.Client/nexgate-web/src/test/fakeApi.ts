@@ -1115,19 +1115,18 @@ export class FakeApi {
   }
 
   /** 401 sin sesión y 404 si la propiedad no es de la organización activa o no existe. */
-  /** Un grupo con su titular (para armar escenarios). */
-  addGroup(siteId: string, name: string, holder: Subject, kind: 'household' | 'office' = 'household'): Group {
+  /** Una ocupación con su titular, nacida en un espacio (D-47), para armar escenarios. */
+  addGroup(siteId: string, holder: Subject, space: { id: string }): Group {
     const group: Group = {
       id: crypto.randomUUID(),
       siteId,
-      name,
-      kind,
       holderSubjectId: holder.id,
       members: [{ id: crypto.randomUUID(), subjectId: holder.id, role: 'holder', validFrom: null, validUntil: null }],
       occupancies: [],
       delegations: [],
     }
     this.groups.push(group)
+    this.occupy(group, space)
     return group
   }
 
@@ -1423,12 +1422,12 @@ export class FakeApi {
       http.post('*/api/v1/sites/:siteId/groups', async ({ request, params }) => {
         const denied = this.guard(request, params.siteId as string)
         if (denied) return denied
-        const body = (await request.json()) as { name: string; kind: 'household' | 'office'; holderSubjectId: string }
-        if (this.groups.some((g) => g.siteId === params.siteId && g.name.toLowerCase() === body.name.trim().toLowerCase())) {
-          return problem(409, 'Ya hay un grupo con ese nombre en la propiedad.', 'unit_name_conflict')
-        }
+        const body = (await request.json()) as { holderSubjectId: string; spaceId: string }
+        const invalid = this.unoccupiable(params.siteId as string, body.spaceId)
+        if (invalid) return invalid
         const holder = this.subjects.find((s) => s.id === body.holderSubjectId)!
-        return HttpResponse.json(this.addGroup(params.siteId as string, body.name.trim(), holder, body.kind), { status: 201 })
+        this.requests.push(`POST /sites/${params.siteId as string}/groups`)
+        return HttpResponse.json(this.addGroup(params.siteId as string, holder, { id: body.spaceId }), { status: 201 })
       }),
       http.get('*/api/v1/groups/:id/grants', ({ request, params }) => {
         const group = find(params.id)
@@ -1485,6 +1484,8 @@ export class FakeApi {
         const denied = this.guard(request, group?.siteId)
         if (denied || !group) return denied ?? notFound()
         const body = (await request.json()) as { spaceId: string }
+        const invalid = this.unoccupiable(group.siteId, body.spaceId)
+        if (invalid) return invalid
         this.occupy(group, { id: body.spaceId })
         return HttpResponse.json(group)
       }),
@@ -1492,6 +1493,17 @@ export class FakeApi {
         const group = find(params.id)
         const denied = this.guard(request, group?.siteId)
         if (denied || !group) return denied ?? notFound()
+        if (group.occupancies.length === 1) {
+          // El último espacio se lleva la ocupación (D-47), salvo que tenga reservas.
+          if (this.reservations.some((r) => r.unitId === group.id)) {
+            return problem(409, 'La ocupación tiene reservas: no se le puede quitar su último espacio.', 'unit_in_use')
+          }
+          group.occupancies = []
+          group.members = []
+          this.syncGroupGrants(group)
+          this.groups = this.groups.filter((g) => g.id !== group.id)
+          return new HttpResponse(null, { status: 204 })
+        }
         group.occupancies = group.occupancies.filter((o) => o.id !== params.occupancyId)
         this.syncGroupGrants(group)
         return HttpResponse.json(group)
@@ -1527,10 +1539,24 @@ export class FakeApi {
         return HttpResponse.json(
           this.groups
             .filter((g) => g.members.some((m) => m.subjectId === subject.id))
-            .map((g) => ({ unitId: g.id, name: g.name, kind: g.kind, role: g.members.find((m) => m.subjectId === subject.id)!.role })),
+            .map((g) => ({
+              unitId: g.id,
+              role: g.members.find((m) => m.subjectId === subject.id)!.role,
+              holderSubjectId: g.holderSubjectId,
+              spaceIds: g.occupancies.map((o) => o.spaceId),
+            })),
         )
       }),
     ]
+  }
+
+  /** Un espacio que una ocupación no puede ocupar: de otra propiedad, común o la raíz (D-47). */
+  private unoccupiable(siteId: string, spaceId: string) {
+    const space = this.spaces.find((s) => s.id === spaceId && s.siteId === siteId)
+    if (!space) return problem(400, 'Datos inválidos', 'validation_error', { errors: { SpaceId: ['El espacio no existe en la propiedad.'] } })
+    if (space.isCommon) return problem(400, 'Datos inválidos', 'validation_error', { errors: { SpaceId: ['Un espacio común no se ocupa.'] } })
+    if (space.parentId === null) return problem(400, 'Datos inválidos', 'validation_error', { errors: { SpaceId: ['La raíz de la propiedad no se ocupa.'] } })
+    return null
   }
 
   private guard(request: Request, siteId: string | undefined) {

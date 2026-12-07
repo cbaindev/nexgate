@@ -39,9 +39,10 @@ function building() {
   const pool = fake.addSpace(site.id, 'Pileta', 'common_area', root, true)
   const laura = fake.addSubject(site.id, '', 'person', personRecord({ lastNames: 'García', firstNames: 'Laura', documentNumber: '30111222' }))
   const ana = fake.addSubject(site.id, '', 'person', personRecord({ lastNames: 'Ruiz', firstNames: 'Ana' }))
-  const family = fake.addGroup(site.id, 'Familia García', laura)
+  const unit = fake.addSpace(site.id, '5B', 'unit', root)
+  const family = fake.addGroup(site.id, laura, unit)
   const pending = fake.addReservation(family, sum, at(1, '18:00'), at(1, '20:00'))
-  return { site, sum, pool, laura, ana, family, pending }
+  return { site, root, sum, pool, laura, ana, family, pending }
 }
 
 const reservationCard = (name: RegExp) => screen.findByRole('generic', { name })
@@ -54,7 +55,7 @@ describe('Reservas de espacios comunes (D-43, D-44, D-46)', () => {
 
     const card = await reservationCard(/Reserva de SUM a las 18:00/)
     expect(card).toHaveTextContent('18:00–20:00')
-    expect(card).toHaveTextContent('Familia García · la pidió García, Laura')
+    expect(card).toHaveTextContent('5B · García, Laura · la pidió García, Laura')
     expect(card).toHaveTextContent('Pendiente')
     expect(screen.getAllByRole('link', { name: /Reservas/ }).length).toBeGreaterThan(0)
   })
@@ -133,7 +134,7 @@ describe('Reservas de espacios comunes (D-43, D-44, D-46)', () => {
     await user.type(within(form).getByLabelText('Persona'), '30.111')
     await user.click(within(within(form).getByRole('list', { name: 'Personas encontradas' })).getByRole('button', { name: /García, Laura/ }))
     expect(within(form).queryByLabelText('Ocupación')).not.toBeInTheDocument()
-    expect(form).toHaveTextContent('Ocupación: Familia García')
+    expect(form).toHaveTextContent('Ocupación: 5B · García, Laura')
     fireEvent.change(within(form).getByLabelText('Día'), { target: { value: localDay(3) } })
     await user.selectOptions(within(form).getByLabelText('Desde'), '20')
     await user.selectOptions(within(form).getByLabelText('Horas'), '6')
@@ -154,8 +155,8 @@ describe('Reservas de espacios comunes (D-43, D-44, D-46)', () => {
 
   it('con una persona en varias ocupaciones pide elegir una de ellas', async () => {
     signedInAs('administrator')
-    const { site, sum, laura } = building()
-    const office = fake.addGroup(site.id, 'Estudio García', laura, 'office')
+    const { site, root, sum, laura } = building()
+    const office = fake.addGroup(site.id, laura, fake.addSpace(site.id, 'Estudio 1', 'unit', root))
     const { user } = renderApp(`/propiedades/${site.id}/reservas`)
 
     await user.click(await screen.findByRole('button', { name: 'Pedir reserva' }))
@@ -164,7 +165,7 @@ describe('Reservas de espacios comunes (D-43, D-44, D-46)', () => {
     await user.type(within(form).getByLabelText('Persona'), 'laura')
     await user.click(within(form).getByRole('button', { name: /García, Laura/ }))
     const groups = within(form).getByLabelText('Ocupación')
-    expect(within(groups).getAllByRole('option').map((o) => o.textContent)).toEqual(['Elegí una ocupación', 'Estudio García', 'Familia García'])
+    expect(within(groups).getAllByRole('option').map((o) => o.textContent)).toEqual(['Elegí una ocupación', '5B · García, Laura', 'Estudio 1 · García, Laura'])
     await user.selectOptions(groups, office.id)
     fireEvent.change(within(form).getByLabelText('Día'), { target: { value: localDay(3) } })
     await user.selectOptions(within(form).getByLabelText('Desde'), '10')

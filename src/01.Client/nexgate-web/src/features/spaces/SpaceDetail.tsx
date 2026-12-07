@@ -12,8 +12,10 @@ import { Card } from '@/components/ui/card'
 import { Alert } from '@/components/ui/alert'
 import { FieldError, Input, Label, Select } from '@/components/ui/form'
 import { Skeleton } from '@/components/ui/skeleton'
+import { occupiable } from '@/features/groups/model'
+import { SpaceOccupancies } from '@/features/groups/SpaceOccupancies'
 import { hourLabel, rulesOf, rulesText } from '@/features/reservations/slots'
-import { useSession } from '@/session/session'
+import { hasPermissionOnSite, useSession } from '@/session/session'
 import { type AccessPoint, accessPathKey, accessPointIcons, canManageSpace, MaxDepth, type Space, spaceIcons, spacesKey, type SpaceTree } from './model'
 
 /**
@@ -134,6 +136,10 @@ export function SpaceDetail({
       </section>
 
       {space.isCommon && <ReservationSettings key={space.id} site={site} space={space} canManage={canManage} />}
+
+      {occupiable(space) && hasPermissionOnSite(session, 'access.read', site.id) && (
+        <SpaceOccupancies key={`occupancies-${space.id}`} site={site} space={space} tree={tree} points={points} />
+      )}
 
       <AccessPath site={site} space={space} tree={tree} />
     </Card>

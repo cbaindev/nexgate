@@ -5,10 +5,13 @@ using static Nexgate.Test.Api.SpacesApiTests;
 
 namespace Nexgate.Test.Api;
 
-/// <summary>Grupos (add-occupancy-model, D-41 y D-42): integrantes, ocupación, permisos de ocupación y delegación.</summary>
+/// <summary>
+/// Ocupaciones (add-occupancy-model y define-occupancies-in-spaces, D-42 y D-47): nacen en un espacio, sin nombre ni tipo;
+/// integrantes, espacios ocupados, permisos de ocupación y delegación.
+/// </summary>
 public class GroupsApiTests
 {
-    private sealed record Building(Guid Site, Guid Root, Guid Unit5B, Guid Door5B, Guid Holder, Guid Second, Guid Third);
+    private sealed record Building(Guid Site, Guid Root, Guid Unit5B, Guid Door5B, Guid Parking, Guid Holder, Guid Second, Guid Third);
 
     private static async Task<Building> BuildingAsync(HttpClient admin)
     {
@@ -17,16 +20,19 @@ public class GroupsApiTests
         var floor = await SpaceAsync(admin, site, root, "floor", "Piso 5");
         var unit = await SpaceAsync(admin, site, floor, "unit", "5B");
         var door = await AccessPointApiTests.PointAsync(admin, site, "Puerta 5B", unit);
-        return new Building(site, root, unit, door,
+        var parking = await SpaceAsync(admin, site, root, "parking", "Cochera 12");
+        return new Building(site, root, unit, door, parking,
             await SubjectAsync(admin, site, "García"), await SubjectAsync(admin, site, "López"), await SubjectAsync(admin, site, "Ruiz"));
     }
 
     private static async Task<Guid> SubjectAsync(HttpClient admin, Guid site, string lastNames) =>
         (await Json(await admin.PostAsJsonAsync($"/api/v1/sites/{site}/subjects", PersonData.Subject(lastNames: lastNames)))).GetProperty("id").GetGuid();
 
-    private static async Task<JsonElement> GroupAsync(HttpClient admin, Building b, string name = "Familia García", string kind = "household")
+    /// <summary>Una ocupación del titular en el 5B (o en el espacio indicado).</summary>
+    private static async Task<JsonElement> GroupAsync(HttpClient admin, Building b, Guid? space = null, Guid? holder = null, DateTimeOffset? validUntil = null)
     {
-        var response = await admin.PostAsJsonAsync($"/api/v1/sites/{b.Site}/groups", new { name, kind, holderSubjectId = b.Holder });
+        var response = await admin.PostAsJsonAsync($"/api/v1/sites/{b.Site}/groups",
+            new { holderSubjectId = holder ?? b.Holder, spaceId = space ?? b.Unit5B, validUntil });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return await Json(response);
     }
@@ -46,20 +52,67 @@ public class GroupsApiTests
     }
 
     [Fact]
-    public async Task A_group_is_created_with_its_holder_and_its_name_is_unique_in_the_site()
+    public async Task A_group_is_born_in_a_space_with_its_holder_and_without_name_or_kind()
     {
         using var factory = new NexgateFactory();
         using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
         var b = await BuildingAsync(admin);
 
         var group = await GroupAsync(admin, b);
-        var duplicate = await admin.PostAsJsonAsync($"/api/v1/sites/{b.Site}/groups", new { name = "familia garcía", kind = "office", holderSubjectId = b.Second });
+        var second = await admin.PostAsJsonAsync($"/api/v1/sites/{b.Site}/groups", new { holderSubjectId = b.Holder, spaceId = b.Unit5B });
+        var withoutSpace = await admin.PostAsJsonAsync($"/api/v1/sites/{b.Site}/groups", new { holderSubjectId = b.Holder });
 
-        Assert.Equal(("Familia García", "household", b.Holder), (group.GetProperty("name").GetString(), group.GetProperty("kind").GetString(),
-            group.GetProperty("holderSubjectId").GetGuid()));
+        Assert.Equal(b.Holder, group.GetProperty("holderSubjectId").GetGuid());
         Assert.Equal("holder", Assert.Single(group.GetProperty("members").EnumerateArray()).GetProperty("role").GetString());
-        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
-        Assert.Equal("unit_name_conflict", (await Json(duplicate)).GetProperty("code").GetString());
+        Assert.Equal(b.Unit5B, Assert.Single(group.GetProperty("occupancies").EnumerateArray()).GetProperty("spaceId").GetGuid());
+        Assert.False(group.TryGetProperty("name", out _));
+        Assert.False(group.TryGetProperty("kind", out _));
+        // Dos ocupaciones en el mismo espacio (propietario e inquilino), aun con el mismo titular: no hay nombre que repetir.
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, withoutSpace.StatusCode);
+    }
+
+    [Fact]
+    public async Task Only_spaces_of_the_site_that_are_neither_common_nor_the_root_are_occupied()
+    {
+        using var factory = new NexgateFactory();
+        using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
+        var b = await BuildingAsync(admin);
+        var pool = await SpaceAsync(admin, b.Site, b.Root, "common_area", "Pileta", isCommon: true);
+        var otherRoot = await RootAsync(admin, await SiteAsync(admin, "Otra"));
+        var group = Id(await GroupAsync(admin, b));
+
+        var inCommon = await admin.PostAsJsonAsync($"/api/v1/sites/{b.Site}/groups", new { holderSubjectId = b.Holder, spaceId = pool });
+        var inRoot = await admin.PostAsJsonAsync($"/api/v1/sites/{b.Site}/groups", new { holderSubjectId = b.Holder, spaceId = b.Root });
+        var inOtherSite = await admin.PostAsJsonAsync($"/api/v1/sites/{b.Site}/groups", new { holderSubjectId = b.Holder, spaceId = otherRoot });
+        var occupyCommon = await admin.PostAsJsonAsync($"/api/v1/groups/{group}/occupancies", new { spaceId = pool });
+        var occupyParking = await admin.PostAsJsonAsync($"/api/v1/groups/{group}/occupancies", new { spaceId = b.Parking });
+
+        Assert.All([inCommon, inRoot, inOtherSite, occupyCommon], r => Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode));
+        Assert.Equal(2, (await Json(occupyParking)).GetProperty("occupancies").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Removing_the_last_space_deletes_the_group_and_its_access()
+    {
+        using var factory = new NexgateFactory();
+        using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
+        var b = await BuildingAsync(admin);
+        var group = Id(await GroupAsync(admin, b));
+        var both = await Json(await admin.PostAsJsonAsync($"/api/v1/groups/{group}/occupancies", new { spaceId = b.Parking }));
+        await admin.PostAsJsonAsync($"/api/v1/groups/{group}/members", new { subjectId = b.Second });
+        Guid OccupancyOf(Guid space) =>
+            both.GetProperty("occupancies").EnumerateArray().Single(o => o.GetProperty("spaceId").GetGuid() == space).GetProperty("id").GetGuid();
+
+        var parking = await admin.DeleteAsync($"/api/v1/groups/{group}/occupancies/{OccupancyOf(b.Parking)}");
+        var last = await admin.DeleteAsync($"/api/v1/groups/{group}/occupancies/{OccupancyOf(b.Unit5B)}");
+
+        Assert.Equal(HttpStatusCode.OK, parking.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, last.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/v1/groups/{group}")).StatusCode);
+        Assert.Empty(await GrantsOf(admin, b.Site, b.Second));
+        Assert.Empty(await GrantsOf(admin, b.Site, b.Holder));
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/v1/subjects/{b.Second}")).StatusCode);
     }
 
     [Fact]
@@ -71,7 +124,6 @@ public class GroupsApiTests
         var group = Id(await GroupAsync(admin, b));
         await admin.PostAsJsonAsync($"/api/v1/sites/{b.Site}/credentials", new { subjectId = b.Second, type = "card", value = "CARD-LOPEZ" });
 
-        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsJsonAsync($"/api/v1/groups/{group}/occupancies", new { spaceId = b.Unit5B })).StatusCode);
         var withMember = await Json(await admin.PostAsJsonAsync($"/api/v1/groups/{group}/members", new { subjectId = b.Second }));
 
         var grant = Assert.Single(await GrantsOf(admin, b.Site, b.Second));
@@ -93,10 +145,9 @@ public class GroupsApiTests
         using var factory = new NexgateFactory();
         using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
         var b = await BuildingAsync(admin);
-        var group = Id(await GroupAsync(admin, b));
         var day20 = new DateTimeOffset(2030, 1, 20, 0, 0, 0, TimeSpan.Zero);
         var day30 = new DateTimeOffset(2030, 1, 30, 0, 0, 0, TimeSpan.Zero);
-        await admin.PostAsJsonAsync($"/api/v1/groups/{group}/occupancies", new { spaceId = b.Unit5B, validUntil = day30 });
+        var group = Id(await GroupAsync(admin, b, validUntil: day30));
         await admin.PostAsJsonAsync($"/api/v1/groups/{group}/members", new { subjectId = b.Second, validUntil = day20 });
 
         var grant = Assert.Single(await GrantsOf(admin, b.Site, b.Second));
@@ -113,8 +164,7 @@ public class GroupsApiTests
         using var factory = new NexgateFactory();
         using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
         var b = await BuildingAsync(admin);
-        var group = Id(await GroupAsync(admin, b));
-        await admin.PostAsJsonAsync($"/api/v1/groups/{group}/occupancies", new { spaceId = b.Unit5B });
+        await GroupAsync(admin, b);
         await admin.PostAsJsonAsync($"/api/v1/sites/{b.Site}/credentials", new { subjectId = b.Holder, type = "card", value = "CARD-GARCIA" });
         await admin.PostAsJsonAsync($"/api/v1/sites/{b.Site}/grants", new { subjectId = b.Holder, targetType = "space", targetId = b.Unit5B, effect = "deny" });
 
@@ -176,7 +226,6 @@ public class GroupsApiTests
         var b = await BuildingAsync(admin);
         var group = Id(await GroupAsync(admin, b));
         var pool = await SpaceAsync(admin, b.Site, b.Root, "common_area", "Pileta", isCommon: true);
-        await admin.PostAsJsonAsync($"/api/v1/groups/{group}/occupancies", new { spaceId = b.Unit5B });
         await admin.PostAsJsonAsync($"/api/v1/groups/{group}/members", new { subjectId = b.Second });
         await admin.PostAsJsonAsync($"/api/v1/sites/{b.Site}/grants", new { subjectId = b.Second, targetType = "space", targetId = pool, effect = "allow" });
         await admin.PostAsJsonAsync($"/api/v1/sites/{b.Site}/grants", new { subjectId = b.Third, targetType = "space", targetId = pool, effect = "allow" });
@@ -196,7 +245,6 @@ public class GroupsApiTests
         using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
         var b = await BuildingAsync(admin);
         var group = Id(await GroupAsync(admin, b));
-        await admin.PostAsJsonAsync($"/api/v1/groups/{group}/occupancies", new { spaceId = b.Unit5B });
         await admin.DeleteAsync($"/api/v1/access-points/{b.Door5B}");
 
         var subject = await admin.DeleteAsync($"/api/v1/subjects/{b.Holder}");
@@ -234,15 +282,16 @@ public class GroupsApiTests
         using var factory = new NexgateFactory();
         using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
         var b = await BuildingAsync(admin);
-        await GroupAsync(admin, b);
-        var office = Id(await Json(await admin.PostAsJsonAsync($"/api/v1/sites/{b.Site}/groups",
-            new { name = "Estudio Pérez", kind = "office", holderSubjectId = b.Second })));
+        var home = Id(await GroupAsync(admin, b));
+        var office = Id(await GroupAsync(admin, b, space: b.Parking, holder: b.Second));
         await admin.PostAsJsonAsync($"/api/v1/groups/{office}/members", new { subjectId = b.Holder });
 
         var groups = (await Json(await admin.GetAsync($"/api/v1/subjects/{b.Holder}/groups"))).EnumerateArray()
-            .ToDictionary(g => g.GetProperty("name").GetString()!, g => g.GetProperty("role").GetString());
+            .ToDictionary(g => g.GetProperty("unitId").GetGuid());
 
-        Assert.Equal(("holder", "member"), (groups["Familia García"], groups["Estudio Pérez"]));
+        Assert.Equal(("holder", "member"), (groups[home].GetProperty("role").GetString(), groups[office].GetProperty("role").GetString()));
+        Assert.Equal((b.Holder, b.Second), (groups[home].GetProperty("holderSubjectId").GetGuid(), groups[office].GetProperty("holderSubjectId").GetGuid()));
+        Assert.Equal(b.Parking, Assert.Single(groups[office].GetProperty("spaceIds").EnumerateArray()).GetGuid());
     }
 
     [Fact]
@@ -252,8 +301,7 @@ public class GroupsApiTests
         var organization = await factory.CreateOrganizationAsync();
         using var admin = factory.CreateClientFor(organization);
         var b = await BuildingAsync(admin);
-        var group = Id(await GroupAsync(admin, b));
-        await admin.PostAsJsonAsync($"/api/v1/groups/{group}/occupancies", new { spaceId = b.Unit5B });
+        await GroupAsync(admin, b);
         var grant = Assert.Single(await GrantsOf(admin, b.Site, b.Holder)).GetProperty("id").GetGuid();
         var db = await TestDatabase.GetAsync();
         await using (var connection = await db.OpenAsAppAsync(organization))
