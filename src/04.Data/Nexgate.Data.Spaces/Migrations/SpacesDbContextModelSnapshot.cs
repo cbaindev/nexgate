@@ -58,6 +58,10 @@ namespace Nexgate.Data.Spaces.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("site_id");
 
+                    b.Property<int>("SortWeight")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_weight");
+
                     b.Property<Guid>("ToSpaceId")
                         .HasColumnType("uuid")
                         .HasColumnName("to_space_id");
@@ -84,6 +88,8 @@ namespace Nexgate.Data.Spaces.Migrations
                     b.ToTable("access_point", "spaces", t =>
                         {
                             t.HasCheckConstraint("ck_access_point_from_differs", "from_space_id IS NULL OR from_space_id <> to_space_id");
+
+                            t.HasCheckConstraint("ck_access_point_sort_weight", "sort_weight BETWEEN 1 AND 99");
                         });
 
                     b.HasAnnotation("Nexgate:TenantOwned", true);
@@ -152,6 +158,10 @@ namespace Nexgate.Data.Spaces.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("site_id");
 
+                    b.Property<int>("SortWeight")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_weight");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -187,6 +197,8 @@ namespace Nexgate.Data.Spaces.Migrations
                             t.HasCheckConstraint("ck_space_depth", "nlevel(path) <= 11");
 
                             t.HasCheckConstraint("ck_space_root_is_site", "(parent_id IS NULL) = (type = 'site')");
+
+                            t.HasCheckConstraint("ck_space_sort_weight", "(parent_id IS NULL AND sort_weight = 0) OR (parent_id IS NOT NULL AND sort_weight BETWEEN 1 AND 99)");
                         });
 
                     b.HasAnnotation("Nexgate:TenantOwned", true);

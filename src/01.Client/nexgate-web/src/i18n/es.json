@@ -36,7 +36,7 @@
   "sections": {
     "home": "Inicio",
     "sites": "Propiedades",
-    "spaces": "Espacios y puertas",
+    "spaces": "Espacios",
     "access": "Permisos",
     "devices": "Dispositivos",
     "events": "Eventos",
@@ -50,7 +50,7 @@
     "descriptions": {
       "home": "Resumen de tu organización.",
       "sites": "Edificios, barrios, empresas y casas.",
-      "spaces": "Árbol de espacios y puntos de acceso.",
+      "spaces": "Árbol de espacios con sus puertas.",
       "access": "Personas, horarios, credenciales y permisos.",
       "devices": "Controladores de las puertas y su estado.",
       "events": "Registro de entradas, salidas y rechazos.",
@@ -138,21 +138,29 @@
     "unavailableDescription": "No existe o no tenés acceso a ella. Elegí otra en la lista de propiedades."
   },
   "spaces": {
-    "title": "Espacios y puertas",
-    "description": "La estructura de cada propiedad y las puertas que dan acceso a cada espacio.",
+    "title": "Espacios",
+    "description": "La estructura de la propiedad, con las puertas que dan acceso a cada espacio.",
+    "spacesCount_one": "{{count}} espacio",
+    "spacesCount_other": "{{count}} espacios",
+    "pointsCount_one": "{{count}} puerta",
+    "pointsCount_other": "{{count}} puertas",
+    "typeGroups": {
+      "spaces": "Espacios",
+      "points": "Puertas"
+    },
     "tabs": {
       "label": "Vista",
       "spaces": "Espacios",
       "points": "Puertas"
     },
-    "treeLabel": "Árbol de espacios",
-    "filter": "Filtrar espacios por nombre",
-    "filterPlaceholder": "Buscar un espacio…",
-    "noMatches": "Ningún espacio coincide con la búsqueda.",
+    "treeLabel": "Árbol de la propiedad",
+    "filter": "Filtrar espacios y puertas por nombre",
+    "filterPlaceholder": "Buscar un espacio o una puerta…",
+    "noMatches": "Ningún espacio ni puerta coincide con la búsqueda.",
     "expand": "Desplegar {{name}}",
     "collapse": "Plegar {{name}}",
     "common": "Área común",
-    "pick": "Elegí un espacio del árbol para ver su detalle y su camino de acceso.",
+    "pick": "Elegí un espacio o una puerta del árbol para ver su detalle.",
     "noRoot": "Esta propiedad todavía no tiene su árbol de espacios.",
     "noRootDescription": "La raíz del árbol se crea sola con la propiedad. Si falta, se repara la próxima vez que se actualice la base; mientras tanto no se pueden cargar espacios.",
     "addChild": "Agregar adentro",
@@ -177,6 +185,8 @@
     "rootTypeHint": "El espacio raíz representa a la propiedad entera.",
     "isCommon": "Es un área común",
     "isCommonHint": "Por ejemplo, el hall, la pileta o el SUM: lugares que comparten todos.",
+    "weight": "Peso en el árbol",
+    "weightHint": "Entre hermanos aparece primero el de menor peso, de 1 a 99.",
     "createChildTitle": "Nuevo espacio",
     "editTitle": "Editar espacio",
     "formInside": "Dentro de {{parent}}.",
@@ -197,12 +207,6 @@
       "zone": "Zona"
     },
     "points": {
-      "create": "Nueva puerta",
-      "createFirst": "Crear la primera puerta",
-      "empty": "Esta propiedad todavía no tiene puertas.",
-      "emptyDescription": "Una puerta da acceso a un espacio desde otro o desde afuera: portones, puertas, barreras, molinetes y ascensores.",
-      "emptyNoSpaces": "Las puertas dan acceso a espacios. Primero cargá los espacios de la propiedad.",
-      "tableLabel": "Puertas de {{site}}",
       "name": "Nombre",
       "namePlaceholder": "Por ejemplo, Portón principal",
       "type": "Tipo",
@@ -212,7 +216,6 @@
       "outside": "Afuera",
       "choose": "Elegí un espacio",
       "withoutPower": "Sin energía",
-      "actions": "Acciones",
       "editNamed": "Editar {{name}}",
       "deleteNamed": "Eliminar {{name}}",
       "deleteTitle": "¿Eliminar {{name}}?",
@@ -240,7 +243,8 @@
         "barrier": "Barrera",
         "turnstile": "Molinete",
         "elevator": "Ascensor"
-      }
+      },
+      "fromOutside": "Desde afuera"
     },
     "reservation": {
       "title": "Reserva",

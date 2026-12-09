@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -236,6 +236,71 @@ public class SpacesApiTests
 
         Assert.Equal([root, towerA, floor1, floor2, towerB], list.Select(s => s.GetProperty("id").GetGuid()));
         Assert.Equal([0, 1, 2, 2, 1], list.Select(s => s.GetProperty("depth").GetInt32()));
+        Assert.Equal([0, 3, 4, 4, 3], list.Select(s => s.GetProperty("weight").GetInt32()));
+    }
+
+    // --- Peso (D-49) ---
+
+    [Fact]
+    public async Task Siblings_are_ordered_by_weight_and_then_by_name()
+    {
+        using var factory = new NexgateFactory();
+        using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
+        var site = await SiteAsync(admin);
+        var root = await RootAsync(admin, site);
+        var building = await SpaceAsync(admin, site, root, "building", "Torre");
+        var floor2 = await SpaceAsync(admin, site, building, "floor", "Piso 2");
+        var terrace = await Json(await PostSpaceAsync(admin, site,
+            new { name = "Terraza", type = "common_area", parentId = building, isCommon = true, weight = 2 }));
+        var floor1 = await SpaceAsync(admin, site, building, "floor", "Piso 1");
+
+        var list = (await Json(await admin.GetAsync($"/api/v1/sites/{site}/spaces"))).EnumerateArray().ToList();
+
+        Assert.Equal(2, terrace.GetProperty("weight").GetInt32());
+        Assert.Equal([root, building, terrace.GetProperty("id").GetGuid(), floor1, floor2], list.Select(s => s.GetProperty("id").GetGuid()));
+    }
+
+    [Fact]
+    public async Task The_weight_is_kept_on_update_without_a_weight()
+    {
+        using var factory = new NexgateFactory();
+        using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
+        var site = await SiteAsync(admin);
+        var root = await RootAsync(admin, site);
+        var space = await SpaceAsync(admin, site, root, "building", "Torre");
+
+        var weighted = await admin.PutAsJsonAsync($"/api/v1/spaces/{space}", new { name = "Torre", type = "building", weight = 7 });
+        var retyped = await admin.PutAsJsonAsync($"/api/v1/spaces/{space}", new { name = "Torre", type = "zone" });
+
+        Assert.Equal(7, (await Json(weighted)).GetProperty("weight").GetInt32());
+        Assert.Equal(7, (await Json(retyped)).GetProperty("weight").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_weight_out_of_range_is_rejected()
+    {
+        using var factory = new NexgateFactory();
+        using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
+        var site = await SiteAsync(admin);
+        var root = await RootAsync(admin, site);
+        var space = await SpaceAsync(admin, site, root, "building", "Torre");
+
+        var responses = new[]
+        {
+            await PostSpaceAsync(admin, site, new { name = "Piso", type = "floor", parentId = root, weight = 0 }),
+            await PostSpaceAsync(admin, site, new { name = "Piso", type = "floor", parentId = root, weight = 100 }),
+            await admin.PutAsJsonAsync($"/api/v1/spaces/{space}", new { name = "Torre", type = "building", weight = 0 }),
+            await admin.PutAsJsonAsync($"/api/v1/spaces/{root}", new { name = "Edificio", type = "site", weight = 1 })
+        };
+
+        foreach (var response in responses)
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.True((await Json(response)).GetProperty("errors").TryGetProperty("Weight", out _));
+        }
+
+        var list = (await Json(await admin.GetAsync($"/api/v1/sites/{site}/spaces"))).EnumerateArray().ToList();
+        Assert.Equal([0, 3], list.Select(s => s.GetProperty("weight").GetInt32()));
     }
 
     [Fact]

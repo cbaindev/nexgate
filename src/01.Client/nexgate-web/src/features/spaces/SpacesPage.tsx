@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { DoorClosed, Network } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Network } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { api } from '@/api/client'
@@ -13,17 +13,22 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useSession } from '@/session/session'
-import { AccessPointsTab } from './AccessPointsTab'
+import { AccessPointDetail } from './AccessPointDetail'
+import { AccessPointForm } from './AccessPointForm'
+import { AddInsideForm } from './AddInsideForm'
 import { type AccessPoint, accessPointsKey, type Space, SpaceTree, spacesKey } from './model'
 import { SpaceDetail } from './SpaceDetail'
 import { type SpaceEditing, SpaceForm } from './SpaceForm'
-import { SpaceTreeView } from './SpaceTreeView'
+import { SpaceTreeView, type TreeSelection } from './SpaceTreeView'
 
-/** Parámetros de la dirección: pestaña y espacio elegido (design de add-spaces-screens, decisiones 2 y 3). */
-const viewParam = 'vista'
+/**
+ * Parámetros de la dirección: el espacio o la puerta elegidos (design de add-spaces-screens, decisión 2, y de
+ * unify-access-points-in-space-tree, decisión 1). `vista` era la pestaña de puertas, que ya no existe.
+ */
 const spaceParam = 'espacio'
+const pointParam = 'puerta'
+const oldViewParam = 'vista'
 
 export function SpacesPage() {
   const { t } = useTranslation()
@@ -37,11 +42,8 @@ export function SpacesPage() {
 }
 
 function SiteSpaces({ site }: { site: Site }) {
-  const { t } = useTranslation()
   const session = useSession()
   const organizationId = session.status === 'active' ? session.organizationId : null
-  const [params, setParams] = useSearchParams()
-  const view = params.get(viewParam) === 'puertas' ? 'points' : 'spaces'
   const spaces = useQuery({
     queryKey: spacesKey(organizationId, site.id),
     queryFn: async () => unwrap(await api.GET('/api/v1/sites/{siteId}/spaces', { params: { path: { siteId: site.id } } })),
@@ -51,15 +53,6 @@ function SiteSpaces({ site }: { site: Site }) {
     queryFn: async () => unwrap(await api.GET('/api/v1/sites/{siteId}/access-points', { params: { path: { siteId: site.id } } })),
   })
   const tree = useMemo(() => new SpaceTree(spaces.data ?? []), [spaces.data])
-
-  function setView(next: string) {
-    setParams((current) => {
-      const updated = new URLSearchParams(current)
-      if (next === 'points') updated.set(viewParam, 'puertas')
-      else updated.delete(viewParam)
-      return updated
-    })
-  }
 
   if (spaces.isPending || points.isPending) {
     return <TreeSkeleton />
@@ -73,32 +66,7 @@ function SiteSpaces({ site }: { site: Site }) {
     return <ErrorNotice error={spaces.error ?? points.error} onRetry={retry} />
   }
 
-  return (
-    <Tabs value={view} onValueChange={setView} className="space-y-5">
-      <TabsList aria-label={t('spaces.tabs.label')}>
-        <TabsTrigger value="spaces">
-          <Network aria-hidden="true" />
-          {t('spaces.tabs.spaces')}
-          <Count value={spaces.data.length} />
-        </TabsTrigger>
-        <TabsTrigger value="points">
-          <DoorClosed aria-hidden="true" />
-          {t('spaces.tabs.points')}
-          <Count value={points.data.length} />
-        </TabsTrigger>
-      </TabsList>
-      <TabsContent value="spaces">
-        <SpacesTab site={site} tree={tree} points={points.data} />
-      </TabsContent>
-      <TabsContent value="points">
-        <AccessPointsTab site={site} tree={tree} points={points.data} />
-      </TabsContent>
-    </Tabs>
-  )
-}
-
-function Count({ value }: { value: number }) {
-  return <span className="rounded-full bg-muted-foreground/10 px-1.5 text-xs tabular-nums text-muted-foreground">{value}</span>
+  return <PropertyTree site={site} tree={tree} points={points.data} />
 }
 
 function TreeSkeleton() {
@@ -108,7 +76,6 @@ function TreeSkeleton() {
       <span role="status" className="sr-only">
         {t('app.loading')}
       </span>
-      <Skeleton className="h-10 w-64" />
       <div className="grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" aria-hidden="true">
         <div className="space-y-3 rounded-xl border bg-card p-4">
           {[0, 1, 2, 3, 4].map((index) => (
@@ -121,24 +88,51 @@ function TreeSkeleton() {
   )
 }
 
-function SpacesTab({ site, tree, points }: { site: Site; tree: SpaceTree; points: AccessPoint[] }) {
+/** Qué formulario está abierto en el panel lateral. */
+type Editing =
+  | { kind: 'add'; parent: Space }
+  | { kind: 'space'; editing: SpaceEditing }
+  | { kind: 'point'; point: AccessPoint }
+
+type Deleting = { kind: 'space'; space: Space } | { kind: 'point'; point: AccessPoint }
+
+/** El árbol de la propiedad, con espacios y puertas, y el detalle de lo elegido (D-48). */
+function PropertyTree({ site, tree, points }: { site: Site; tree: SpaceTree; points: AccessPoint[] }) {
   const { t } = useTranslation()
   const session = useSession()
   const organizationId = session.status === 'active' ? session.organizationId : null
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
-  const selectedId = params.get(spaceParam)
-  const selected = selectedId ? (tree.byId.get(selectedId) ?? null) : null
+  const pointId = params.get(pointParam)
+  const selectedPoint = pointId ? (points.find((p) => p.id === pointId) ?? null) : null
+  const spaceId = params.get(spaceParam)
+  const selectedSpace = !selectedPoint && spaceId ? (tree.byId.get(spaceId) ?? null) : null
+  const selection: TreeSelection = selectedPoint ? { kind: 'point', id: selectedPoint.id } : selectedSpace ? { kind: 'space', id: selectedSpace.id } : null
   // El formulario vive en un panel lateral; `editing` se conserva al cerrar para que el panel salga con su contenido.
-  const [editing, setEditing] = useState<SpaceEditing | null>(null)
+  const [editing, setEditing] = useState<Editing | null>(null)
   const [formOpen, setFormOpen] = useState(false)
-  const [deleting, setDeleting] = useState<Space | null>(null)
+  const [deleting, setDeleting] = useState<Deleting | null>(null)
 
-  function select(id: string | null) {
+  // La pestaña de puertas ya no existe: su parámetro se quita de la dirección.
+  useEffect(() => {
+    if (params.has(oldViewParam)) {
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current)
+          next.delete(oldViewParam)
+          return next
+        },
+        { replace: true },
+      )
+    }
+  }, [params, setParams])
+
+  function select(kind: 'space' | 'point', id: string | null) {
     setParams((current) => {
       const next = new URLSearchParams(current)
-      if (id) next.set(spaceParam, id)
-      else next.delete(spaceParam)
+      next.delete(spaceParam)
+      next.delete(pointParam)
+      if (id) next.set(kind === 'space' ? spaceParam : pointParam, id)
       return next
     })
     if (id && typeof window !== 'undefined' && window.innerWidth < 768) {
@@ -146,17 +140,22 @@ function SpacesTab({ site, tree, points }: { site: Site; tree: SpaceTree; points
       requestAnimationFrame(() => document.getElementById('space-detail')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }))
     }
   }
+  const selectSpace = (id: string | null) => select('space', id)
+  const selectPoint = (id: string | null) => select('point', id)
 
-  function edit(next: SpaceEditing) {
+  function open(next: Editing) {
     setEditing(next)
     setFormOpen(true)
   }
 
   const remove = useMutation({
-    mutationFn: async (space: Space) => unwrap(await api.DELETE('/api/v1/spaces/{id}', { params: { path: { id: space.id } } })),
-    onSuccess: async (_, space) => {
-      await queryClient.invalidateQueries({ queryKey: spacesKey(organizationId, site.id) })
-      select(space.parentId)
+    mutationFn: async (target: Deleting) =>
+      target.kind === 'space'
+        ? unwrap(await api.DELETE('/api/v1/spaces/{id}', { params: { path: { id: target.space.id } } }))
+        : unwrap(await api.DELETE('/api/v1/access-points/{id}', { params: { path: { id: target.point.id } } })),
+    onSuccess: async (_, target) => {
+      await queryClient.invalidateQueries({ queryKey: ['org', organizationId, 'sites', site.id] })
+      selectSpace(target.kind === 'space' ? target.space.parentId : target.point.toSpaceId)
       setDeleting(null)
     },
   })
@@ -172,28 +171,46 @@ function SpacesTab({ site, tree, points }: { site: Site; tree: SpaceTree; points
     )
   }
 
+  const deletingName = deleting ? (deleting.kind === 'space' ? deleting.space.name : deleting.point.name) : ''
   return (
     <div className="grid items-start gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <Card className="p-3">
-        <SpaceTreeView tree={tree} selectedId={selected?.id ?? null} onSelect={select} />
+      <Card className="space-y-2 p-3">
+        <p className="px-1 text-xs text-muted-foreground">
+          {t('spaces.spacesCount', { count: tree.byId.size })} · {t('spaces.pointsCount', { count: points.length })}
+        </p>
+        <SpaceTreeView tree={tree} points={points} selected={selection} onSelectSpace={selectSpace} onSelectPoint={selectPoint} />
       </Card>
       <div id="space-detail" className="scroll-mt-20">
-        {selected ? (
-          <SpaceDetail
-            key={selected.id}
+        {selectedPoint ? (
+          <AccessPointDetail
+            key={selectedPoint.id}
             site={site}
-            space={selected}
+            point={selectedPoint}
+            tree={tree}
+            onSelectSpace={selectSpace}
+            onEdit={() => open({ kind: 'point', point: selectedPoint })}
+            onDelete={() => {
+              remove.reset()
+              setDeleting({ kind: 'point', point: selectedPoint })
+            }}
+          />
+        ) : selectedSpace ? (
+          <SpaceDetail
+            key={selectedSpace.id}
+            site={site}
+            space={selectedSpace}
             tree={tree}
             points={points}
-            onSelect={select}
-            onAddChild={() => edit({ mode: 'child', parent: selected })}
-            onEdit={() => edit({ mode: 'edit', space: selected })}
+            onSelect={selectSpace}
+            onSelectPoint={selectPoint}
+            onAddChild={() => open({ kind: 'add', parent: selectedSpace })}
+            onEdit={() => open({ kind: 'space', editing: { mode: 'edit', space: selectedSpace } })}
             onDelete={
-              selected.parentId === null
+              selectedSpace.parentId === null
                 ? undefined
                 : () => {
                     remove.reset()
-                    setDeleting(selected)
+                    setDeleting({ kind: 'space', space: selectedSpace })
                   }
             }
           />
@@ -203,12 +220,51 @@ function SpacesTab({ site, tree, points }: { site: Site; tree: SpaceTree; points
           </div>
         )}
       </div>
-      <FormSheet site={site} tree={tree} editing={editing} open={formOpen} onOpenChange={setFormOpen} onSaved={select} />
+      <Sheet open={formOpen} onOpenChange={setFormOpen}>
+        <SheetContent closeLabel={t('spaces.close')}>
+          {editing?.kind === 'add' && (
+            <AddInsideForm
+              key={`add-${editing.parent.id}`}
+              site={site}
+              tree={tree}
+              parent={editing.parent}
+              onDone={(added) => {
+                setFormOpen(false)
+                if (added) select(added.kind, added.kind === 'space' ? added.space.id : added.point.id)
+              }}
+            />
+          )}
+          {editing?.kind === 'space' && (
+            <SpaceForm
+              key={editing.editing.mode === 'edit' ? editing.editing.space.id : 'new'}
+              site={site}
+              tree={tree}
+              editing={editing.editing}
+              onDone={(saved) => {
+                setFormOpen(false)
+                if (saved) selectSpace(saved.id)
+              }}
+            />
+          )}
+          {editing?.kind === 'point' && (
+            <AccessPointForm
+              key={editing.point.id}
+              site={site}
+              tree={tree}
+              editing={{ mode: 'edit', point: editing.point }}
+              onDone={(saved) => {
+                setFormOpen(false)
+                if (saved) selectPoint(saved.id)
+              }}
+            />
+          )}
+        </SheetContent>
+      </Sheet>
       <ConfirmDialog
         open={deleting !== null}
-        onOpenChange={(open) => !open && setDeleting(null)}
-        title={t('spaces.deleteTitle', { name: deleting?.name ?? '' })}
-        description={t('spaces.deleteDescription')}
+        onOpenChange={(value) => !value && setDeleting(null)}
+        title={deleting?.kind === 'point' ? t('spaces.points.deleteTitle', { name: deletingName }) : t('spaces.deleteTitle', { name: deletingName })}
+        description={deleting?.kind === 'point' ? t('spaces.points.deleteDescription') : t('spaces.deleteDescription')}
         confirmLabel={t('spaces.delete')}
         cancelLabel={t('spaces.cancel')}
         pending={remove.isPending}
@@ -216,42 +272,5 @@ function SpacesTab({ site, tree, points }: { site: Site; tree: SpaceTree; points
         onConfirm={() => deleting && remove.mutate(deleting)}
       />
     </div>
-  )
-}
-
-function FormSheet({
-  site,
-  tree,
-  editing,
-  open,
-  onOpenChange,
-  onSaved,
-}: {
-  site: Site
-  tree: SpaceTree
-  editing: SpaceEditing | null
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onSaved: (id: string) => void
-}) {
-  const { t } = useTranslation()
-  const key = editing?.mode === 'edit' ? editing.space.id : editing ? `child-${editing.parent.id}` : 'none'
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent closeLabel={t('spaces.close')}>
-        {editing && (
-          <SpaceForm
-            key={key}
-            site={site}
-            tree={tree}
-            editing={editing}
-            onDone={(saved) => {
-              onOpenChange(false)
-              if (saved) onSaved(saved.id)
-            }}
-          />
-        )}
-      </SheetContent>
-    </Sheet>
   )
 }

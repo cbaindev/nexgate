@@ -33,14 +33,14 @@ The system SHALL allow creating access points inside a site of the active organi
 - **THEN** the system responds with HTTP 404, the same response in both cases, and no access point is created
 
 ### Requirement: Access point listing, details, modification and deletion
-The system SHALL list the access points of a site ordered by name, return a single access point, allow changing all of its attributes with the rules of creation except its site, and allow deleting it only when no grant has it as target and no device controls it.
+The system SHALL list the access points of a site ordered by weight and then by name, return a single access point, allow changing all of its attributes with the rules of creation except its site, and allow deleting it only when no grant has it as target and no device controls it.
 
 #### Scenario: List the access points of a site
 - **WHEN** a caller with permission to read spaces lists the access points of a site
-- **THEN** the system responds with HTTP 200 and only the access points of that site, ordered by name
+- **THEN** the system responds with HTTP 200 and only the access points of that site, ordered by weight and then by name
 
 #### Scenario: Modify an access point
-- **WHEN** a caller with permission to manage spaces changes the name, type, target space, origin space or fail mode of an access point
+- **WHEN** a caller with permission to manage spaces changes the name, type, target space, origin space, fail mode or weight of an access point
 - **THEN** the system responds with HTTP 200 and the updated access point
 
 #### Scenario: Delete an access point
@@ -119,3 +119,18 @@ The system SHALL store every access point with the organization of its site and 
 #### Scenario: Write with another organization
 - **WHEN** the application role tries to insert or update an access point with the identifier of an organization other than the active one
 - **THEN** the database rejects the operation
+
+### Requirement: Access point weight
+The system SHALL give every access point a weight from 1 to 99 that orders it among the spaces and access points under the same space, given when creating or modifying it. When the weight is omitted on creation, the system SHALL use the default of its type: door, gate, barrier and turnstile 1, elevator 2. When it is omitted on modification, the system SHALL keep the current weight, also if the type changes.
+
+#### Scenario: Default weight of an elevator
+- **WHEN** a caller creates an access point of the elevator type without a weight
+- **THEN** the system responds with HTTP 201 and weight 2
+
+#### Scenario: Explicit weight of an access point
+- **WHEN** a caller modifies the weight of an access point to 5
+- **THEN** the system responds with HTTP 200 and weight 5
+
+#### Scenario: Access point weight out of range
+- **WHEN** a caller creates or modifies an access point with a weight below 1 or above 99
+- **THEN** the system responds with HTTP 400, a problem details document that lists the weight field, and nothing changes

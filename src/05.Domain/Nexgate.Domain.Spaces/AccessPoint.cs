@@ -37,11 +37,15 @@ public sealed class AccessPoint
 
     public FailMode FailMode { get; private set; }
 
+    /// <summary>Peso entre los elementos que cuelgan del espacio al que da acceso (D-49), de 1 a 99.</summary>
+    public int SortWeight { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    public static AccessPoint Create(Guid siteId, string name, AccessPointType type, Space to, Space? from, FailMode failMode, DateTimeOffset now)
+    public static AccessPoint Create(Guid siteId, string name, AccessPointType type, Space to, Space? from, FailMode failMode, DateTimeOffset now,
+        int? weight = null)
     {
         if (siteId == Guid.Empty)
         {
@@ -49,11 +53,12 @@ public sealed class AccessPoint
         }
 
         var point = new AccessPoint(Guid.CreateVersion7(now), siteId, now);
-        point.Update(name, type, to, from, failMode, now);
+        point.Update(name, type, to, from, failMode, now, weight ?? SortWeights.Default(type));
         return point;
     }
 
-    public void Update(string name, AccessPointType type, Space to, Space? from, FailMode failMode, DateTimeOffset now)
+    /// <summary>Cambia todos los atributos salvo la propiedad. Sin peso, se conserva el actual aunque cambie el tipo (D-49).</summary>
+    public void Update(string name, AccessPointType type, Space to, Space? from, FailMode failMode, DateTimeOffset now, int? weight = null)
     {
         var validName = Space.RequiredName(name);
         if (!Enum.IsDefined(type))
@@ -81,8 +86,10 @@ public sealed class AccessPoint
             throw new DomainValidationException(nameof(FromSpaceId), "El espacio de origen no puede ser el mismo al que da acceso.");
         }
 
+        var sortWeight = SortWeights.Resolve(weight, SortWeight);
         Name = validName;
         Type = type;
+        SortWeight = sortWeight;
         ToSpaceId = to.Id;
         FromSpaceId = from?.Id;
         FailMode = failMode;

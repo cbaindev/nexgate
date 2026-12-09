@@ -17,7 +17,9 @@ public sealed record CreateSpaceRequest(
     // Obligatorio (la raíz nace con la propiedad, D-38), pero se verifica en el controller después del alcance: quien no
     // puede gestionar la propiedad entera recibe 403 antes que un 400.
     Guid? ParentId,
-    bool? IsCommon);
+    bool? IsCommon,
+    /// <summary>Peso entre hermanos en el árbol (D-49): 1 a 99, o 0 en la raíz. Sin valor, el del tipo al crear y el actual al modificar.</summary>
+    int? Weight);
 
 public sealed record UpdateSpaceRequest(
     [Required(ErrorMessage = "El nombre es obligatorio")]
@@ -28,7 +30,9 @@ public sealed record UpdateSpaceRequest(
         SpaceTypeNames.CommonArea, SpaceTypeNames.Parking, SpaceTypeNames.Lot, SpaceTypeNames.Zone,
         ErrorMessage = "Tipo de espacio inválido: site, building, floor, unit, common_area, parking, lot o zone")]
     string? Type,
-    bool? IsCommon);
+    bool? IsCommon,
+    /// <summary>Peso entre hermanos en el árbol (D-49): 1 a 99, o 0 en la raíz. Sin valor, el del tipo al crear y el actual al modificar.</summary>
+    int? Weight);
 
 /// <summary>
 /// Reserva de un espacio común (D-43): si la requiere, a quién alcanza y sus reglas de tiempo (D-46). Con reserva, la
@@ -62,4 +66,6 @@ public sealed record AccessPointRequest(
     [Required(ErrorMessage = "El modo de fallo es obligatorio")]
     [AllowedValues(FailModeNames.FailSafe, FailModeNames.FailSecure,
         ErrorMessage = "Modo de fallo inválido: fail_safe o fail_secure")]
-    string? FailMode);
+    string? FailMode,
+    /// <summary>Peso entre hermanos en el árbol (D-49): 1 a 99, o 0 en la raíz. Sin valor, el del tipo al crear y el actual al modificar.</summary>
+    int? Weight);

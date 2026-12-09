@@ -28,6 +28,7 @@ export function SpaceDetail({
   tree,
   points,
   onSelect,
+  onSelectPoint,
   onAddChild,
   onEdit,
   onDelete,
@@ -37,6 +38,8 @@ export function SpaceDetail({
   tree: SpaceTree
   points: AccessPoint[]
   onSelect: (id: string) => void
+  /** Elige una puerta del árbol (D-48). */
+  onSelectPoint: (id: string) => void
   onAddChild: () => void
   onEdit: () => void
   /** Sin función no se ofrece eliminar (la raíz se elimina solo con su propiedad, D-38). */
@@ -55,7 +58,7 @@ export function SpaceDetail({
         <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
           <Icon className="size-5" aria-hidden="true" />
         </span>
-        <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="min-w-0 flex-1 basis-48 space-y-1.5">
           <h2 id="space-detail-title" className="text-lg font-semibold tracking-tight break-words">
             {space.name}
           </h2>
@@ -124,7 +127,13 @@ export function SpaceDetail({
               <li key={point.id} className="flex items-center gap-3 rounded-lg border px-3 py-2 text-sm">
                 <PointIcon type={point.type} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{point.name}</span>
+                  <button
+                    type="button"
+                    className="block max-w-full truncate font-medium text-primary underline-offset-4 hover:underline"
+                    onClick={() => onSelectPoint(point.id)}
+                  >
+                    {point.name}
+                  </button>
                   <span className="block truncate text-xs text-muted-foreground">
                     {t('spaces.points.from')}: {point.fromSpaceId ? tree.path(point.fromSpaceId) : t('spaces.points.outside')}
                   </span>

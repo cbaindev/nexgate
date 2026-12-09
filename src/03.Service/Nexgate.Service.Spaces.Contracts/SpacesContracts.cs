@@ -18,14 +18,23 @@ public sealed record SpaceDto(
     string? ReservationUnit = null,
     int? ReservationMax = null,
     TimeOnly? ReservationOpensAt = null,
-    TimeOnly? ReservationClosesAt = null)
+    TimeOnly? ReservationClosesAt = null,
+    int Weight = 0)
 {
     /// <summary>Camino desde la raíz hasta este espacio inclusive.</summary>
     public IEnumerable<Guid> PathIds() => AncestorIds.Append(Id);
 }
 
 /// <summary>Punto de acceso tal como lo ven la API y los demás módulos.</summary>
-public sealed record AccessPointDto(Guid Id, Guid SiteId, string Name, string Type, Guid ToSpaceId, Guid? FromSpaceId, string FailMode);
+public sealed record AccessPointDto(
+    Guid Id,
+    Guid SiteId,
+    string Name,
+    string Type,
+    Guid ToSpaceId,
+    Guid? FromSpaceId,
+    string FailMode,
+    int Weight = 1);
 
 /// <summary>Un punto de acceso del camino a un destino, con la profundidad del espacio al que da acceso.</summary>
 public sealed record AccessPathEntryDto(

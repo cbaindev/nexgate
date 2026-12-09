@@ -28,6 +28,11 @@ SPA progresiva (PWA) de Nexgate (D-29): una sola aplicación web, instalable, co
 - **Navegación** (`src/app/sections.ts`): una tabla única de secciones con el permiso que exige cada una. De ahí salen el menú lateral, el menú inferior en celular y las rutas. Una sección sin permiso muestra "sin permiso" sin pedir datos. Es solo presentación: el servidor verifica cada operación.
 - **Pantallas** en `src/features/<sección>`, con sus consultas de TanStack Query. Las claves empiezan por `['org', organizationId]`; las de una propiedad, por `['org', organizationId, 'sites', siteId]`, así invalidar la propiedad refresca todo lo suyo.
 - **Raíz del árbol** (cambio `add-property-root-space`, D-38): la raíz nace, se renombra y se elimina con la propiedad. Espacios no ofrece crearla, renombrarla ni eliminarla (de la raíz solo cambia el área común), y Propiedades ofrece eliminar una propiedad vacía con confirmación.
+- **Espacios y puertas en un árbol** (cambio `unify-access-points-in-space-tree`, D-48; `src/features/spaces`):
+  - La sección "Espacios" muestra un solo árbol: cada puerta cuelga del espacio al que da acceso (`SpaceTreeView`), y el filtro encuentra espacios y puertas.
+  - Se elige un espacio con `?espacio=` o una puerta con `?puerta=` (`AccessPointDetail`, con editar, eliminar y probar el acceso). La pestaña de puertas ya no existe: `?vista=puertas` se quita de la dirección.
+  - "Agregar adentro" (`AddInsideForm`) ofrece en un solo selector agrupado los tipos de espacio y de puerta; con un tipo de puerta carga una que da acceso a ese espacio (`AccessPointForm`). Por dentro la puerta sigue siendo un punto de acceso: la API no cambia.
+- **Peso en el árbol** (cambio `order-space-tree-by-weight`, D-49): entre hermanos, espacios y puertas se ordenan juntos por peso y después por nombre (`compareByWeight`). Los formularios tienen el campo "Peso en el árbol" (`WeightField`), que sigue al tipo elegido (`defaultWeights`, la misma tabla que `SortWeights.Default` de la API) hasta que el usuario lo edita; la raíz no lo muestra.
 - **Navegación por propiedad** (cambio `add-property-navigation`, D-39):
   - Dos tablas en `src/app/sections.ts`:
     - `sections`, de la organización: inicio, propiedades, miembros y plataforma;

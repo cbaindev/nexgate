@@ -30,6 +30,7 @@ public sealed class Space
         Type = type;
         Name = name;
         IsCommon = isCommon;
+        SortWeight = parentId is null ? SortWeights.Root : SortWeights.Default(type);
         CreatedAt = now;
         UpdatedAt = now;
     }
@@ -50,6 +51,9 @@ public sealed class Space
     public string Name { get; private set; }
 
     public bool IsCommon { get; private set; }
+
+    /// <summary>Peso entre hermanos (D-49): 0 en la raíz, de 1 a 99 en el resto.</summary>
+    public int SortWeight { get; private set; }
 
     /// <summary>El espacio común requiere reserva (D-43).</summary>
     public bool ReservationRequired { get; private set; }
@@ -101,7 +105,8 @@ public sealed class Space
     }
 
     /// <summary>Crea un espacio debajo de <paramref name="parent"/>, del mismo sitio.</summary>
-    public static Space Create(Guid siteId, Space parent, SpaceType type, string name, bool isCommon, DateTimeOffset now)
+    public static Space Create(Guid siteId, Space parent, SpaceType type, string name, bool isCommon, DateTimeOffset now,
+        int? weight = null)
     {
         CheckSite(siteId);
         CheckType(type, isRoot: false);
@@ -115,14 +120,36 @@ public sealed class Space
             throw new DomainValidationException(nameof(ParentId), $"El árbol no puede tener más de {SpaceLimits.MaxDepth} niveles debajo de la raíz.");
         }
 
+        var sortWeight = SortWeights.Resolve(weight, SortWeights.Default(type));
         var id = Guid.CreateVersion7(now);
-        return new Space(id, siteId, parent.Id, parent.Path + "." + Label(id), type, RequiredName(name), isCommon, now);
+        return new Space(id, siteId, parent.Id, parent.Path + "." + Label(id), type, RequiredName(name), isCommon, now)
+        {
+            SortWeight = sortWeight
+        };
     }
 
-    /// <summary>Cambia nombre, tipo y marca de área común. De la raíz solo cambia la marca: nombre y tipo son de la propiedad.</summary>
-    public void Update(string name, SpaceType type, bool isCommon, DateTimeOffset now)
+    /// <summary>
+    /// Cambia nombre, tipo, marca de área común y peso. De la raíz solo cambia la marca: nombre y tipo son de la propiedad y
+    /// su peso es siempre 0. Sin peso, se conserva el actual aunque cambie el tipo (D-49).
+    /// </summary>
+    public void Update(string name, SpaceType type, bool isCommon, DateTimeOffset now, int? weight = null)
     {
         CheckType(type, IsRoot);
+        int sortWeight;
+        if (IsRoot)
+        {
+            if (weight is { } rootWeight && rootWeight != SortWeights.Root)
+            {
+                throw new DomainValidationException("Weight", "La raíz de la propiedad tiene siempre peso 0.");
+            }
+
+            sortWeight = SortWeights.Root;
+        }
+        else
+        {
+            sortWeight = SortWeights.Resolve(weight, SortWeight);
+        }
+
         var newName = RequiredName(name);
         if (IsRoot && newName != Name)
         {
@@ -132,6 +159,7 @@ public sealed class Space
         Name = newName;
         Type = type;
         IsCommon = isCommon;
+        SortWeight = sortWeight;
         if (!isCommon)
         {
             // Solo un espacio común requiere reserva.
@@ -237,7 +265,8 @@ public sealed class Space
     public static string Label(Guid id) => id.ToString("N");
 
     /// <summary>
-    /// Orden de árbol: cada espacio después de su padre y los hermanos por nombre (sin distinguir mayúsculas).
+    /// Orden de árbol: cada espacio después de su padre y los hermanos por peso y después por nombre (sin distinguir
+    /// mayúsculas), D-49.
     /// </summary>
     public static IReadOnlyList<Space> InTreeOrder(IEnumerable<Space> spaces)
     {
@@ -248,7 +277,8 @@ public sealed class Space
         void Visit(Guid? parentId)
         {
             foreach (var child in children[parentId]
-                         .OrderBy(s => s.Name, StringComparer.InvariantCultureIgnoreCase)
+                         .OrderBy(s => s.SortWeight)
+                         .ThenBy(s => s.Name, StringComparer.InvariantCultureIgnoreCase)
                          .ThenBy(s => s.Id))
             {
                 ordered.Add(child);

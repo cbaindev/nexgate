@@ -127,7 +127,7 @@ public sealed class AccessPointsController(IAccessPointService points, ISpaceSer
     }
 
     private static AccessPointInput Input(AccessPointRequest request) =>
-        new(request.Name!, request.Type!, request.ToSpaceId!.Value, request.FromSpaceId, request.FailMode!);
+        new(request.Name!, request.Type!, request.ToSpaceId!.Value, request.FromSpaceId, request.FailMode!, request.Weight);
 
     private sealed record Found(AccessPointDto Point, bool Readable, bool Manageable);
 

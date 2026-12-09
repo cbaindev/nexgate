@@ -8197,6 +8197,11 @@
           },
           "failMode": {
             "type": "string"
+          },
+          "weight": {
+            "type": "integer",
+            "format": "int32",
+            "default": 1
           }
         }
       },
@@ -8206,7 +8211,8 @@
           "type",
           "toSpaceId",
           "fromSpaceId",
-          "failMode"
+          "failMode",
+          "weight"
         ],
         "type": "object",
         "properties": {
@@ -8254,6 +8260,13 @@
               "null",
               "string"
             ]
+          },
+          "weight": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -8870,7 +8883,8 @@
           "name",
           "type",
           "parentId",
-          "isCommon"
+          "isCommon",
+          "weight"
         ],
         "type": "object",
         "properties": {
@@ -8910,6 +8924,13 @@
               "null",
               "boolean"
             ]
+          },
+          "weight": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -10686,6 +10707,11 @@
               "string"
             ],
             "format": "time"
+          },
+          "weight": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -11136,7 +11162,8 @@
         "required": [
           "name",
           "type",
-          "isCommon"
+          "isCommon",
+          "weight"
         ],
         "type": "object",
         "properties": {
@@ -11169,6 +11196,13 @@
               "null",
               "boolean"
             ]
+          },
+          "weight": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

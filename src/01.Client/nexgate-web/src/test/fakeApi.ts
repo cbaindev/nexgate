@@ -7,7 +7,28 @@ type Site = components['schemas']['SiteDto']
 type Permission = components['schemas']['PermissionResponse']
 type Space = components['schemas']['SpaceDto']
 type AccessPoint = components['schemas']['AccessPointDto']
-type AccessPointBody = Omit<AccessPoint, 'id' | 'siteId'>
+type AccessPointBody = Omit<AccessPoint, 'id' | 'siteId' | 'weight'> & { weight?: number | null }
+
+/** Peso por omisión del tipo (D-49), como `SortWeights.Default` de la API. */
+const apiDefaultWeights: Record<string, number> = {
+  site: 0,
+  door: 1,
+  gate: 1,
+  barrier: 1,
+  turnstile: 1,
+  elevator: 2,
+  building: 3,
+  lot: 3,
+  floor: 4,
+  parking: 4,
+  unit: 5,
+  common_area: 5,
+  zone: 6,
+}
+const weightOf = (type: string) => apiDefaultWeights[type] ?? 6
+const byWeightAndName = (a: AccessPoint, b: AccessPoint) => a.weight - b.weight || a.name.localeCompare(b.name, 'es', { numeric: true })
+const weightOutOfRange = (weight: number | null | undefined) => weight != null && (weight < 1 || weight > 99)
+const weightProblem = () => problem(400, 'Datos inválidos', 'validation', { errors: { Weight: ['El peso va de 1 a 99.'] } })
 type Subject = components['schemas']['SubjectDto']
 export type PersonRecord = components['schemas']['PersonRecordDto']
 /** Persona del padrón simulado (global: no depende de la organización activa). */
@@ -398,9 +419,13 @@ export class FakeApi {
           return denied
         }
 
-        const body = (await request.json()) as { name: string; type: string; parentId: string | null; isCommon: boolean }
+        const body = (await request.json()) as { name: string; type: string; parentId: string | null; isCommon: boolean; weight?: number | null }
         if (!body.name?.trim()) {
           return problem(400, 'Datos inválidos', 'validation', { errors: { Name: ['El nombre es obligatorio.'] } })
+        }
+
+        if (weightOutOfRange(body.weight)) {
+          return weightProblem()
         }
 
         const parent = body.parentId ? this.spaces.find((s) => s.id === body.parentId && s.siteId === siteId) : null
@@ -414,6 +439,7 @@ export class FakeApi {
         }
 
         const space = this.addSpace(siteId, body.name, body.type, parent, body.isCommon)
+        if (body.weight != null) space.weight = body.weight
         return HttpResponse.json(space, { status: 201 })
       }),
       http.put('*/api/v1/spaces/:id', async ({ request, params }) => {
@@ -423,9 +449,13 @@ export class FakeApi {
           return denied ?? problem(404, 'No encontrado', 'not_found')
         }
 
-        const body = (await request.json()) as { name: string; type: string; isCommon: boolean }
+        const body = (await request.json()) as { name: string; type: string; isCommon: boolean; weight?: number | null }
         if (!body.name?.trim()) {
           return problem(400, 'Datos inválidos', 'validation', { errors: { Name: ['El nombre es obligatorio.'] } })
+        }
+
+        if (space.parentId === null ? body.weight != null && body.weight !== 0 : weightOutOfRange(body.weight)) {
+          return weightProblem()
         }
 
         if (space.parentId === null && body.name.trim() !== space.name) {
@@ -438,7 +468,7 @@ export class FakeApi {
           return problem(409, 'Ya hay un espacio con ese nombre en el mismo lugar.', 'space_name_taken')
         }
 
-        Object.assign(space, { name: body.name, type: body.type, isCommon: body.isCommon })
+        Object.assign(space, { name: body.name, type: body.type, isCommon: body.isCommon, weight: body.weight ?? space.weight })
         if (!body.isCommon) Object.assign(space, noReservation)
         return HttpResponse.json(space)
       }),
@@ -523,7 +553,8 @@ export class FakeApi {
       }),
       http.get('*/api/v1/sites/:siteId/access-points', ({ request, params }) => {
         return (
-          this.guard(request, params.siteId as string) ?? HttpResponse.json(this.accessPoints.filter((a) => a.siteId === params.siteId))
+          this.guard(request, params.siteId as string) ??
+          HttpResponse.json(this.accessPoints.filter((a) => a.siteId === params.siteId).sort(byWeightAndName))
         )
       }),
       http.post('*/api/v1/sites/:siteId/access-points', async ({ request, params }) => {
@@ -539,7 +570,7 @@ export class FakeApi {
           return invalid
         }
 
-        const point: AccessPoint = { id: crypto.randomUUID(), siteId, ...body }
+        const point: AccessPoint = { id: crypto.randomUUID(), siteId, ...body, weight: body.weight ?? weightOf(body.type) }
         this.accessPoints.push(point)
         return HttpResponse.json(point, { status: 201 })
       }),
@@ -556,7 +587,7 @@ export class FakeApi {
           return invalid
         }
 
-        Object.assign(point, body)
+        Object.assign(point, { ...body, weight: body.weight ?? point.weight })
         return HttpResponse.json(point)
       }),
       http.delete('*/api/v1/access-points/:id', ({ request, params }) => {
@@ -1578,6 +1609,7 @@ export class FakeApi {
     if (!body.name?.trim()) errors.Name = ['El nombre es obligatorio.']
     if (!body.failMode) errors.FailMode = ['Elegí qué hace la puerta sin energía.']
     if (!this.spaces.some((s) => s.id === body.toSpaceId && s.siteId === siteId)) errors.ToSpaceId = ['Elegí a qué espacio da.']
+    if (weightOutOfRange(body.weight)) errors.Weight = ['El peso va de 1 a 99.']
     if (Object.keys(errors).length > 0) {
       return problem(400, 'Datos inválidos', 'validation', { errors })
     }
@@ -1601,13 +1633,14 @@ export class FakeApi {
       ...noReservation,
       depth: parent ? parent.depth + 1 : 0,
       ancestorIds: parent ? [...parent.ancestorIds, parent.id] : [],
+      weight: parent ? weightOf(type) : 0,
     }
     this.spaces.push(space)
     return space
   }
 
   addAccessPoint(name: string, to: Space, from: Space | null = null, type = 'door', failMode = 'fail_secure'): AccessPoint {
-    const point: AccessPoint = { id: crypto.randomUUID(), siteId: to.siteId, name, type, toSpaceId: to.id, fromSpaceId: from?.id ?? null, failMode }
+    const point: AccessPoint = { id: crypto.randomUUID(), siteId: to.siteId, name, type, toSpaceId: to.id, fromSpaceId: from?.id ?? null, failMode, weight: weightOf(type) }
     this.accessPoints.push(point)
     return point
   }

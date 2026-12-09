@@ -1431,6 +1431,11 @@ export interface components {
             /** Format: uuid */
             toSpaceId: string;
             type: string;
+            /**
+             * Format: int32
+             * @default 1
+             */
+            weight: number;
         };
         AccessPointRequest: {
             /** @enum {null|string} */
@@ -1442,6 +1447,8 @@ export interface components {
             toSpaceId: null | string;
             /** @enum {null|string} */
             type: "door" | "gate" | "barrier" | "turnstile" | "elevator" | null;
+            /** Format: int32 */
+            weight: null | number;
         };
         AddMemberRequest: {
             /** @enum {null|string} */
@@ -1585,6 +1592,8 @@ export interface components {
             parentId: null | string;
             /** @enum {null|string} */
             type: "site" | "building" | "floor" | "unit" | "common_area" | "parking" | "lot" | "zone" | null;
+            /** Format: int32 */
+            weight: null | number;
         };
         CreateSubjectRequest: {
             alias: null | string;
@@ -2023,6 +2032,11 @@ export interface components {
             /** Format: uuid */
             siteId: string;
             type: string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            weight: number;
         };
         SpaceReservationRequest: {
             /** Format: time */
@@ -2139,6 +2153,8 @@ export interface components {
             name: null | string;
             /** @enum {null|string} */
             type: "site" | "building" | "floor" | "unit" | "common_area" | "parking" | "lot" | "zone" | null;
+            /** Format: int32 */
+            weight: null | number;
         };
         UpdateSubjectRequest: {
             alias: null | string;

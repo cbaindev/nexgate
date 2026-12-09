@@ -66,7 +66,7 @@ public sealed class SpacesController(ISpaceService spaces, ICurrentPermissions p
             }
         }
 
-        var input = new SpaceInput(request.Name!, request.Type!, request.ParentId, request.IsCommon ?? false);
+        var input = new SpaceInput(request.Name!, request.Type!, request.ParentId, request.IsCommon ?? false, request.Weight);
         return SpacesResults.ToHttp(await spaces.CreateAsync(siteId, input, ct),
             space => Results.Created($"/api/v1/spaces/{space.Id}", space));
     }
@@ -102,7 +102,7 @@ public sealed class SpacesController(ISpaceService spaces, ICurrentPermissions p
             return denied;
         }
 
-        var update = new SpaceUpdate(request.Name!, request.Type!, request.IsCommon ?? false);
+        var update = new SpaceUpdate(request.Name!, request.Type!, request.IsCommon ?? false, request.Weight);
         return SpacesResults.ToHttp(await spaces.UpdateAsync(id, update, ct), Results.Ok);
     }
 

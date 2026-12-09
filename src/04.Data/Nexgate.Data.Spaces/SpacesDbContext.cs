@@ -34,6 +34,9 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, I
             {
                 t.HasCheckConstraint("ck_space_root_is_site", "(parent_id IS NULL) = (type = 'site')");
                 t.HasCheckConstraint("ck_space_depth", $"nlevel(path) <= {SpaceLimits.MaxDepth + 1}");
+                // D-49: la raíz pesa 0; el resto, de 1 a 99.
+                t.HasCheckConstraint("ck_space_sort_weight",
+                    $"(parent_id IS NULL AND sort_weight = {SortWeights.Root}) OR (parent_id IS NOT NULL AND sort_weight BETWEEN {SortWeights.Min} AND {SortWeights.Max})");
             });
             space.HasKey(s => s.Id);
             space.HasAlternateKey(s => new { s.SiteId, s.Id }).HasName("ak_space_site_id");
@@ -48,6 +51,7 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, I
                 .HasMaxLength(30).IsRequired();
             space.Property(s => s.Name).HasColumnName("name").HasMaxLength(SpaceLimits.NameMaxLength).IsRequired();
             space.Property(s => s.IsCommon).HasColumnName("is_common");
+            space.Property(s => s.SortWeight).HasColumnName("sort_weight");
             space.Property(s => s.ReservationRequired).HasColumnName("reservation_required");
             space.Property(s => s.ReservationScope).HasColumnName("reservation_scope").HasMaxLength(20);
             space.Property(s => s.ReservationUnit).HasColumnName("reservation_unit").HasMaxLength(10);
@@ -73,7 +77,10 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, I
         modelBuilder.Entity<AccessPoint>(point =>
         {
             point.ToTable("access_point", t =>
-                t.HasCheckConstraint("ck_access_point_from_differs", "from_space_id IS NULL OR from_space_id <> to_space_id"));
+            {
+                t.HasCheckConstraint("ck_access_point_from_differs", "from_space_id IS NULL OR from_space_id <> to_space_id");
+                t.HasCheckConstraint("ck_access_point_sort_weight", $"sort_weight BETWEEN {SortWeights.Min} AND {SortWeights.Max}");
+            });
             point.HasKey(p => p.Id);
             point.Property(p => p.Id).HasColumnName("id").ValueGeneratedNever();
             point.IsTenantOwned();
@@ -87,6 +94,7 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, I
             point.Property(p => p.FailMode).HasColumnName("fail_mode")
                 .HasConversion(m => SpaceNames.ToName(m), m => ParseFailMode(m))
                 .HasMaxLength(20).IsRequired();
+            point.Property(p => p.SortWeight).HasColumnName("sort_weight");
             point.Property(p => p.CreatedAt).HasColumnName("created_at");
             point.Property(p => p.UpdatedAt).HasColumnName("updated_at");
 

@@ -29,17 +29,17 @@ describe('Navegación por propiedad (D-39)', () => {
     await user.click(await screen.findByRole('link', { name: 'Torre Alvear' }))
 
     await waitFor(() => expect(location.current).toBe(`/propiedades/${site.id}/espacios`))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Espacios y puertas' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Espacios' })).toBeInTheDocument()
     expect(within(sidebar()).getByText('Torre Alvear')).toBeInTheDocument()
     const sections = within(within(sidebar()).getByRole('list', { name: 'Secciones de Torre Alvear' })).getAllByRole('link')
-    expect(sections.map((l) => l.textContent)).toEqual(['Espacios y puertas', 'Reservas', 'Permisos', 'Dispositivos', 'Eventos'])
+    expect(sections.map((l) => l.textContent)).toEqual(['Espacios', 'Reservas', 'Permisos', 'Dispositivos', 'Eventos'])
   })
 
   it('moverse entre secciones mantiene la propiedad sin preguntar', async () => {
     signedInAs('administrator')
     const { site } = property('Torre Alvear')
     const { user } = renderApp(`/propiedades/${site.id}/espacios`)
-    await screen.findByRole('heading', { level: 1, name: 'Espacios y puertas' })
+    await screen.findByRole('heading', { level: 1, name: 'Espacios' })
 
     await user.click(within(sidebar()).getByRole('link', { name: 'Eventos' }))
 
@@ -66,7 +66,7 @@ describe('Navegación por propiedad (D-39)', () => {
     signedInAs('administrator')
     const { site } = property('Torre Alvear')
     const { user } = renderApp(`/propiedades/${site.id}/espacios`)
-    await screen.findByRole('heading', { level: 1, name: 'Espacios y puertas' })
+    await screen.findByRole('heading', { level: 1, name: 'Espacios' })
 
     await user.click(within(sidebar()).getByRole('link', { name: 'Todas las propiedades' }))
 
@@ -129,7 +129,7 @@ describe('Navegación por propiedad (D-39)', () => {
     // En B el guardia alcanza solo un espacio: ve espacios y puertas, y no accesos, dispositivos ni eventos.
     await waitFor(() => expect(location.current).toBe(`/propiedades/${b.id}/espacios`))
     const sections = within(await within(sidebar()).findByRole('list', { name: 'Secciones de Torre Norte' })).getAllByRole('link')
-    expect(sections.map((l) => l.textContent)).toEqual(['Espacios y puertas'])
+    expect(sections.map((l) => l.textContent)).toEqual(['Espacios'])
     expect(fake.requests.some((r) => r.includes(`/sites/${b.id}/access-events`) || r.includes(`/sites/${b.id}/devices`))).toBe(false)
   })
 })

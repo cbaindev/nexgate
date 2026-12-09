@@ -429,10 +429,10 @@ describe('Probar acceso', () => {
     expect(await screen.findByText('La prueba no abre la puerta, no queda registrada y no consume usos.')).toBeInTheDocument()
   })
 
-  it('desde una puerta de "Espacios y puertas" abre la prueba con esa puerta elegida', async () => {
+  it('desde una puerta del árbol de espacios abre la prueba con esa puerta elegida', async () => {
     signedInAs('guard')
     const { site, door5b } = building()
-    const { user } = renderApp(`/propiedades/${site.id}/espacios?vista=puertas`)
+    const { user } = renderApp(`/propiedades/${site.id}/espacios?puerta=${door5b.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Probar acceso en Puerta 5B' }))
     const simulation = await screen.findByRole('form', { name: 'Probar acceso' })
@@ -450,11 +450,11 @@ describe('Probar acceso', () => {
 
   it('sin permiso de leer accesos las puertas no ofrecen probar acceso', async () => {
     signedInAs('administrator')
-    const { site } = building()
+    const { site, door5b } = building()
     fake.permissionsOverride = [{ name: 'spaces.read', organization: true, siteIds: [], spaces: [] }]
-    renderApp(`/propiedades/${site.id}/espacios?vista=puertas`)
+    renderApp(`/propiedades/${site.id}/espacios?puerta=${door5b.id}`)
 
-    expect(await screen.findByRole('table')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Puerta 5B' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Probar acceso en/ })).not.toBeInTheDocument()
   })
 })

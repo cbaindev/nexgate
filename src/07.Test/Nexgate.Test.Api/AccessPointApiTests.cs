@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using static Nexgate.Test.Api.SpacesApiTests;
@@ -153,7 +153,7 @@ public class AccessPointApiTests
     // --- Listado, consulta, modificación y eliminación ---
 
     [Fact]
-    public async Task Access_points_of_a_site_are_listed_by_name()
+    public async Task Access_points_of_a_site_are_listed_by_weight_and_name()
     {
         using var factory = new NexgateFactory();
         using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
@@ -166,7 +166,31 @@ public class AccessPointApiTests
 
         var list = (await Json(await admin.GetAsync($"/api/v1/sites/{b.Site}/access-points"))).EnumerateArray().ToList();
 
-        Assert.Equal(["ascensor", "Portón", "Puerta del hall"], list.Select(p => p.GetProperty("name").GetString()));
+        // Puertas y portones (1) antes que el ascensor (2), D-49; a igual peso, por nombre.
+        Assert.Equal(["Portón", "Puerta del hall", "ascensor"], list.Select(p => p.GetProperty("name").GetString()));
+        Assert.Equal([1, 1, 2], list.Select(p => p.GetProperty("weight").GetInt32()));
+    }
+
+    [Fact]
+    public async Task The_weight_of_an_access_point_is_set_kept_and_validated()
+    {
+        using var factory = new NexgateFactory();
+        using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
+        var b = await BuildingAsync(admin);
+        var point = await PointAsync(admin, b.Site, "Ascensor", b.Root, "elevator");
+        var url = $"/api/v1/access-points/{point}";
+
+        var weighted = await admin.PutAsJsonAsync(url,
+            new { name = "Ascensor", type = "elevator", toSpaceId = b.Root, failMode = "fail_secure", weight = 5 });
+        var retyped = await admin.PutAsJsonAsync(url,
+            new { name = "Ascensor", type = "door", toSpaceId = b.Root, failMode = "fail_secure" });
+        var invalid = await PostPointAsync(admin, b.Site,
+            new { name = "Otra", type = "door", toSpaceId = b.Root, failMode = "fail_secure", weight = 100 });
+
+        Assert.Equal(5, (await Json(weighted)).GetProperty("weight").GetInt32());
+        Assert.Equal(5, (await Json(retyped)).GetProperty("weight").GetInt32());
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.True((await Json(invalid)).GetProperty("errors").TryGetProperty("Weight", out _));
     }
 
     [Fact]

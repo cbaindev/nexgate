@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { defaultWeights } from '@/features/spaces/model'
 import { hasPermissionOnSpace, type Session } from '@/session/session'
 import { orgA, type Role } from './fakeApi'
 import { location, renderApp } from './render'
@@ -31,7 +32,7 @@ function towers() {
   return { site, root, a, b, floor5, unit5a, unit5b, floor6, unit6a, pool, gate, hall, hallB }
 }
 
-const tree = () => screen.findByRole('list', { name: 'Árbol de espacios' })
+const tree = () => screen.findByRole('list', { name: 'Árbol de la propiedad' })
 const node = async (name: string) => within(await tree()).findByRole('button', { name: new RegExp(`^${name}( Área común)?$`) })
 const detail = (name: string) => screen.findByRole('heading', { level: 2, name })
 
@@ -72,7 +73,7 @@ describe('Árbol de espacios', () => {
     const { user } = renderApp(`/propiedades/${site.id}/espacios`)
     await node('Edificio Torre A')
 
-    await user.type(screen.getByLabelText('Filtrar espacios por nombre'), '5b')
+    await user.type(screen.getByLabelText('Filtrar espacios y puertas por nombre'), '5b')
 
     const list = await tree()
     expect(within(list).getByRole('button', { name: 'Unidad 5B' })).toBeInTheDocument()
@@ -89,11 +90,15 @@ describe('Árbol de espacios', () => {
     const { user } = renderApp(`/propiedades/${site.id}/espacios`)
     await node('Edificio Torre A')
 
-    await user.type(screen.getByLabelText('Filtrar espacios por nombre'), 'porton')
-    expect(await screen.findByText('Ningún espacio coincide con la búsqueda.')).toBeInTheDocument()
+    // "porton" encuentra la puerta "Portón principal" (D-48).
+    await user.type(screen.getByLabelText('Filtrar espacios y puertas por nombre'), 'porton')
+    expect(await within(await tree()).findByRole('button', { name: 'Portón Portón principal' })).toBeInTheDocument()
+    await user.clear(screen.getByLabelText('Filtrar espacios y puertas por nombre'))
+    await user.type(screen.getByLabelText('Filtrar espacios y puertas por nombre'), 'xyz')
+    expect(await screen.findByText('Ningún espacio ni puerta coincide con la búsqueda.')).toBeInTheDocument()
 
-    await user.clear(screen.getByLabelText('Filtrar espacios por nombre'))
-    await user.type(screen.getByLabelText('Filtrar espacios por nombre'), 'PILETA')
+    await user.clear(screen.getByLabelText('Filtrar espacios y puertas por nombre'))
+    await user.type(screen.getByLabelText('Filtrar espacios y puertas por nombre'), 'PILETA')
     expect(await node('Área común Pileta')).toBeInTheDocument()
   })
 
@@ -180,7 +185,7 @@ describe('Árbol de espacios', () => {
     const form = screen.getByRole('form', { name: 'Nuevo espacio' })
     expect(within(form).getByText('Dentro de Torre B.')).toBeInTheDocument()
     // Dentro de un edificio se sugiere un piso.
-    expect(within(form).getByLabelText('Tipo')).toHaveValue('floor')
+    expect(within(form).getByLabelText('Tipo')).toHaveValue('space:floor')
     await user.type(within(form).getByLabelText('Nombre'), 'Piso 1')
     await user.click(within(form).getByRole('button', { name: 'Guardar' }))
 
@@ -197,12 +202,12 @@ describe('Árbol de espacios', () => {
     await user.click(await screen.findByRole('button', { name: 'Agregar adentro' }))
     const form = screen.getByRole('form', { name: 'Nuevo espacio' })
     await user.type(within(form).getByLabelText('Nombre'), 'piso 5')
-    await user.selectOptions(within(form).getByLabelText('Tipo'), 'floor')
+    await user.selectOptions(within(form).getByLabelText('Tipo'), 'space:floor')
     await user.click(within(form).getByRole('button', { name: 'Guardar' }))
 
     expect(await within(form).findByText('Ya hay un espacio con ese nombre en el mismo lugar.')).toBeInTheDocument()
     expect(within(form).getByLabelText('Nombre')).toHaveValue('piso 5')
-    expect(within(form).getByLabelText('Tipo')).toHaveValue('floor')
+    expect(within(form).getByLabelText('Tipo')).toHaveValue('space:floor')
   })
 
   it('un nombre vacío se marca junto al campo', async () => {
@@ -303,87 +308,134 @@ describe('Árbol de espacios', () => {
   })
 })
 
-describe('Puertas', () => {
-  it('lista cada puerta con su tipo, a dónde da, desde dónde se entra y qué hace sin energía', async () => {
+describe('Puertas en el árbol (D-48)', () => {
+  it('cada puerta cuelga del espacio al que da acceso y su detalle dice a dónde da, desde dónde y qué hace sin energía', async () => {
     signedInAs('administrator')
-    const { site } = towers()
-    renderApp(`/propiedades/${site.id}/espacios?vista=puertas`)
+    const { site, unit5b } = towers()
+    const { user } = renderApp(`/propiedades/${site.id}/espacios?espacio=${unit5b.id}`)
 
-    const table = await screen.findByRole('table', { name: 'Puertas de Torre Norte' })
-    const gate = within(table).getByText('Portón principal').closest('tr')!
-    expect(within(gate).getByText('Portón')).toBeInTheDocument()
-    expect(within(gate).getByText('Torre Norte')).toBeInTheDocument()
-    expect(within(gate).getByText('Afuera')).toBeInTheDocument()
-    expect(within(gate).getByText('Queda cerrada')).toBeInTheDocument()
-    const unit = within(table).getByText('Puerta 5B').closest('tr')!
-    expect(within(unit).getByText('Torre A › Piso 5 › 5B')).toBeInTheDocument()
-    expect(within(unit).getByText('Torre A › Piso 5')).toBeInTheDocument()
-    expect(within(unit).getByText('Se abre')).toBeInTheDocument()
+    const unit = (await node('Unidad 5B')).closest('li')!
+    await user.click(within(unit).getByRole('button', { name: 'Desplegar 5B' }))
+    await user.click(within(unit).getByRole('button', { name: 'Puerta Puerta 5B' }))
+
+    expect(await detail('Puerta 5B')).toBeInTheDocument()
+    const card = screen.getByRole('heading', { level: 2, name: 'Puerta 5B' }).closest('[aria-labelledby]') as HTMLElement
+    expect(card).toHaveTextContent('Torre A › Piso 5 › 5B')
+    expect(card).toHaveTextContent('Se entra desdeTorre A › Piso 5')
+    expect(card).toHaveTextContent('Se abre sin energía (fail-safe)')
+    expect(location.current).toContain('puerta=')
+    expect(location.current).not.toContain('espacio=')
   })
 
-  it('las pestañas cambian con el teclado y quedan en la dirección', async () => {
+  it('la entrada de la propiedad cuelga de la raíz y se entra desde afuera', async () => {
+    signedInAs('administrator')
+    const { site, gate } = towers()
+    const { user } = renderApp(`/propiedades/${site.id}/espacios`)
+
+    await user.click(await within(await tree()).findByRole('button', { name: 'Portón Portón principal' }))
+
+    const card = (await detail('Portón principal')).closest('[aria-labelledby]') as HTMLElement
+    expect(card).toHaveTextContent('Desde afuera')
+    expect(card).toHaveTextContent('Queda cerrada')
+    expect(location.current).toBe(`/propiedades/${site.id}/espacios?puerta=${gate.id}`)
+  })
+
+  it('el filtro encuentra una puerta y muestra los espacios que la contienen', async () => {
     signedInAs('administrator')
     const { site } = towers()
     const { user } = renderApp(`/propiedades/${site.id}/espacios`)
-    await node('Edificio Torre A')
 
-    await user.click(screen.getByRole('tab', { name: /Puertas/ }))
+    await user.type(await screen.findByLabelText('Filtrar espacios y puertas por nombre'), 'puerta 5b')
 
-    expect(await screen.findByRole('table', { name: 'Puertas de Torre Norte' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: /Puertas/ })).toHaveAttribute('aria-selected', 'true')
-    expect(location.current).toContain('vista=puertas')
+    const list = await tree()
+    expect(within(list).getByRole('button', { name: 'Puerta Puerta 5B' })).toBeInTheDocument()
+    expect(within(list).getByRole('button', { name: 'Unidad 5B' })).toBeInTheDocument()
+    expect(within(list).queryByRole('button', { name: 'Edificio Torre B' })).not.toBeInTheDocument()
+    expect(within(list).queryByRole('button', { name: 'Unidad 5A' })).not.toBeInTheDocument()
   })
 
-  it('el formulario no trae un modo de falla elegido y explica cada uno', async () => {
+  it('las puertas que entran a un espacio llevan a cada puerta', async () => {
     signedInAs('administrator')
-    const { site } = towers()
-    const { user } = renderApp(`/propiedades/${site.id}/espacios?vista=puertas`)
+    const { site, a } = towers()
+    const { user } = renderApp(`/propiedades/${site.id}/espacios?espacio=${a.id}`)
 
-    await user.click(await screen.findByRole('button', { name: 'Nueva puerta' }))
+    await user.click(await screen.findByRole('button', { name: 'Hall Torre A' }))
+
+    expect(await detail('Hall Torre A')).toBeInTheDocument()
+  })
+
+  it('agregar adentro ofrece en una lista los tipos de espacio y de puerta', async () => {
+    signedInAs('administrator')
+    const { site, unit5b } = towers()
+    const { user } = renderApp(`/propiedades/${site.id}/espacios?espacio=${unit5b.id}`)
+
+    await user.click(await screen.findByRole('button', { name: 'Agregar adentro' }))
+    const type = screen.getByLabelText('Tipo')
+    const groups = within(type).getAllByRole('group').map((g) => g.getAttribute('label'))
+    expect(groups).toEqual(['Espacios', 'Puertas'])
+    expect(within(within(type).getAllByRole('group')[1]!).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Puerta',
+      'Portón',
+      'Barrera',
+      'Molinete',
+      'Ascensor',
+    ])
+  })
+
+  it('con un tipo de puerta carga una puerta que da acceso a ese espacio, sin modo de fallo elegido', async () => {
+    signedInAs('administrator')
+    const { site, unit5a, floor5 } = towers()
+    const { user } = renderApp(`/propiedades/${site.id}/espacios?espacio=${unit5a.id}`)
+
+    await user.click(await screen.findByRole('button', { name: 'Agregar adentro' }))
+    await user.selectOptions(screen.getByLabelText('Tipo'), 'point:door')
     const form = screen.getByRole('form', { name: 'Nueva puerta' })
+    expect(form).toHaveTextContent('Da a: Torre A › Piso 5 › 5A')
     const safe = within(form).getByRole('radio', { name: /Se abre sin energía/ })
     const secure = within(form).getByRole('radio', { name: /Queda cerrada sin energía/ })
     expect(safe).not.toBeChecked()
     expect(secure).not.toBeChecked()
     expect(within(form).getByText(/salidas de emergencia/)).toBeInTheDocument()
-    expect(within(form).getByText(/sin energía no se puede entrar/)).toBeInTheDocument()
 
-    await user.type(within(form).getByLabelText('Nombre'), 'Cochera')
+    await user.type(within(form).getByLabelText('Nombre'), 'Puerta 5A')
     await user.click(within(form).getByRole('button', { name: 'Guardar' }))
     expect(within(form).getByText('Elegí qué hace la puerta sin energía.')).toBeInTheDocument()
-    expect(within(form).getByText('Elegí a qué espacio da la puerta.')).toBeInTheDocument()
-  })
 
-  it('crear una puerta la muestra sin recargar', async () => {
-    signedInAs('administrator')
-    const { site, b, root } = towers()
-    const { user } = renderApp(`/propiedades/${site.id}/espacios?vista=puertas`)
-
-    await user.click(await screen.findByRole('button', { name: 'Nueva puerta' }))
-    const form = screen.getByRole('form', { name: 'Nueva puerta' })
-    await user.type(within(form).getByLabelText('Nombre'), 'Cochera Torre B')
-    await user.selectOptions(within(form).getByLabelText('Tipo'), 'barrier')
-    await user.selectOptions(within(form).getByLabelText('Da a'), b.id)
-    await user.selectOptions(within(form).getByLabelText('Se entra desde'), root.id)
-    await user.click(within(form).getByRole('radio', { name: /Queda cerrada sin energía/ }))
+    await user.selectOptions(within(form).getByLabelText('Se entra desde'), floor5.id)
+    await user.click(secure)
     await user.click(within(form).getByRole('button', { name: 'Guardar' }))
 
-    const table = await screen.findByRole('table')
-    const row = (await within(table).findByText('Cochera Torre B')).closest('tr')!
-    expect(within(row).getByText('Barrera')).toBeInTheDocument()
-    expect(fake.accessPoints.find((p) => p.name === 'Cochera Torre B')).toMatchObject({
-      toSpaceId: b.id,
-      fromSpaceId: root.id,
+    expect(await detail('Puerta 5A')).toBeInTheDocument()
+    const unit = (await node('Unidad 5A')).closest('li')!
+    expect(within(unit).getByRole('button', { name: 'Puerta Puerta 5A' })).toBeInTheDocument()
+    expect(fake.accessPoints.find((p) => p.name === 'Puerta 5A')).toMatchObject({
+      type: 'door',
+      toSpaceId: unit5a.id,
+      fromSpaceId: floor5.id,
       failMode: 'fail_secure',
-      type: 'barrier',
     })
+  })
+
+  it('editar una puerta cambia su tipo y a dónde da, y la mueve en el árbol', async () => {
+    signedInAs('administrator')
+    const { site, hallB, a } = towers()
+    const { user } = renderApp(`/propiedades/${site.id}/espacios?puerta=${hallB.id}`)
+
+    await user.click(await screen.findByRole('button', { name: 'Editar Hall Torre B' }))
+    const form = screen.getByRole('form', { name: 'Editar puerta' })
+    await user.selectOptions(within(form).getByLabelText('Tipo'), 'turnstile')
+    await user.selectOptions(within(form).getByLabelText('Da a'), a.id)
+    await user.click(within(form).getByRole('button', { name: 'Guardar' }))
+
+    const building = (await node('Edificio Torre A')).closest('li')!
+    expect(await within(building).findByRole('button', { name: 'Molinete Hall Torre B' })).toBeInTheDocument()
   })
 
   it('una puerta controlada por un dispositivo no se elimina y el mensaje queda a la vista', async () => {
     signedInAs('administrator')
     const { site, gate } = towers()
     fake.deviceAccessPoints.add(gate.id)
-    const { user } = renderApp(`/propiedades/${site.id}/espacios?vista=puertas`)
+    const { user } = renderApp(`/propiedades/${site.id}/espacios?puerta=${gate.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Eliminar Portón principal' }))
     const dialog = screen.getByRole('alertdialog', { name: '¿Eliminar Portón principal?' })
@@ -393,52 +445,167 @@ describe('Puertas', () => {
     expect(fake.accessPoints.some((p) => p.id === gate.id)).toBe(true)
   })
 
-  it('eliminar una puerta libre la saca de la lista', async () => {
+  it('eliminar una puerta libre la saca del árbol y elige su espacio', async () => {
     signedInAs('administrator')
-    const { site, hallB } = towers()
-    const { user } = renderApp(`/propiedades/${site.id}/espacios?vista=puertas`)
+    const { site, hallB, b } = towers()
+    const { user } = renderApp(`/propiedades/${site.id}/espacios?puerta=${hallB.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Eliminar Hall Torre B' }))
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Eliminar' }))
 
-    await waitFor(() => expect(screen.queryByText('Hall Torre B')).not.toBeInTheDocument())
+    expect(await detail('Torre B')).toBeInTheDocument()
+    expect(within(await tree()).queryByRole('button', { name: 'Puerta Hall Torre B' })).not.toBeInTheDocument()
     expect(fake.accessPoints.some((p) => p.id === hallB.id)).toBe(false)
+    expect(location.current).toBe(`/propiedades/${site.id}/espacios?espacio=${b.id}`)
   })
 
-  it('el guardia ve las puertas sin acciones', async () => {
+  it('el guardia ve la puerta sin acciones', async () => {
     signedInAs('guard')
-    const { site } = towers()
-    renderApp(`/propiedades/${site.id}/espacios?vista=puertas`)
+    const { site, gate } = towers()
+    renderApp(`/propiedades/${site.id}/espacios?puerta=${gate.id}`)
 
-    expect(await screen.findByRole('table')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Nueva puerta' })).not.toBeInTheDocument()
+    expect(await detail('Portón principal')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Editar/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Eliminar/ })).not.toBeInTheDocument()
   })
 
-  it('quien maneja solo la torre A modifica solo las puertas que dan a la torre A y elige destinos dentro de ella', async () => {
+  it('quien maneja solo la torre A modifica solo las puertas que dan a la torre A', async () => {
     signedInAs('administrator')
-    const { site, a } = towers()
+    const { site, a, hall, hallB } = towers()
     fake.permissionsOverride = [
       { name: 'spaces.read', organization: false, siteIds: [], spaces: [{ siteId: site.id, spaceId: a.id }] },
       { name: 'spaces.manage', organization: false, siteIds: [], spaces: [{ siteId: site.id, spaceId: a.id }] },
     ]
-    const { user } = renderApp(`/propiedades/${site.id}/espacios?vista=puertas`)
-
+    renderApp(`/propiedades/${site.id}/espacios?puerta=${hall.id}`)
     expect(await screen.findByRole('button', { name: 'Editar Hall Torre A' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Editar Hall Torre B' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Editar Portón principal' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Nueva puerta' }))
-    const targets = within(screen.getByLabelText('Da a'))
-      .getAllByRole('option')
-      .map((o) => o.textContent)
-    expect(targets).toEqual(['Elegí un espacio', 'Torre A', 'Torre A › Piso 5', 'Torre A › Piso 5 › 5A', 'Torre A › Piso 5 › 5B', 'Torre A › Piso 6', 'Torre A › Piso 6 › 6A'])
-    const origins = within(screen.getByLabelText('Se entra desde'))
-      .getAllByRole('option')
-      .map((o) => o.textContent)
-    expect(origins).toContain('Torre Norte')
-    expect(origins).toContain('Afuera')
+    renderApp(`/propiedades/${site.id}/espacios?puerta=${hallB.id}`)
+    await screen.findAllByRole('heading', { level: 2, name: 'Hall Torre B' })
+    expect(screen.queryByRole('button', { name: 'Editar Hall Torre B' })).not.toBeInTheDocument()
+  })
+
+  it('la dirección vieja de la pestaña de puertas abre la sección con su árbol', async () => {
+    signedInAs('administrator')
+    const { site } = towers()
+    renderApp(`/propiedades/${site.id}/espacios?vista=puertas`)
+
+    expect(await tree()).toBeInTheDocument()
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+    await waitFor(() => expect(location.current).toBe(`/propiedades/${site.id}/espacios`))
+  })
+})
+
+/** Nombres de lo que cuelga directamente de un nodo del árbol, en el orden en que se ven. */
+function childrenOf(parent: HTMLElement): string[] {
+  const group = parent.closest('li')!.querySelector(':scope > ul')!
+  return Array.from(group.children).map((li) => Array.from(li.querySelectorAll(':scope > div > button')).at(-1)!.textContent ?? '')
+}
+
+describe('Peso en el árbol (D-49)', () => {
+  it('bajo la raíz van la entrada, el ascensor y después los edificios, cada uno con lo suyo adentro', async () => {
+    signedInAs('administrator')
+    const { site, root } = towers()
+    fake.addAccessPoint('Ascensor', root, null, 'elevator')
+    renderApp(`/propiedades/${site.id}/espacios`)
+
+    const rootNode = await node('Propiedad Torre Norte')
+    expect(childrenOf(rootNode)).toEqual(['Portón principal', 'Ascensor', 'Torre A', 'Torre B', 'PiletaÁrea común'])
+    expect(childrenOf(await node('Edificio Torre A'))).toEqual(['Hall Torre A', 'Piso 5', 'Piso 6'])
+  })
+
+  it('cambiar el peso de un elemento lo reordena sin recargar', async () => {
+    signedInAs('administrator')
+    const { site, root } = towers()
+    const elevator = fake.addAccessPoint('Ascensor', root, null, 'elevator')
+    const { user } = renderApp(`/propiedades/${site.id}/espacios?puerta=${elevator.id}`)
+
+    await user.click(await screen.findByRole('button', { name: 'Editar Ascensor' }))
+    const form = screen.getByRole('form', { name: 'Editar puerta' })
+    const weight = within(form).getByLabelText('Peso en el árbol')
+    expect(weight).toHaveValue(2)
+    await user.clear(weight)
+    await user.type(weight, '1')
+    await user.click(within(form).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(async () =>
+      expect(childrenOf(await node('Propiedad Torre Norte')).slice(0, 3)).toEqual(['Ascensor', 'Portón principal', 'Torre A']),
+    )
+    expect(fake.accessPoints.find((p) => p.id === elevator.id)?.weight).toBe(1)
+  })
+
+  it('el peso sigue al tipo elegido hasta que se edita, también al pasar de espacio a puerta', async () => {
+    signedInAs('administrator')
+    const { site, a } = towers()
+    const { user } = renderApp(`/propiedades/${site.id}/espacios?espacio=${a.id}`)
+
+    await user.click(await screen.findByRole('button', { name: 'Agregar adentro' }))
+    // Al pasar de espacio a puerta cambia el formulario: el selector se busca de nuevo cada vez.
+    const type = () => screen.getByLabelText('Tipo')
+    expect(screen.getByLabelText('Peso en el árbol')).toHaveValue(4)
+    await user.selectOptions(type(), 'space:common_area')
+    expect(screen.getByLabelText('Peso en el árbol')).toHaveValue(5)
+    await user.selectOptions(type(), 'point:elevator')
+    expect(screen.getByLabelText('Peso en el árbol')).toHaveValue(2)
+
+    await user.clear(screen.getByLabelText('Peso en el árbol'))
+    await user.type(screen.getByLabelText('Peso en el árbol'), '1')
+    await user.selectOptions(type(), 'space:floor')
+    expect(screen.getByLabelText('Peso en el árbol')).toHaveValue(1)
+
+    const form = screen.getByRole('form', { name: 'Nuevo espacio' })
+    await user.type(within(form).getByLabelText('Nombre'), 'Subsuelo')
+    await user.click(within(form).getByRole('button', { name: 'Guardar' }))
+
+    expect(await detail('Subsuelo')).toBeInTheDocument()
+    expect(fake.spaces.find((s) => s.name === 'Subsuelo')).toMatchObject({ type: 'floor', weight: 1 })
+    // Mismo peso que el hall (1): entre ellos, por nombre.
+    expect(childrenOf(await node('Edificio Torre A'))).toEqual(['Hall Torre A', 'Subsuelo', 'Piso 5', 'Piso 6'])
+  })
+
+  it('un peso fuera de rango muestra el mensaje junto al campo', async () => {
+    signedInAs('administrator')
+    const { site, b } = towers()
+    const { user } = renderApp(`/propiedades/${site.id}/espacios?espacio=${b.id}`)
+
+    await user.click(await screen.findByRole('button', { name: 'Editar Torre B' }))
+    const form = screen.getByRole('form', { name: 'Editar espacio' })
+    const weight = within(form).getByLabelText('Peso en el árbol')
+    expect(weight).toHaveValue(3)
+    await user.clear(weight)
+    await user.type(weight, '100')
+    await user.click(within(form).getByRole('button', { name: 'Guardar' }))
+
+    expect(await within(form).findByText('El peso va de 1 a 99.')).toBeInTheDocument()
+    expect(weight).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('los pesos por omisión son los de la tabla fija de la API (SortWeights.Default)', () => {
+    expect(defaultWeights).toEqual({
+      site: 0,
+      door: 1,
+      gate: 1,
+      barrier: 1,
+      turnstile: 1,
+      elevator: 2,
+      building: 3,
+      lot: 3,
+      floor: 4,
+      parking: 4,
+      unit: 5,
+      common_area: 5,
+      zone: 6,
+    })
+  })
+
+  it('la raíz no muestra el peso', async () => {
+    signedInAs('administrator')
+    const { site, root } = towers()
+    const { user } = renderApp(`/propiedades/${site.id}/espacios?espacio=${root.id}`)
+
+    await user.click(await screen.findByRole('button', { name: 'Editar Torre Norte' }))
+
+    const form = screen.getByRole('form', { name: 'Editar espacio' })
+    expect(within(form).queryByLabelText('Peso en el árbol')).not.toBeInTheDocument()
   })
 })
 

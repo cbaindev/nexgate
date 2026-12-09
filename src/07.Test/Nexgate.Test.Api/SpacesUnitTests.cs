@@ -1,4 +1,4 @@
-using Nexgate.Domain.Spaces;
+﻿using Nexgate.Domain.Spaces;
 using Nexgate.Service.Spaces.Contracts;
 
 namespace Nexgate.Test.Api;
@@ -107,7 +107,7 @@ public class SpacesUnitTests
     }
 
     [Fact]
-    public void Tree_order_puts_each_space_after_its_parent_and_siblings_by_name()
+    public void Tree_order_puts_each_space_after_its_parent_and_siblings_by_weight_and_name()
     {
         var root = Root();
         var towerB = Space.Create(SiteId, root, SpaceType.Building, "Torre B", false, Now);
@@ -118,7 +118,77 @@ public class SpacesUnitTests
 
         var ordered = Space.InTreeOrder([floor2, pool, towerB, floor1, root, towerA]);
 
-        Assert.Equal([root.Id, pool.Id, towerA.Id, floor1.Id, floor2.Id, towerB.Id], ordered.Select(s => s.Id));
+        // Torres (3) antes que el área común (5), D-49; a igual peso, por nombre.
+        Assert.Equal([root.Id, towerA.Id, floor1.Id, floor2.Id, towerB.Id, pool.Id], ordered.Select(s => s.Id));
+    }
+
+    // --- Peso (D-49) ---
+
+    [Fact]
+    public void Weights_default_to_the_type_and_the_root_weighs_zero()
+    {
+        var root = Root();
+
+        Assert.Equal(0, root.SortWeight);
+        Assert.Equal(3, Space.Create(SiteId, root, SpaceType.Building, "Torre", false, Now).SortWeight);
+        Assert.Equal(3, Space.Create(SiteId, root, SpaceType.Lot, "Lote", false, Now).SortWeight);
+        Assert.Equal(4, Space.Create(SiteId, root, SpaceType.Floor, "Piso", false, Now).SortWeight);
+        Assert.Equal(4, Space.Create(SiteId, root, SpaceType.Parking, "Cochera", false, Now).SortWeight);
+        Assert.Equal(5, Space.Create(SiteId, root, SpaceType.Unit, "5B", false, Now).SortWeight);
+        Assert.Equal(5, Space.Create(SiteId, root, SpaceType.CommonArea, "SUM", true, Now).SortWeight);
+        Assert.Equal(6, Space.Create(SiteId, root, SpaceType.Zone, "Zona", false, Now).SortWeight);
+        foreach (var type in new[] { AccessPointType.Door, AccessPointType.Gate, AccessPointType.Barrier, AccessPointType.Turnstile })
+        {
+            Assert.Equal(1, AccessPoint.Create(SiteId, "P", type, root, null, FailMode.FailSecure, Now).SortWeight);
+        }
+
+        Assert.Equal(2, AccessPoint.Create(SiteId, "A", AccessPointType.Elevator, root, null, FailMode.FailSafe, Now).SortWeight);
+    }
+
+    [Fact]
+    public void An_explicit_weight_is_kept_when_the_type_changes()
+    {
+        var root = Root();
+        var space = Space.Create(SiteId, root, SpaceType.Building, "Torre", false, Now, weight: 7);
+        var point = AccessPoint.Create(SiteId, "Ascensor", AccessPointType.Elevator, root, null, FailMode.FailSafe, Now, weight: 9);
+
+        space.Update("Torre", SpaceType.Zone, false, Now);
+        point.Update("Ascensor", AccessPointType.Door, root, null, FailMode.FailSafe, Now);
+
+        Assert.Equal(7, space.SortWeight);
+        Assert.Equal(9, point.SortWeight);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(100)]
+    public void A_weight_out_of_range_is_rejected(int weight)
+    {
+        var root = Root();
+        var space = Space.Create(SiteId, root, SpaceType.Building, "Torre", false, Now);
+        var point = AccessPoint.Create(SiteId, "Puerta", AccessPointType.Door, root, null, FailMode.FailSafe, Now);
+
+        Assert.Equal("Weight", Assert.Throws<DomainValidationException>(() =>
+            Space.Create(SiteId, root, SpaceType.Floor, "Piso", false, Now, weight)).Field);
+        Assert.Equal("Weight", Assert.Throws<DomainValidationException>(() => space.Update("Torre", SpaceType.Building, false, Now, weight)).Field);
+        Assert.Equal("Weight", Assert.Throws<DomainValidationException>(() =>
+            AccessPoint.Create(SiteId, "Otra", AccessPointType.Door, root, null, FailMode.FailSafe, Now, weight)).Field);
+        Assert.Equal("Weight", Assert.Throws<DomainValidationException>(() =>
+            point.Update("Puerta", AccessPointType.Door, root, null, FailMode.FailSafe, Now, weight)).Field);
+        Assert.Equal(3, space.SortWeight);
+        Assert.Equal(1, point.SortWeight);
+    }
+
+    [Fact]
+    public void The_root_weight_cannot_change()
+    {
+        var root = Root();
+
+        root.Update("Edificio", SpaceType.Site, true, Now, 0);
+        var error = Assert.Throws<DomainValidationException>(() => root.Update("Edificio", SpaceType.Site, false, Now, 1));
+
+        Assert.Equal("Weight", error.Field);
+        Assert.Equal(0, root.SortWeight);
     }
 
     [Fact]

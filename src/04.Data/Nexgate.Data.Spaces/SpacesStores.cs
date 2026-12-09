@@ -68,7 +68,7 @@ internal sealed class AccessPointStore(SpacesDbContext db) : IAccessPointStore
 {
     public async Task<IReadOnlyList<AccessPoint>> ListBySiteAsync(Guid siteId, CancellationToken cancellationToken) =>
         (await db.AccessPoints.AsNoTracking().Where(p => p.SiteId == siteId).ToListAsync(cancellationToken))
-        .OrderBy(p => p.Name, StringComparer.InvariantCultureIgnoreCase).ThenBy(p => p.Id).ToList();
+        .OrderBy(p => p.SortWeight).ThenBy(p => p.Name, StringComparer.InvariantCultureIgnoreCase).ThenBy(p => p.Id).ToList();
 
     public async Task<IReadOnlyList<AccessPoint>> ListByTargetsAsync(IReadOnlyCollection<Guid> spaceIds, CancellationToken cancellationToken)
     {

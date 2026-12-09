@@ -31,6 +31,33 @@ export type AccessPointType = (typeof accessPointTypes)[number]
 export const failModes = ['fail_safe', 'fail_secure'] as const
 export type FailMode = (typeof failModes)[number]
 
+/**
+ * Peso por omisión de cada tipo (D-49): entre hermanos aparece primero el de menor peso. Es la misma tabla fija que usa la
+ * API (`SortWeights.Default`); el usuario puede cambiar el peso de cada elemento de 1 a 99, salvo la raíz, que pesa 0.
+ */
+export const defaultWeights: Record<SpaceType | AccessPointType, number> = {
+  site: 0,
+  door: 1,
+  gate: 1,
+  barrier: 1,
+  turnstile: 1,
+  elevator: 2,
+  building: 3,
+  lot: 3,
+  floor: 4,
+  parking: 4,
+  unit: 5,
+  common_area: 5,
+  zone: 6,
+}
+export const MinWeight = 1
+export const MaxWeight = 99
+
+/** Orden entre hermanos del árbol, espacios y puertas juntos: por peso y, a igual peso, por nombre. */
+export function compareByWeight(a: { weight: number; name: string }, b: { weight: number; name: string }): number {
+  return a.weight - b.weight || a.name.localeCompare(b.name, 'es', { numeric: true })
+}
+
 /** Máximo de niveles debajo de la raíz que admite la API. */
 export const MaxDepth = 10
 
@@ -75,7 +102,7 @@ export class SpaceTree {
     }
 
     for (const siblings of this.children.values()) {
-      siblings.sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }))
+      siblings.sort(compareByWeight)
     }
 
     this.roots = this.children.get(null) ?? []

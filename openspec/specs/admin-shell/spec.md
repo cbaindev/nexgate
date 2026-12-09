@@ -230,7 +230,7 @@ The web application SHALL keep a contrast of at least WCAG 2.1 AA for text and c
 - **THEN** panels, menus and navigation appear without animations
 
 ### Requirement: Space tree screen
-The web application SHALL show the spaces of the chosen site as a tree that starts at its root and can be expanded, collapsed and filtered by name, SHALL show for the chosen space its details, the access points that lead to it and its access path, and SHALL let users who can manage spaces add, modify and delete spaces only where they can manage them. It SHALL NOT offer to create, rename or delete the root.
+The web application SHALL show the spaces of the chosen site as a tree that starts at its root and can be expanded, collapsed and filtered by name, with each access point shown under the space it leads to, SHALL show for the chosen space its details, the access points that lead to it and its access path, and SHALL let users who can manage spaces add, modify and delete spaces only where they can manage them. It SHALL NOT offer to create, rename or delete the root.
 
 #### Scenario: Show the tree
 - **WHEN** a user with permission to read spaces opens a site whose spaces are a building with floors and units
@@ -246,7 +246,7 @@ The web application SHALL show the spaces of the chosen site as a tree that star
 
 #### Scenario: Site without spaces
 - **WHEN** an administrator opens a site that has only its root space
-- **THEN** the application shows the root and offers to add a space under it, without offering to create a root
+- **THEN** the application shows the root and offers to add a space or an access point under it, without offering to create a root
 
 #### Scenario: Root space actions
 - **WHEN** an administrator chooses the root space
@@ -273,35 +273,12 @@ The web application SHALL show the spaces of the chosen site as a tree that star
 - **THEN** the application says that the site has no space tree yet and offers no action to create spaces
 
 #### Scenario: Read-only users
-- **WHEN** a guard opens the spaces and access points section
-- **THEN** the application shows the tree, the details and the access paths without any action to create, modify or delete
+- **WHEN** a guard opens the spaces section
+- **THEN** the application shows the tree with its access points, the details and the access paths without any action to create, modify or delete
 
 #### Scenario: Manager scoped to a space
 - **WHEN** a user who can manage spaces only in building A opens the site
 - **THEN** the application shows the whole tree of the site and offers to modify and add spaces only inside building A
-
-### Requirement: Access points screen
-The web application SHALL list the access points of the chosen site with their type, the space they lead to, the space they are entered from and their fail mode, and SHALL let users with permission to manage spaces create, modify and delete them, offering each action only on the access points whose target space the user can manage.
-
-#### Scenario: List access points
-- **WHEN** a user with permission to read spaces opens the access points tab of a site
-- **THEN** the application lists each access point with its type, the name of the space it leads to, the name of the space it is entered from or that it is entered from outside, and its fail mode explained in words
-
-#### Scenario: Create an access point
-- **WHEN** an administrator creates an access point choosing its type, target space, origin space and fail mode
-- **THEN** the access point appears in the list without reloading the page
-
-#### Scenario: Fail mode is required
-- **WHEN** an administrator opens the form to create an access point
-- **THEN** no fail mode is chosen beforehand, and the form explains what happens to the door without power in each mode
-
-#### Scenario: Access point that cannot be deleted
-- **WHEN** an administrator deletes an access point controlled by a device and confirms
-- **THEN** the application shows the message of the server and the access point stays in the list
-
-#### Scenario: Read-only users
-- **WHEN** a guard opens the access points tab
-- **THEN** the application lists the access points without any action to create, modify or delete
 
 ### Requirement: Access screen for subjects
 The web application SHALL list the subjects of the chosen site with the name and document of their persons, SHALL show the credentials and grants of the chosen subject and the record of its person according to the permissions of the user, and SHALL let users who manage access and people of the whole site register subjects with the full person record, correct records, and maintain credentials and grants. Dates and times SHALL be entered and shown in the time zone of the site.
@@ -762,3 +739,68 @@ The web application SHALL let users who can manage access, from the detail of a 
 #### Scenario: Manage from the space
 - **WHEN** an administrator transfers the holder of an occupancy from the detail of 5B and confirms
 - **THEN** the occupancy shows the new holder without leaving the spaces section
+
+### Requirement: Access points in the space tree
+The web application SHALL show each access point of the site in the space tree under the space it leads to, found by the name filter, and SHALL show for a chosen access point its type, the space it leads to, the space it is entered from or that it is entered from outside, and its fail mode explained in words. It SHALL let users who can manage the target space modify and delete it, and SHALL NOT show a separate access points tab.
+
+#### Scenario: Door under its space
+- **WHEN** a user opens a site where the door of unit 5B leads to 5B from the hallway of floor 5
+- **THEN** the tree shows that door under 5B, and choosing it shows that it leads to 5B from the hallway and its fail mode
+
+#### Scenario: Entrance of the site
+- **WHEN** an access point leads to the root of the site from outside
+- **THEN** the tree shows it under the root and its details say that it is entered from outside
+
+#### Scenario: Filter finds a door
+- **WHEN** a user writes part of the name of a door in the filter
+- **THEN** the tree shows that door and the spaces that contain it
+
+#### Scenario: Access point that cannot be deleted
+- **WHEN** an administrator deletes an access point controlled by a device and confirms
+- **THEN** the application shows the message of the server and the access point stays in the tree
+
+#### Scenario: Old address of the doors tab
+- **WHEN** a user opens a saved address of the spaces section with the doors tab chosen
+- **THEN** the application shows the spaces section with its tree
+
+#### Scenario: Read-only users
+- **WHEN** a guard chooses an access point in the tree
+- **THEN** the application shows its details without any action to modify or delete
+
+### Requirement: One catalog of space and door types
+The web application SHALL offer, when adding inside a space, a single list with the types of space and the types of access point, grouped, and SHALL ask, for an access point, its name, the space it is entered from (optional) and its fail mode with no value chosen beforehand, leading to the space where it is added.
+
+#### Scenario: Add a door inside a unit
+- **WHEN** an administrator adds inside unit 5B the type door, with a name, the hallway as origin and fail-secure mode
+- **THEN** the door appears under 5B in the tree without reloading the page
+
+#### Scenario: Add a space with the same list
+- **WHEN** an administrator adds inside a building the type floor
+- **THEN** the form asks only for the data of a space and the floor appears under the building
+
+#### Scenario: Fail mode is required
+- **WHEN** an administrator chooses a door type in the list
+- **THEN** no fail mode is chosen beforehand, and the form explains what happens to the door without power in each mode
+
+### Requirement: Space tree ordered by weight
+The web application SHALL show, under each space of the tree, its child spaces and the access points that lead to it in a single list ordered by weight and then by name. It SHALL show a "weight in the tree" field in the forms of spaces and access points, except for the root, filled on creation with the default weight of the chosen type, and following the type while the user has not edited it.
+
+#### Scenario: Entrance before the elevator and the buildings
+- **WHEN** the root of a site has the entrance door with weight 1, the elevator with weight 2 and a building with weight 3
+- **THEN** the tree shows under the root the entrance, then the elevator, then the building with its own children inside it
+
+#### Scenario: Change the weight of an element
+- **WHEN** an administrator edits the elevator and sets weight 1
+- **THEN** the tree shows the elevator and the entrance ordered by name, both before the building, without reloading the page
+
+#### Scenario: Weight follows the type
+- **WHEN** an administrator adding inside a building chooses floor and then common area without touching the weight
+- **THEN** the weight field shows 4 and then 5
+
+#### Scenario: Weight chosen by hand
+- **WHEN** an administrator sets weight 1 and then changes the type
+- **THEN** the weight field keeps 1
+
+#### Scenario: Root without weight field
+- **WHEN** an administrator edits the root of the site
+- **THEN** the form does not show the weight field

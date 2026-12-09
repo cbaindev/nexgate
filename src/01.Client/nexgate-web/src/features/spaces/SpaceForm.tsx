@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/api/client'
 import { ApiError, describeError, unwrap } from '@/api/errors'
@@ -10,11 +10,12 @@ import { FieldError, FieldHint, Input, Label, Select } from '@/components/ui/for
 import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useSession } from '@/session/session'
 import { childSpaceTypes, type Space, spacesKey, type SpaceTree, type SpaceType } from './model'
+import { useWeight, WeightField, type WeightState } from './WeightField'
 
 /** Tipo sugerido para un hijo según el padre (edificio → piso → unidad); se puede cambiar en el formulario. */
 const childTypeByParent: Record<string, SpaceType> = { site: 'building', building: 'floor', floor: 'unit', parking: 'zone', lot: 'zone' }
 
-function suggestedChildType(parentType: string): SpaceType {
+export function suggestedChildType(parentType: string): SpaceType {
   return childTypeByParent[parentType] ?? 'zone'
 }
 
@@ -29,11 +30,20 @@ export function SpaceForm({
   site,
   tree,
   editing,
+  initialType,
+  typeField,
+  weight: sharedWeight,
   onDone,
 }: {
   site: Site
   tree: SpaceTree
   editing: SpaceEditing
+  /** Tipo elegido en el selector único de "Agregar adentro" (D-48). */
+  initialType?: SpaceType
+  /** En el alta, el selector único de tipos de espacio y de puerta reemplaza al de espacio (D-48). */
+  typeField?: ReactNode
+  /** Con el selector único, el peso lo guarda quien lo muestra, para no perderlo al pasar de espacio a puerta (D-49). */
+  weight?: WeightState
   onDone: (saved: Space | null) => void
 }) {
   const { t } = useTranslation()
@@ -44,19 +54,29 @@ export function SpaceForm({
   const isRoot = existing?.parentId === null
   const [name, setName] = useState(existing?.name ?? '')
   const [type, setType] = useState<SpaceType>(
-    (existing?.type as SpaceType | undefined) ?? suggestedChildType(editing.mode === 'child' ? editing.parent.type : 'site'),
+    (existing?.type as SpaceType | undefined) ?? initialType ?? suggestedChildType(editing.mode === 'child' ? editing.parent.type : 'site'),
   )
+  // Con el selector único, el tipo lo decide quien lo muestra.
+  const effectiveType = typeField && initialType ? initialType : type
+  const ownWeight = useWeight(effectiveType, existing?.weight)
+  const weight = sharedWeight ?? ownWeight
   const [isCommon, setIsCommon] = useState(existing?.isCommon ?? false)
   const [nameRequired, setNameRequired] = useState(false)
 
   const save = useMutation({
     mutationFn: async () =>
       existing
-        ? unwrap(await api.PUT('/api/v1/spaces/{id}', { params: { path: { id: existing.id } }, body: { name: name.trim(), type, isCommon } }))
+        ? unwrap(await api.PUT('/api/v1/spaces/{id}', { params: { path: { id: existing.id } }, body: { name: name.trim(), type: effectiveType, isCommon, weight: isRoot ? null : weight.weight } }))
         : unwrap(
             await api.POST('/api/v1/sites/{siteId}/spaces', {
               params: { path: { siteId: site.id } },
-              body: { name: name.trim(), type, isCommon, parentId: editing.mode === 'child' ? editing.parent.id : null },
+              body: {
+                name: name.trim(),
+                type: effectiveType,
+                isCommon,
+                parentId: editing.mode === 'child' ? editing.parent.id : null,
+                weight: weight.weight,
+              },
             }),
           ),
     onSuccess: async (saved) => {
@@ -68,7 +88,8 @@ export function SpaceForm({
   const error = save.error instanceof ApiError ? save.error : null
   const nameError = nameRequired ? t('spaces.nameRequired') : error?.fieldError('name')
   const typeError = error?.fieldError('type')
-  const general = save.error && !nameError && !typeError ? describeError(save.error, t) : null
+  const weightError = error?.fieldError('weight')
+  const general = save.error && !nameError && !typeError && !weightError ? describeError(save.error, t) : null
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -108,6 +129,7 @@ export function SpaceForm({
           {isRoot && <FieldHint id="space-name-hint">{t('spaces.rootNameHint')}</FieldHint>}
           <FieldError id="space-name-error" message={nameError} />
         </div>
+        {typeField ?? (
         <div className="space-y-2">
           <Label htmlFor="space-type">{t('spaces.type')}</Label>
           {isRoot ? (
@@ -126,6 +148,8 @@ export function SpaceForm({
           )}
           <FieldError id="space-type-error" message={typeError} />
         </div>
+        )}
+        {!isRoot && <WeightField id="space-weight" state={weight} error={weightError} />}
         <div className="flex items-start gap-3 rounded-lg border p-3">
           <input
             id="space-common"

@@ -21,9 +21,9 @@ public sealed record SpacesResult<T>(T? Value, SpacesError? Error)
 }
 
 /// <summary>Alta de un espacio debajo de <see cref="ParentId"/>, que es obligatorio: la raíz se crea con la propiedad (D-38).</summary>
-public sealed record SpaceInput(string Name, string Type, Guid? ParentId, bool IsCommon);
+public sealed record SpaceInput(string Name, string Type, Guid? ParentId, bool IsCommon, int? Weight = null);
 
-public sealed record SpaceUpdate(string Name, string Type, bool IsCommon);
+public sealed record SpaceUpdate(string Name, string Type, bool IsCommon, int? Weight = null);
 
 /// <summary>
 /// Si el espacio común requiere reserva, a quién alcanza (guests o everyone) y sus reglas de tiempo (D-46): la unidad
@@ -37,7 +37,7 @@ public sealed record SpaceReservationUpdate(
     TimeOnly? OpensAt = null,
     TimeOnly? ClosesAt = null);
 
-public sealed record AccessPointInput(string Name, string Type, Guid ToSpaceId, Guid? FromSpaceId, string FailMode);
+public sealed record AccessPointInput(string Name, string Type, Guid ToSpaceId, Guid? FromSpaceId, string FailMode, int? Weight = null);
 
 /// <summary>Árbol de espacios de los sitios de la organización activa.</summary>
 public interface ISpaceService

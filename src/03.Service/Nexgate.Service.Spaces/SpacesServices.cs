@@ -10,11 +10,11 @@ internal static class SpacesMapping
     public static SpaceDto ToDto(Space space) =>
         new(space.Id, space.SiteId, space.ParentId, SpaceNames.ToName(space.Type), space.Name, space.IsCommon, space.Depth,
             space.PathIds.Take(space.Depth).ToList(), space.ReservationRequired, space.ReservationScope, space.ReservationUnit,
-            space.ReservationMax, space.ReservationOpensAt, space.ReservationClosesAt);
+            space.ReservationMax, space.ReservationOpensAt, space.ReservationClosesAt, space.SortWeight);
 
     public static AccessPointDto ToDto(AccessPoint point) =>
         new(point.Id, point.SiteId, point.Name, SpaceNames.ToName(point.Type), point.ToSpaceId, point.FromSpaceId,
-            SpaceNames.ToName(point.FailMode));
+            SpaceNames.ToName(point.FailMode), point.SortWeight);
 
     public static SpacesError Validation(string field, string message) => new(SpacesErrorKind.Validation, field, message);
 
@@ -109,7 +109,7 @@ internal sealed class SpaceService(
         Space space;
         try
         {
-            space = Space.Create(siteId, parent, type, input.Name, input.IsCommon, clock.GetUtcNow());
+            space = Space.Create(siteId, parent, type, input.Name, input.IsCommon, clock.GetUtcNow(), input.Weight);
         }
         catch (DomainValidationException e)
         {
@@ -139,7 +139,7 @@ internal sealed class SpaceService(
 
         try
         {
-            space.Update(update.Name, type, update.IsCommon, clock.GetUtcNow());
+            space.Update(update.Name, type, update.IsCommon, clock.GetUtcNow(), update.Weight);
         }
         catch (DomainValidationException e)
         {
@@ -342,7 +342,7 @@ internal sealed class AccessPointService(
         AccessPoint point;
         try
         {
-            point = AccessPoint.Create(siteId, input.Name, parsed.Type, parsed.To!, parsed.From, parsed.FailMode, clock.GetUtcNow());
+            point = AccessPoint.Create(siteId, input.Name, parsed.Type, parsed.To!, parsed.From, parsed.FailMode, clock.GetUtcNow(), input.Weight);
         }
         catch (DomainValidationException e)
         {
@@ -373,7 +373,7 @@ internal sealed class AccessPointService(
 
         try
         {
-            point.Update(input.Name, parsed.Type, parsed.To!, parsed.From, parsed.FailMode, clock.GetUtcNow());
+            point.Update(input.Name, parsed.Type, parsed.To!, parsed.From, parsed.FailMode, clock.GetUtcNow(), input.Weight);
         }
         catch (DomainValidationException e)
         {
