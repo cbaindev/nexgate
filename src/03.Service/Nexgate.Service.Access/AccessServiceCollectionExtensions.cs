@@ -37,6 +37,28 @@ internal sealed class AccessSiteUsage(IScheduleStore schedules, ICredentialStore
     }
 }
 
+/// <summary>
+/// Borrado de espacios con contenido (D-52): los otorgamientos a los espacios y puntos que se borran, de cualquier origen.
+/// </summary>
+internal sealed class GrantSpaceDeletion(IGrantStore grants) : ISpaceDeletionParticipant
+{
+    public async Task<IReadOnlyDictionary<string, int>> CountAsync(SpaceDeletionSet set, CancellationToken cancellationToken) =>
+        new Dictionary<string, int>
+        {
+            [SpaceDeletionCounts.Grants] = (await grants.ListTargetingAsync(set.SpaceIds, set.AccessPointIds, cancellationToken)).Count
+        };
+
+    public async Task DeleteAsync(SpaceDeletionSet set, CancellationToken cancellationToken)
+    {
+        foreach (var grant in await grants.ListTargetingAsync(set.SpaceIds, set.AccessPointIds, cancellationToken))
+        {
+            grants.Remove(grant);
+        }
+
+        await grants.SaveChangesAsync(cancellationToken);
+    }
+}
+
 internal sealed class GrantSpaceUsage(IGrantStore grants) : ISpaceUsage
 {
     public Task<bool> IsUsedAsync(Guid spaceId, CancellationToken cancellationToken) =>
@@ -79,6 +101,7 @@ public static class AccessServiceCollectionExtensions
         services.AddScoped<ICredentialLookup, CredentialLookup>();
         services.AddScoped<IGrantUses, GrantUses>();
         services.AddScoped<ISpaceUsage, GrantSpaceUsage>();
+        services.AddScoped<ISpaceDeletionParticipant, GrantSpaceDeletion>();
         services.AddScoped<IAccessPointUsage, GrantAccessPointUsage>();
         services.AddScoped<ISubjectUsage, AccessSubjectUsage>();
         services.AddScoped<ISiteUsage, AccessSiteUsage>();

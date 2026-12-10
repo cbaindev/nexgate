@@ -1,3 +1,4 @@
+using Nexgate.Common.BuildingBlocks.Audit;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -65,7 +66,7 @@ public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options, I
             credential.Property(c => c.SubjectId).HasColumnName("subject_id");
             credential.Property(c => c.Type).HasColumnName("type")
                 .HasConversion(t => AccessNames.ToName(t), t => ParseCredentialType(t)).HasMaxLength(20).IsRequired();
-            credential.Property(c => c.ValueHash).HasColumnName("value_hash").IsRequired();
+            credential.Property(c => c.ValueHash).HasColumnName("value_hash").IsRequired().IsPersonalData();
             credential.Property(c => c.ValidFrom).HasColumnName("valid_from");
             credential.Property(c => c.ValidUntil).HasColumnName("valid_until");
             credential.Property(c => c.Origin).HasColumnName("origin")

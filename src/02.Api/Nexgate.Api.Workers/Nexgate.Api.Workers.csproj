@@ -5,6 +5,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\03.Service\Nexgate.Service.Audit\Nexgate.Service.Audit.csproj" />
     <ProjectReference Include="..\..\06.Common\Nexgate.Common.BuildingBlocks\Nexgate.Common.BuildingBlocks.csproj" />
   </ItemGroup>
 

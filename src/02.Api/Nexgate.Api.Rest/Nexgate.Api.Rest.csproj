@@ -41,6 +41,8 @@
     <ProjectReference Include="..\..\03.Service\Nexgate.Service.Devices\Nexgate.Service.Devices.csproj" />
     <ProjectReference Include="..\..\03.Service\Nexgate.Service.Events.Contracts\Nexgate.Service.Events.Contracts.csproj" />
     <ProjectReference Include="..\..\03.Service\Nexgate.Service.Events\Nexgate.Service.Events.csproj" />
+    <ProjectReference Include="..\..\03.Service\Nexgate.Service.Audit.Contracts\Nexgate.Service.Audit.Contracts.csproj" />
+    <ProjectReference Include="..\..\03.Service\Nexgate.Service.Audit\Nexgate.Service.Audit.csproj" />
   </ItemGroup>
 
 </Project>

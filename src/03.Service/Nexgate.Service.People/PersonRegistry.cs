@@ -1,3 +1,4 @@
+using Nexgate.Common.BuildingBlocks.Audit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -17,6 +18,7 @@ internal sealed class PersonRegistry(
     IPeopleStore store,
     PersonCipher cipher,
     RequestContext context,
+    IChangeJournal journal,
     IEnumerable<ISubjectDocumentListener> listeners,
     TimeProvider clock) : IPersonRegistry
 {
@@ -179,8 +181,21 @@ internal sealed class PersonRegistry(
 
     private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
 
-    private void Audit(Guid personId, string operation, IReadOnlyList<string>? fields, DateTimeOffset now) =>
+    private void Audit(Guid personId, string operation, IReadOnlyList<string>? fields, DateTimeOffset now)
+    {
         store.Add(PersonAudit.Create(personId, context.UserId, context.OrganizationId, operation, fields, now));
+
+        // Registro de operaciones (D-53): de la ficha solo los nombres de los campos, nunca los valores.
+        if (operation == AuditOperations.Create)
+        {
+            journal.Add([new ChangeRecord("person", personId.ToString(), ChangeKinds.Create, null, null, [])]);
+        }
+        else if (operation == AuditOperations.Correct && fields is { Count: > 0 })
+        {
+            journal.Add([new ChangeRecord("person", personId.ToString(), ChangeKinds.Update, null, null,
+                [.. fields.Select(f => new FieldChange(f.Length == 0 ? f : char.ToLowerInvariant(f[0]) + f[1..], null, null, true))])]);
+        }
+    }
 
     private static PeopleResult<T> Invalid<T>(IReadOnlyDictionary<string, string> errors) =>
         PeopleResult<T>.Fail(new PeopleError(PeopleErrorKind.Validation, errors));

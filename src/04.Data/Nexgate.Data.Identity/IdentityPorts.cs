@@ -121,6 +121,12 @@ public interface IAccessQueries
     /// </summary>
     Task<bool> IsSpaceScopeInUseAsync(Guid spaceId, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>Asignaciones de rol e invitaciones con alcance en alguno de esos espacios, con seguimiento de cambios.</summary>
+    Task<SpaceScopes> SpaceScopesAsync(IReadOnlyCollection<Guid> spaceIds, CancellationToken cancellationToken);
+
+    /// <summary>Elimina esas asignaciones e invitaciones (borrado de espacios con contenido, D-52).</summary>
+    Task RemoveAsync(SpaceScopes scopes, CancellationToken cancellationToken);
+
     /// <summary>
     /// La propiedad, o alguno de los espacios indicados, es alcance de alguna asignación de rol (de cualquier vigencia) o
     /// de una invitación ni aceptada ni vencida, en la organización activa.
@@ -141,3 +147,6 @@ public interface IOrganizationReferences
 
     Task<bool> SpaceExistsAsync(Guid spaceId, CancellationToken cancellationToken);
 }
+
+/// <summary>Lo de Identity que tiene alcance en ciertos espacios.</summary>
+public sealed record SpaceScopes(IReadOnlyList<RoleAssignment> Assignments, IReadOnlyList<Invitation> Invitations);

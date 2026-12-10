@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { api } from '@/api/client'
-import { describeError, unwrap } from '@/api/errors'
+import { ApiError, describeError, unwrap } from '@/api/errors'
 import { ErrorNotice } from '@/app/ErrorNotice'
 import { type Site, useCurrentSite } from '@/components/property/property'
 import { Card } from '@/components/ui/card'
@@ -17,7 +17,8 @@ import { useSession } from '@/session/session'
 import { AccessPointDetail } from './AccessPointDetail'
 import { AccessPointForm } from './AccessPointForm'
 import { AddInsideForm } from './AddInsideForm'
-import { type AccessPoint, accessPointsKey, type Space, SpaceTree, spacesKey } from './model'
+import { type AccessPoint, accessPointsKey, isEmptyDeletion, type Space, SpaceTree, spacesKey } from './model'
+import { SpaceDeletionDialog } from './SpaceDeletionDialog'
 import { SpaceDetail } from './SpaceDetail'
 import { type SpaceEditing, SpaceForm } from './SpaceForm'
 import { SpaceTreeView, type TreeSelection } from './SpaceTreeView'
@@ -94,7 +95,7 @@ type Editing =
   | { kind: 'space'; editing: SpaceEditing }
   | { kind: 'point'; point: AccessPoint }
 
-type Deleting = { kind: 'space'; space: Space } | { kind: 'point'; point: AccessPoint }
+type Deleting = { kind: 'space'; space: Space; withContents?: boolean } | { kind: 'point'; point: AccessPoint }
 
 /** El árbol de la propiedad, con espacios y puertas, y el detalle de lo elegido (D-48). */
 function PropertyTree({ site, tree, points }: { site: Site; tree: SpaceTree; points: AccessPoint[] }) {
@@ -148,10 +149,34 @@ function PropertyTree({ site, tree, points }: { site: Site; tree: SpaceTree; poi
     setFormOpen(true)
   }
 
+  // Vista previa del borrado con contenido (D-52): solo la responde un administrador de la organización o de la propiedad;
+  // para el resto (403) queda la confirmación simple y el servidor dice si el espacio se puede eliminar.
+  const deletingSpace = deleting?.kind === 'space' ? deleting.space : null
+  const preview = useQuery({
+    // Fuera de la clave de la propiedad: al eliminar se invalida la propiedad y no hay que volver a pedir la vista previa.
+    queryKey: ['org', organizationId, 'space-deletion-preview', deletingSpace?.id],
+    enabled: deletingSpace !== null,
+    retry: false,
+    gcTime: 0,
+    queryFn: async () => {
+      try {
+        return unwrap(await api.GET('/api/v1/spaces/{id}/deletion-preview', { params: { path: { id: deletingSpace!.id } } }))
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 403) return null
+        throw error
+      }
+    },
+  })
+  const warning = deletingSpace && preview.data && !isEmptyDeletion(preview.data) ? preview.data : null
+
   const remove = useMutation({
     mutationFn: async (target: Deleting) =>
       target.kind === 'space'
-        ? unwrap(await api.DELETE('/api/v1/spaces/{id}', { params: { path: { id: target.space.id } } }))
+        ? unwrap(
+            await api.DELETE('/api/v1/spaces/{id}', {
+              params: { path: { id: target.space.id }, query: target.withContents ? { withContents: true } : {} },
+            }),
+          )
         : unwrap(await api.DELETE('/api/v1/access-points/{id}', { params: { path: { id: target.point.id } } })),
     onSuccess: async (_, target) => {
       await queryClient.invalidateQueries({ queryKey: ['org', organizationId, 'sites', site.id] })
@@ -260,8 +285,19 @@ function PropertyTree({ site, tree, points }: { site: Site; tree: SpaceTree; poi
           )}
         </SheetContent>
       </Sheet>
+      {deletingSpace && warning && (
+        <SpaceDeletionDialog
+          key={deletingSpace.id}
+          space={deletingSpace}
+          preview={warning}
+          pending={remove.isPending}
+          error={remove.error ? describeError(remove.error, t) : null}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => remove.mutate({ kind: 'space', space: deletingSpace, withContents: true })}
+        />
+      )}
       <ConfirmDialog
-        open={deleting !== null}
+        open={deleting !== null && !warning && !(deletingSpace !== null && preview.isPending)}
         onOpenChange={(value) => !value && setDeleting(null)}
         title={deleting?.kind === 'point' ? t('spaces.points.deleteTitle', { name: deletingName }) : t('spaces.deleteTitle', { name: deletingName })}
         description={deleting?.kind === 'point' ? t('spaces.points.deleteDescription') : t('spaces.deleteDescription')}

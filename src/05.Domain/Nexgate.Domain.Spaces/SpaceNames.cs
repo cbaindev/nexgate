@@ -10,6 +10,7 @@ public enum SpaceType
     Unit,
     CommonArea,
     Parking,
+    CarPark,
     Lot,
     Zone
 }
@@ -36,7 +37,8 @@ public static class SpaceNames
     [
         (SpaceType.Site, SpaceTypeNames.Site), (SpaceType.Building, SpaceTypeNames.Building),
         (SpaceType.Floor, SpaceTypeNames.Floor), (SpaceType.Unit, SpaceTypeNames.Unit),
-        (SpaceType.CommonArea, SpaceTypeNames.CommonArea), (SpaceType.Parking, SpaceTypeNames.Parking),
+        (SpaceType.CommonArea, SpaceTypeNames.CommonArea), (SpaceType.CarPark, SpaceTypeNames.CarPark),
+        (SpaceType.Parking, SpaceTypeNames.Parking),
         (SpaceType.Lot, SpaceTypeNames.Lot), (SpaceType.Zone, SpaceTypeNames.Zone)
     ];
 

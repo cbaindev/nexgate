@@ -18,15 +18,43 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, I
     public const string RootIndex = "ux_space_site_root";
     public const string SiblingNameIndex = "ux_space_parent_name";
     public const string AccessPointNameIndex = "ux_access_point_site_name";
+    public const string CategoryNameIndex = "ux_space_category_name";
+    public const string CategoryDefaultKeyIndex = "ux_space_category_default_key";
 
     public DbSet<Space> Spaces => Set<Space>();
 
     public DbSet<AccessPoint> AccessPoints => Set<AccessPoint>();
 
+    public DbSet<SpaceCategory> SpaceCategories => Set<SpaceCategory>();
+
     protected override void ConfigureModel(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.HasPostgresExtension("ltree");
+
+        modelBuilder.Entity<SpaceCategory>(category =>
+        {
+            var keys = string.Join(", ", SpaceCategoryKeys.All.Select(k => $"'{k}'"));
+            category.ToTable("space_category", t =>
+            {
+                t.HasCheckConstraint("ck_space_category_weight",
+                    $"weight BETWEEN {SpaceCategoryLimits.MinWeight} AND {SpaceCategoryLimits.MaxWeight}");
+                t.HasCheckConstraint("ck_space_category_default_key", $"default_key IS NULL OR default_key IN ({keys})");
+            });
+            category.HasKey(c => c.Id);
+            category.Property(c => c.Id).HasColumnName("id").ValueGeneratedNever();
+            category.IsTenantOwned();
+            category.Property(c => c.Name).HasColumnName("name").HasMaxLength(SpaceCategoryLimits.NameMaxLength).IsRequired();
+            category.Property(c => c.Weight).HasColumnName("weight");
+            category.Property(c => c.DefaultKey).HasColumnName("default_key").HasMaxLength(20);
+            category.Property(c => c.CreatedAt).HasColumnName("created_at");
+            category.Property(c => c.UpdatedAt).HasColumnName("updated_at");
+            category.Ignore(c => c.IsDefault);
+
+            category.HasIndex(c => c.OrganizationId).HasDatabaseName("ix_space_category_organization_id");
+            category.HasIndex(c => new { c.OrganizationId, c.DefaultKey }).IsUnique()
+                .HasFilter("default_key IS NOT NULL").HasDatabaseName(CategoryDefaultKeyIndex);
+        });
 
         modelBuilder.Entity<Space>(space =>
         {
@@ -34,9 +62,10 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, I
             {
                 t.HasCheckConstraint("ck_space_root_is_site", "(parent_id IS NULL) = (type = 'site')");
                 t.HasCheckConstraint("ck_space_depth", $"nlevel(path) <= {SpaceLimits.MaxDepth + 1}");
-                // D-49: la raíz pesa 0; el resto, de 1 a 99.
-                t.HasCheckConstraint("ck_space_sort_weight",
-                    $"(parent_id IS NULL AND sort_weight = {SortWeights.Root}) OR (parent_id IS NOT NULL AND sort_weight BETWEEN {SortWeights.Min} AND {SortWeights.Max})");
+                // D-50: la raíz no tiene categoría ni posición; el resto tiene categoría y una posición opcional.
+                t.HasCheckConstraint("ck_space_category", "(parent_id IS NULL) = (category_id IS NULL)");
+                t.HasCheckConstraint("ck_space_sort_position",
+                    $"sort_position IS NULL OR (parent_id IS NOT NULL AND sort_position BETWEEN {SpaceCategoryLimits.MinPosition} AND {SpaceCategoryLimits.MaxPosition})");
             });
             space.HasKey(s => s.Id);
             space.HasAlternateKey(s => new { s.SiteId, s.Id }).HasName("ak_space_site_id");
@@ -51,7 +80,8 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, I
                 .HasMaxLength(30).IsRequired();
             space.Property(s => s.Name).HasColumnName("name").HasMaxLength(SpaceLimits.NameMaxLength).IsRequired();
             space.Property(s => s.IsCommon).HasColumnName("is_common");
-            space.Property(s => s.SortWeight).HasColumnName("sort_weight");
+            space.Property(s => s.CategoryId).HasColumnName("category_id");
+            space.Property(s => s.SortPosition).HasColumnName("sort_position");
             space.Property(s => s.ReservationRequired).HasColumnName("reservation_required");
             space.Property(s => s.ReservationScope).HasColumnName("reservation_scope").HasMaxLength(20);
             space.Property(s => s.ReservationUnit).HasColumnName("reservation_unit").HasMaxLength(10);
@@ -72,6 +102,11 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, I
                 .HasPrincipalKey(s => new { s.SiteId, s.Id })
                 .HasConstraintName("fk_space_parent")
                 .OnDelete(DeleteBehavior.Restrict);
+            space.HasIndex(s => s.CategoryId).HasDatabaseName("ix_space_category_id");
+            space.HasOne<SpaceCategory>().WithMany()
+                .HasForeignKey(s => s.CategoryId)
+                .HasConstraintName("fk_space_category")
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<AccessPoint>(point =>
@@ -79,7 +114,8 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, I
             point.ToTable("access_point", t =>
             {
                 t.HasCheckConstraint("ck_access_point_from_differs", "from_space_id IS NULL OR from_space_id <> to_space_id");
-                t.HasCheckConstraint("ck_access_point_sort_weight", $"sort_weight BETWEEN {SortWeights.Min} AND {SortWeights.Max}");
+                t.HasCheckConstraint("ck_access_point_sort_position",
+                    $"sort_position IS NULL OR sort_position BETWEEN {SpaceCategoryLimits.MinPosition} AND {SpaceCategoryLimits.MaxPosition}");
             });
             point.HasKey(p => p.Id);
             point.Property(p => p.Id).HasColumnName("id").ValueGeneratedNever();
@@ -94,7 +130,8 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, I
             point.Property(p => p.FailMode).HasColumnName("fail_mode")
                 .HasConversion(m => SpaceNames.ToName(m), m => ParseFailMode(m))
                 .HasMaxLength(20).IsRequired();
-            point.Property(p => p.SortWeight).HasColumnName("sort_weight");
+            point.Property(p => p.CategoryId).HasColumnName("category_id");
+            point.Property(p => p.SortPosition).HasColumnName("sort_position");
             point.Property(p => p.CreatedAt).HasColumnName("created_at");
             point.Property(p => p.UpdatedAt).HasColumnName("updated_at");
 
@@ -108,6 +145,11 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, I
                 .HasForeignKey(p => new { p.SiteId, p.FromSpaceId })
                 .HasPrincipalKey(s => new { s.SiteId, s.Id })
                 .HasConstraintName("fk_access_point_from_space")
+                .OnDelete(DeleteBehavior.Restrict);
+            point.HasIndex(p => p.CategoryId).HasDatabaseName("ix_access_point_category_id");
+            point.HasOne<SpaceCategory>().WithMany()
+                .HasForeignKey(p => p.CategoryId)
+                .HasConstraintName("fk_access_point_category")
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }

@@ -19,7 +19,9 @@ public sealed record SpaceDto(
     int? ReservationMax = null,
     TimeOnly? ReservationOpensAt = null,
     TimeOnly? ReservationClosesAt = null,
-    int Weight = 0)
+    int Weight = 0,
+    Guid? CategoryId = null,
+    int? Position = null)
 {
     /// <summary>Camino desde la raíz hasta este espacio inclusive.</summary>
     public IEnumerable<Guid> PathIds() => AncestorIds.Append(Id);
@@ -34,7 +36,15 @@ public sealed record AccessPointDto(
     Guid ToSpaceId,
     Guid? FromSpaceId,
     string FailMode,
-    int Weight = 1);
+    int Weight,
+    Guid CategoryId,
+    int? Position);
+
+/// <summary>
+/// Categoría del árbol de la organización (D-50). <see cref="DefaultKey"/> identifica a las categorías por omisión aunque
+/// se renombren; <see cref="UsageCount"/> es la cantidad de espacios y puntos de acceso que la usan.
+/// </summary>
+public sealed record SpaceCategoryDto(Guid Id, string Name, int Weight, string? DefaultKey, int UsageCount);
 
 /// <summary>Un punto de acceso del camino a un destino, con la profundidad del espacio al que da acceso.</summary>
 public sealed record AccessPathEntryDto(
@@ -55,11 +65,35 @@ public static class SpaceTypeNames
     public const string Floor = "floor";
     public const string Unit = "unit";
     public const string CommonArea = "common_area";
+    public const string CarPark = "car_park";
     public const string Parking = "parking";
     public const string Lot = "lot";
     public const string Zone = "zone";
 
-    public static readonly IReadOnlyList<string> All = [Site, Building, Floor, Unit, CommonArea, Parking, Lot, Zone];
+    public static readonly IReadOnlyList<string> All = [Site, Building, Floor, Unit, CommonArea, CarPark, Parking, Lot, Zone];
+}
+
+/// <summary>Claves de las categorías por omisión del árbol (D-50).</summary>
+public static class SpaceCategoryKeys
+{
+    public const string Access = "access";
+    public const string Circulation = "circulation";
+    public const string Sector = "sector";
+    public const string Level = "level";
+    public const string Common = "common";
+    public const string Unit = "unit";
+
+    public static readonly IReadOnlyList<string> All = [Access, Circulation, Sector, Level, Common, Unit];
+}
+
+/// <summary>Límites de las categorías del árbol y de la posición dentro de una categoría (D-50).</summary>
+public static class SpaceCategoryLimits
+{
+    public const int NameMaxLength = 60;
+    public const int MinWeight = 1;
+    public const int MaxWeight = 99;
+    public const int MinPosition = 1;
+    public const int MaxPosition = 99;
 }
 
 /// <summary>Valores públicos del tipo de punto de acceso.</summary>
@@ -131,6 +165,9 @@ public static class SpacesErrorCodes
     public const string SpaceHasDependents = "space_has_dependents";
     public const string AccessPointNameConflict = "access_point_name_conflict";
     public const string AccessPointInUse = "access_point_in_use";
+    public const string SpaceCategoryNameConflict = "space_category_name_conflict";
+    public const string SpaceCategoryInUse = "space_category_in_use";
+    public const string SpaceCategoryDefault = "space_category_default";
 }
 
 /// <summary>
@@ -173,4 +210,59 @@ public interface ISpaceUsage
 public interface IAccessPointUsage
 {
     Task<bool> IsUsedAsync(Guid accessPointId, CancellationToken cancellationToken);
+}
+
+// --- Borrado de un espacio con todo lo que contiene (cascade-space-deletion, D-52). ---
+
+/// <summary>
+/// Lo que se borra: el espacio, sus descendientes y las puertas que dan a ellos. <see cref="ParentId"/> es el padre del
+/// espacio borrado: las puertas que se entraban desde la zona y se conservan pasan a entrarse desde él.
+/// </summary>
+public sealed record SpaceDeletionSet(Guid SiteId, Guid SpaceId, Guid ParentId, IReadOnlyList<Guid> SpaceIds,
+    IReadOnlyList<Guid> AccessPointIds);
+
+/// <summary>Cantidades de lo que afecta el borrado, por tipo. Sin datos personales.</summary>
+public sealed record SpaceDeletionPreviewDto(
+    int Spaces,
+    int AccessPoints,
+    int Grants,
+    int Authorizations,
+    int AffectedOccupancies,
+    int RemovedOccupancies,
+    int Reservations,
+    int RoleAssignments,
+    int Invitations,
+    int Devices);
+
+/// <summary>Claves de <see cref="ISpaceDeletionParticipant.CountAsync"/> (los nombres de <see cref="SpaceDeletionPreviewDto"/>).</summary>
+public static class SpaceDeletionCounts
+{
+    public const string Grants = nameof(SpaceDeletionPreviewDto.Grants);
+    public const string Authorizations = nameof(SpaceDeletionPreviewDto.Authorizations);
+    public const string AffectedOccupancies = nameof(SpaceDeletionPreviewDto.AffectedOccupancies);
+    public const string RemovedOccupancies = nameof(SpaceDeletionPreviewDto.RemovedOccupancies);
+    public const string Reservations = nameof(SpaceDeletionPreviewDto.Reservations);
+    public const string RoleAssignments = nameof(SpaceDeletionPreviewDto.RoleAssignments);
+    public const string Invitations = nameof(SpaceDeletionPreviewDto.Invitations);
+    public const string Devices = nameof(SpaceDeletionPreviewDto.Devices);
+}
+
+/// <summary>
+/// Un módulo que tiene datos de los espacios o puertas que se borran: los cuenta para la vista previa y los borra (o los
+/// desasigna) dentro de la transacción compartida del borrado. Lo implementa cada módulo y lo registra.
+/// </summary>
+public interface ISpaceDeletionParticipant
+{
+    Task<IReadOnlyDictionary<string, int>> CountAsync(SpaceDeletionSet set, CancellationToken cancellationToken);
+
+    Task DeleteAsync(SpaceDeletionSet set, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Quién puede borrar con contenido: una asignación vigente del rol administrador con alcance de la organización o de la
+/// propiedad del espacio (design de cascade-space-deletion, decisión 3). Lo implementa Identity.
+/// </summary>
+public interface ISpaceDeletionAuthority
+{
+    Task<bool> MayDeleteWithContentsAsync(Guid siteId, CancellationToken cancellationToken);
 }

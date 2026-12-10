@@ -6,7 +6,7 @@
 ## Requirements
 
 ### Requirement: Space creation
-The system SHALL allow creating spaces inside a site of the active organization, forming one tree per site whose root is created, renamed and deleted only with its site. Every other space SHALL have a parent in the same site, a type among building, floor, unit, common area, parking, lot or zone, a name of 1 to 200 characters unique among its siblings ignoring case, a common flag, and SHALL be at most 10 levels below the root.
+The system SHALL allow creating spaces inside a site of the active organization, forming one tree per site whose root is created, renamed and deleted only with its site. Every other space SHALL have a parent in the same site, a type among building, floor, unit, common area, car park, parking, lot or zone, a name of 1 to 200 characters unique among its siblings ignoring case, a common flag, and SHALL be at most 10 levels below the root.
 
 #### Scenario: Create the root space
 - **WHEN** a caller creates a site
@@ -15,6 +15,10 @@ The system SHALL allow creating spaces inside a site of the active organization,
 #### Scenario: Create a child space
 - **WHEN** a caller creates a space of the building type whose parent is the root of the same site
 - **THEN** the system responds with HTTP 201, the parent identifier and depth 1
+
+#### Scenario: Car park with levels and parkings
+- **WHEN** a caller creates under the root a space of the car park type, under it a floor and under the floor a space of the parking type
+- **THEN** the three spaces are created, each under the previous one
 
 #### Scenario: Second root in a site
 - **WHEN** a caller creates a space without a parent, of any type
@@ -49,11 +53,11 @@ The system SHALL allow creating spaces inside a site of the active organization,
 - **THEN** the system responds with HTTP 404, the same response in both cases, and no space is created
 
 ### Requirement: Space listing and details
-The system SHALL list the spaces of a site of the active organization in tree order, where every space appears after its parent and siblings are ordered by weight and then by name, and SHALL return the details of a single space, with its weight.
+The system SHALL list the spaces of a site of the active organization in tree order, where every space appears after its parent and siblings are ordered by the weight of their category, then by position with spaces without position last, then by name, and SHALL return the details of a single space, with its category, position and weight.
 
 #### Scenario: List the spaces of a site
 - **WHEN** a caller with permission to read spaces lists the spaces of a site
-- **THEN** the system responds with HTTP 200 and all the spaces of that site, each with its parent, depth and weight, in tree order, starting with the root
+- **THEN** the system responds with HTTP 200 and all the spaces of that site, each with its parent, depth, category, position and weight, in tree order, starting with the root
 
 #### Scenario: Site without spaces
 - **WHEN** a caller lists the spaces of a site that was just created
@@ -68,8 +72,16 @@ The system SHALL list the spaces of a site of the active organization in tree or
 - **THEN** the system responds with HTTP 404, the same response as for a space that does not exist
 
 #### Scenario: Siblings ordered by weight
-- **WHEN** a building has floor "Piso 2" with weight 4, common area "Terraza" with weight 2 and floor "Piso 1" with weight 4
+- **WHEN** a building has floor "Piso 2" and floor "Piso 1" of the category Nivel and common area "Terraza" of the category Común, and the organization changed the weight of Común to 2
 - **THEN** the list shows under the building "Terraza", then "Piso 1", then "Piso 2"
+
+#### Scenario: Position inside the category
+- **WHEN** a car park has floors "Primer subsuelo" with position 1, "Segundo subsuelo" with position 2 and "Azotea" without position, all of the category Nivel
+- **THEN** the list shows "Primer subsuelo", then "Segundo subsuelo", then "Azotea"
+
+#### Scenario: New weight of a category
+- **WHEN** the organization changes the weight of a category
+- **THEN** the next list of spaces orders the spaces of that category with the new weight, without modifying them
 
 ### Requirement: Space modification
 The system SHALL allow changing the name, the type and the common flag of a space, keeping the rules of creation, and SHALL NOT allow changing its site or its parent. Of the root space, only the common flag SHALL be changeable through the spaces operations: its name is the name of its site and its type is always site.
@@ -91,7 +103,7 @@ The system SHALL allow changing the name, the type and the common flag of a spac
 - **THEN** the system responds with HTTP 400 and a problem details document that lists the type field
 
 ### Requirement: Space deletion
-The system SHALL allow deleting a space only when it is not the root of its site, has no child spaces, no access point gives access to it or is entered from it, no role assignment or pending invitation has it as scope, and no grant has it as target. The root space SHALL be deleted only together with its site.
+The system SHALL allow deleting a space without its contents only when it is not the root of its site, has no child spaces, no access point gives access to it or is entered from it, no role assignment or pending invitation has it as scope, and no grant has it as target. The root space SHALL be deleted only together with its site. Deleting a space with its contents follows its own requirement.
 
 #### Scenario: Delete a leaf space
 - **WHEN** a caller with permission to manage spaces deletes a space without children and without related access points, role assignments, pending invitations or grants
@@ -102,11 +114,11 @@ The system SHALL allow deleting a space only when it is not the root of its site
 - **THEN** the system responds with HTTP 409, a problem details document with a stable error code that is different from the one for a space in use, and the root is kept
 
 #### Scenario: Delete a space with children or access points
-- **WHEN** a caller deletes a space that has child spaces or related access points
+- **WHEN** a caller deletes without its contents a space that has child spaces or related access points
 - **THEN** the system responds with HTTP 409, a problem details document with a stable error code, and the space is kept
 
 #### Scenario: Delete a space used as a role scope
-- **WHEN** a caller deletes a space that is the scope of a role assignment, valid or not, or of an invitation that is neither accepted nor expired
+- **WHEN** a caller deletes without its contents a space that is the scope of a role assignment, valid or not, or of an invitation that is neither accepted nor expired
 - **THEN** the system responds with HTTP 409, the same problem details document as for a space with children, and the space is kept
 
 #### Scenario: Delete a space after its role scope is revoked
@@ -114,7 +126,7 @@ The system SHALL allow deleting a space only when it is not the root of its site
 - **THEN** the system responds with HTTP 204
 
 #### Scenario: Delete a space targeted by a grant
-- **WHEN** a caller deletes a space that is the target of a grant, ended or not
+- **WHEN** a caller deletes without its contents a space that is the target of a grant, ended or not
 - **THEN** the system responds with HTTP 409, the same problem details document as for a space with children, and the space is kept
 
 ### Requirement: Space permissions and site scope
@@ -186,25 +198,82 @@ The system SHALL let callers with permission to manage spaces mark a common spac
 - **WHEN** an administrator sets a maximum of 30 hours, or a schedule by hours without its end
 - **THEN** the system responds with HTTP 400 and nothing changes
 
-### Requirement: Space weight
-Every space SHALL have a weight that orders it among its siblings: always 0 for the root, and from 1 to 99 for any other space. Omitted on creation, it SHALL be the default of the type (building and lot 3, floor and parking 4, unit and common area 5, zone 6); omitted on modification, the current weight SHALL be kept, also if the type changes.
+### Requirement: Space category and position
+Every space other than the root SHALL have a tree category of its organization and MAY have a position from 1 to 99; the root SHALL have neither. Omitted on creation, the category SHALL be the default of the type; omitted on modification, it SHALL be kept, also if the type changes. The position SHALL be replaced on every modification. A space SHALL report as its weight the weight of its category, and 0 for the root.
 
-#### Scenario: Root weight
-- **WHEN** a caller creates a site
-- **THEN** its root space has weight 0
+#### Scenario: Default category of the type
+- **WHEN** a caller creates a space of the floor type without a category
+- **THEN** the system responds with HTTP 201, the category Nivel, weight 4 and no position
 
-#### Scenario: Default weight of the type
-- **WHEN** a caller creates a space of the floor type without a weight
-- **THEN** the system responds with HTTP 201 and weight 4
+#### Scenario: Explicit category and position
+- **WHEN** a caller creates a space of the building type with the category Acceso and position 2
+- **THEN** the system responds with HTTP 201, that category, weight 1 and position 2
 
-#### Scenario: Explicit weight
-- **WHEN** a caller creates a space of the building type with weight 1
-- **THEN** the system responds with HTTP 201 and weight 1
+#### Scenario: Category kept when the type changes
+- **WHEN** a caller changes the type of a space of the category Sector to unit and sends no category
+- **THEN** the space keeps the category Sector
 
-#### Scenario: Weight kept when the type changes
-- **WHEN** a caller changes the type of a space with weight 7 and sends no weight
-- **THEN** the space keeps weight 7
+#### Scenario: Category of another organization or that does not exist
+- **WHEN** a caller creates or modifies a space with a category of another organization or that does not exist
+- **THEN** the system responds with HTTP 400, the same response in both cases, with a problem details document that lists the category field, and nothing changes
 
-#### Scenario: Weight out of range
-- **WHEN** a caller creates or modifies a space other than the root with a weight below 1 or above 99, or modifies the root with a weight other than 0
-- **THEN** the system responds with HTTP 400, a problem details document that lists the weight field, and nothing changes
+#### Scenario: Position out of range
+- **WHEN** a caller creates or modifies a space with a position below 1 or above 99
+- **THEN** the system responds with HTTP 400, a problem details document that lists the position field, and nothing changes
+
+#### Scenario: Root without category
+- **WHEN** a caller modifies the root of a site with a category or a position
+- **THEN** the system responds with HTTP 400, a problem details document that lists that field, and the root keeps weight 0
+
+### Requirement: Space deletion with its contents
+The system SHALL let a caller who holds the administrator role with the scope of the organization or of the site of a space delete that space with its contents, in one transaction: its descendants, the access points that give access to them, their grants and authorizations, their occupied space links and reservations, and the role assignments and pending invitations with those scopes. The root SHALL NOT be deleted this way.
+
+#### Scenario: Delete a car park with its contents
+- **WHEN** an administrator of the organization deletes with its contents the car park, which has a gate, a first basement with parking 1 and a grant of a mechanic to parking 1
+- **THEN** the system responds with HTTP 204, and the car park, the gate, the basement, parking 1 and the grant no longer exist
+
+#### Scenario: Administrator of the site
+- **WHEN** an administrator with the scope of the site of the space deletes it with its contents
+- **THEN** the system responds with HTTP 204 and the space and its contents no longer exist
+
+#### Scenario: Without the administrator role
+- **WHEN** a caller who can manage spaces but holds no administrator role with the scope of the organization or the site, or holds it only with the scope of a space, deletes a space with its contents
+- **THEN** the system responds with HTTP 403 and nothing changes
+
+#### Scenario: Occupancy left without spaces
+- **WHEN** an administrator deletes with its contents a space that is the only space occupied by an occupancy
+- **THEN** that occupancy no longer exists and its members lose the access it gave them
+
+#### Scenario: Nothing is deleted when a step fails
+- **WHEN** a step of the deletion fails
+- **THEN** the system responds with an error and the space and all its contents are kept
+
+#### Scenario: Root
+- **WHEN** an administrator deletes the root of a site with its contents
+- **THEN** the system responds with HTTP 409 with the error code for the root and nothing changes
+
+#### Scenario: Space of another organization
+- **WHEN** an administrator deletes with its contents a space of another organization
+- **THEN** the system responds with HTTP 404, the same response as for one that does not exist, and nothing changes
+
+### Requirement: What a deletion with contents keeps
+The system SHALL, when it deletes a space with its contents, unassign the devices of the deleted access points and keep them in the site, keep the access events, and make every kept access point that was entered from a deleted space be entered from the parent of the deleted space.
+
+#### Scenario: Devices are kept
+- **WHEN** an administrator deletes with its contents a space whose access point is controlled by a device
+- **THEN** the device still exists in the site without an access point, and the access events of that access point are kept
+
+#### Scenario: Access point entered from a deleted space
+- **WHEN** an administrator deletes with its contents building A, and the elevator that gives access to the roof terrace of the root is entered from building A
+- **THEN** the elevator is kept and is entered from the root
+
+### Requirement: Deletion preview
+The system SHALL answer, to a caller who may delete a space with its contents, how many spaces, access points, grants, authorizations, affected and removed occupancies, reservations, role assignments, pending invitations and devices the deletion of that space would affect, without personal data and without changing anything.
+
+#### Scenario: Preview of the car park
+- **WHEN** an administrator asks for the deletion preview of the car park with a gate, a basement, parking 1 and a grant to parking 1
+- **THEN** the system answers 3 spaces, 1 access point, 1 grant and zeros for the rest, and nothing is deleted
+
+#### Scenario: Preview without the administrator role
+- **WHEN** a caller without the administrator role with the scope of the organization or the site asks for a deletion preview
+- **THEN** the system responds with HTTP 403

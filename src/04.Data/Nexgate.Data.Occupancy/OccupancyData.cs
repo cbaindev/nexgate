@@ -1,3 +1,4 @@
+using Nexgate.Common.BuildingBlocks.Audit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Nexgate.Common.BuildingBlocks.Persistence;
@@ -44,7 +45,7 @@ public sealed class OccupancyDbContext(DbContextOptions<OccupancyDbContext> opti
             subject.Property(s => s.Kind).HasColumnName("kind")
                 .HasConversion(k => SubjectKinds.ToName(k), k => ParseKind(k))
                 .HasMaxLength(20).IsRequired();
-            subject.Property(s => s.Alias).HasColumnName("alias").HasMaxLength(SubjectLimits.AliasMaxLength).IsRequired();
+            subject.Property(s => s.Alias).HasColumnName("alias").HasMaxLength(SubjectLimits.AliasMaxLength).IsRequired().IsPersonalData();
             subject.Property(s => s.CreatedBy).HasColumnName("created_by");
             subject.Property(s => s.CreatedAt).HasColumnName("created_at");
             subject.Property(s => s.UpdatedAt).HasColumnName("updated_at");
@@ -230,6 +231,9 @@ public interface IUnitStore
 
     Task<bool> SiteHasUnitsAsync(Guid siteId, CancellationToken cancellationToken);
 
+    /// <summary>Grupos que ocupan alguno de esos espacios, con seguimiento de cambios.</summary>
+    Task<IReadOnlyList<Unit>> OccupyingAnyAsync(IReadOnlyCollection<Guid> spaceIds, CancellationToken cancellationToken);
+
     void Add(Unit unit);
 
     void Remove(Unit unit);
@@ -261,6 +265,12 @@ internal sealed class UnitStore(OccupancyDbContext db) : IUnitStore
 
     public Task<bool> SiteHasUnitsAsync(Guid siteId, CancellationToken cancellationToken) =>
         db.Units.AnyAsync(u => u.SiteId == siteId, cancellationToken);
+
+    public async Task<IReadOnlyList<Unit>> OccupyingAnyAsync(IReadOnlyCollection<Guid> spaceIds, CancellationToken cancellationToken)
+    {
+        var ids = spaceIds.ToList();
+        return await Full.Where(u => u.Occupancies.Any(o => ids.Contains(o.SpaceId))).ToListAsync(cancellationToken);
+    }
 
     public void Add(Unit unit) => db.Units.Add(unit);
 
@@ -302,7 +312,13 @@ public interface IReservationStore
 
     Task<bool> SpaceHasReservationsAsync(Guid spaceId, CancellationToken cancellationToken);
 
+    /// <summary>Reservas de alguno de esos espacios o de alguno de esos grupos, con seguimiento de cambios.</summary>
+    Task<IReadOnlyList<Reservation>> OfSpacesOrUnitsAsync(IReadOnlyCollection<Guid> spaceIds, IReadOnlyCollection<Guid> unitIds,
+        CancellationToken cancellationToken);
+
     void Add(Reservation reservation);
+
+    void Remove(Reservation reservation);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }
@@ -349,7 +365,18 @@ internal sealed class ReservationStore(OccupancyDbContext db) : IReservationStor
     public Task<bool> SpaceHasReservationsAsync(Guid spaceId, CancellationToken cancellationToken) =>
         db.Reservations.AnyAsync(r => r.SpaceId == spaceId, cancellationToken);
 
+    public async Task<IReadOnlyList<Reservation>> OfSpacesOrUnitsAsync(IReadOnlyCollection<Guid> spaceIds, IReadOnlyCollection<Guid> unitIds,
+        CancellationToken cancellationToken)
+    {
+        var spaces = spaceIds.ToList();
+        var units = unitIds.ToList();
+        return await db.Reservations.Include(r => r.Guests).Where(r => spaces.Contains(r.SpaceId) || units.Contains(r.UnitId))
+            .ToListAsync(cancellationToken);
+    }
+
     public void Add(Reservation reservation) => db.Reservations.Add(reservation);
+
+    public void Remove(Reservation reservation) => db.Reservations.Remove(reservation);
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 }

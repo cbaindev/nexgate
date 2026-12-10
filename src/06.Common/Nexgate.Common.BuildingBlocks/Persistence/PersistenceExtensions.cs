@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Nexgate.Common.BuildingBlocks.Audit;
 using Nexgate.Common.BuildingBlocks.Security;
 
 namespace Nexgate.Common.BuildingBlocks.Persistence;
@@ -17,19 +19,32 @@ public static class PersistenceExtensions
     /// Registra el DbContext de un módulo con la conexión de la aplicación (rol sin privilegios) y el interceptor
     /// que fija la organización activa y el usuario actual. Las migraciones se aplican aparte, con el rol owner.
     /// </summary>
-    public static IServiceCollection AddModuleDbContext<TContext>(this IServiceCollection services, string schema)
+    /// <param name="sharedTransactions">
+    /// Si el contexto participa de <see cref="ISharedTransaction"/> (todos los de negocio; el registro de operaciones no, para
+    /// que su escritura quede aparte).
+    /// </param>
+    public static IServiceCollection AddModuleDbContext<TContext>(this IServiceCollection services, string schema,
+        bool sharedTransactions = true)
         where TContext : NexgateDbContext
     {
         services.AddNexgateRequestContext();
         services.AddScoped<SessionContextInterceptor>();
+        services.TryAddScoped<IChangeJournal, ChangeJournal>();
+        services.TryAddScoped<ChangeJournalInterceptor>();
         services.AddDbContext<TContext>((sp, options) =>
         {
             var connectionString = sp.GetRequiredService<IConfiguration>().GetConnectionString(AppConnectionName)
                 ?? throw new InvalidOperationException($"Falta la cadena de conexión '{AppConnectionName}'.");
             ConfigureNpgsql(options, connectionString, schema);
-            options.AddInterceptors(sp.GetRequiredService<SessionContextInterceptor>());
+            options.AddInterceptors(sp.GetRequiredService<SessionContextInterceptor>(), sp.GetRequiredService<ChangeJournalInterceptor>());
         });
         services.AddSingleton(new ModuleDatabase(typeof(TContext), schema));
+        services.TryAddScoped<ISharedTransaction, SharedTransaction>();
+        if (sharedTransactions)
+        {
+            services.AddScoped<SharedTransactionMember>(sp => new SharedTransactionMember(sp.GetRequiredService<TContext>()));
+        }
+
         services.AddDatabaseMigrator();
         return services;
     }

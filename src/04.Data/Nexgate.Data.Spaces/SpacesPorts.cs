@@ -39,6 +39,14 @@ public interface ISpaceStore
     /// <summary>Tiene espacios hijos o puntos de acceso que dan acceso a él o se entran desde él.</summary>
     Task<bool> HasDependentsAsync(Guid spaceId, CancellationToken cancellationToken);
 
+    /// <summary>El espacio y sus descendientes, con seguimiento de cambios.</summary>
+    Task<IReadOnlyList<Space>> SubtreeAsync(Space space, CancellationToken cancellationToken);
+
+    /// <summary>Puntos de acceso que dan a alguno de esos espacios o se entran desde alguno, con seguimiento de cambios.</summary>
+    Task<IReadOnlyList<AccessPoint>> AccessPointsTouchingAsync(IReadOnlyCollection<Guid> spaceIds, CancellationToken cancellationToken);
+
+    void RemoveAccessPoint(AccessPoint accessPoint);
+
     void Add(Space space);
 
     void Remove(Space space);
@@ -70,4 +78,32 @@ public interface IAccessPointStore
     void Remove(AccessPoint accessPoint);
 
     Task<AccessPointSaveOutcome> SaveChangesAsync(CancellationToken cancellationToken);
+}
+
+public enum SpaceCategorySaveOutcome
+{
+    Saved,
+    NameConflict,
+    DefaultKeyConflict,
+    InUse
+}
+
+/// <summary>Persistencia de las categorías del árbol (D-50). Toda lectura y escritura está acotada a la organización activa.</summary>
+public interface ISpaceCategoryStore
+{
+    /// <summary>Categorías de la organización, sin seguimiento de cambios.</summary>
+    Task<IReadOnlyList<SpaceCategory>> ListAsync(CancellationToken cancellationToken);
+
+    Task<SpaceCategory?> FindAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<bool> NameInUseAsync(string name, Guid? exceptCategoryId, CancellationToken cancellationToken);
+
+    /// <summary>Cantidad de espacios y puntos de acceso de cada categoría usada.</summary>
+    Task<IReadOnlyDictionary<Guid, int>> UsageCountsAsync(CancellationToken cancellationToken);
+
+    void Add(SpaceCategory category);
+
+    void Remove(SpaceCategory category);
+
+    Task<SpaceCategorySaveOutcome> SaveChangesAsync(CancellationToken cancellationToken);
 }

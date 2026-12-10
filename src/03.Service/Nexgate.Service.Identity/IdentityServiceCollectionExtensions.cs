@@ -55,6 +55,8 @@ public static class IdentityServiceCollectionExtensions
         services.AddScoped<IPlatformAccess, IdentityPlatformAccess>();
         services.AddScoped<ScopeReferences>();
         services.AddScoped<ISpaceUsage, IdentitySpaceUsage>();
+        services.AddScoped<ISpaceDeletionParticipant, IdentitySpaceDeletion>();
+        services.AddScoped<ISpaceDeletionAuthority, IdentitySpaceDeletionAuthority>();
         services.AddScoped<ISiteUsage, IdentitySiteUsage>();
         return services;
     }

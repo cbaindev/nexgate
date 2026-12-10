@@ -40,6 +40,7 @@ Una sola aplicación .NET con módulos claros. Cada módulo es dueño de su **sc
 | Access | Horarios, perfiles, credenciales, otorgamientos, invitaciones, evaluador y compilador |
 | Devices | Dispositivos, reclamo con certificado, puntos que controlan, política firmada por dispositivo, comandos y firmware (después) |
 | Events | Eventos de acceso (ingesta y consulta), presencia y novedades (después) |
+| Audit | Registro de operaciones de los usuarios y log de sistema (D-53) |
 | Notifications | Mail, WhatsApp, SMS, push |
 | Admin / Billing | Cuotas, uso, facturación (después) |
 
@@ -161,6 +162,10 @@ Las migraciones lo generan con `migrationBuilder.EnableTenantIsolation(schema, t
 ## Observabilidad y operación
 
 - **OpenTelemetry** (trazas, métricas, logs estructurados), con un identificador de tenant en cada traza.
+- **Registro de operaciones** (D-53, módulo Audit): cada escritura de un usuario deja una entrada inmutable en `audit.operation_entry`, con su resultado, el código de referencia y los campos antes y después.
+  - Los cambios los anota un interceptor de EF Core en cada `DbContext`; los campos personales se marcan con `IsPersonalData()` y se guardan solo por nombre.
+  - La retención es por organización (365 días por omisión, de 30 a 3650) y la purga corre una vez por día en Workers con el rol owner.
+- **Log de sistema** (D-53): las advertencias y los errores de la API y de Workers van, además de la consola, a `audit.system_entry`, por una cola acotada que nunca demora un pedido; lo descartado se cuenta en `nexgate.system_log.dropped`. Se conserva 30 días (`Audit:SystemRetentionDays`) y solo lo leen los operadores de plataforma, que buscan por el código de referencia que ve el usuario.
 - Métricas de dispositivos: último contacto, versión de política, batería, tasa de errores.
 - Alertas hacia **Novedades** para dispositivos sin conexión.
 - Backups automáticos de la base y prueba periódica de restauración.

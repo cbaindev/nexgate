@@ -21,7 +21,7 @@ public sealed class SpacesController(ISpaceService spaces, ICurrentPermissions p
     [RequirePermission(Permissions.SpacesRead)]
     [EndpointName("listSpaces")]
     [EndpointSummary("Listar los espacios de una propiedad")]
-    [EndpointDescription("En orden de árbol: cada espacio después de su padre y los hermanos por nombre. Con alcance de " +
+    [EndpointDescription("En orden de árbol: cada espacio después de su padre y los hermanos por el peso de su categoría, la posición y el nombre. Con alcance de " +
         "espacio, solo ese espacio y sus descendientes.")]
     [ProducesResponseType<List<SpaceDto>>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
@@ -66,7 +66,8 @@ public sealed class SpacesController(ISpaceService spaces, ICurrentPermissions p
             }
         }
 
-        var input = new SpaceInput(request.Name!, request.Type!, request.ParentId, request.IsCommon ?? false, request.Weight);
+        var input = new SpaceInput(request.Name!, request.Type!, request.ParentId, request.IsCommon ?? false, request.CategoryId,
+            request.Position);
         return SpacesResults.ToHttp(await spaces.CreateAsync(siteId, input, ct),
             space => Results.Created($"/api/v1/spaces/{space.Id}", space));
     }
@@ -102,7 +103,8 @@ public sealed class SpacesController(ISpaceService spaces, ICurrentPermissions p
             return denied;
         }
 
-        var update = new SpaceUpdate(request.Name!, request.Type!, request.IsCommon ?? false, request.Weight);
+        var update = new SpaceUpdate(request.Name!, request.Type!, request.IsCommon ?? false, request.CategoryId,
+            request.Position);
         return SpacesResults.ToHttp(await spaces.UpdateAsync(id, update, ct), Results.Ok);
     }
 
@@ -132,12 +134,15 @@ public sealed class SpacesController(ISpaceService spaces, ICurrentPermissions p
     [RequirePermission(Permissions.SpacesManage)]
     [EndpointName("deleteSpace")]
     [EndpointSummary("Eliminar un espacio")]
-    [EndpointDescription("Solo sin espacios hijos, puntos de acceso relacionados ni roles o invitaciones pendientes que lo " +
-        "tengan como alcance. La raíz se elimina solo con su propiedad (409 space_root_managed).")]
+    [EndpointDescription("Sin withContents, solo sin espacios hijos, puntos de acceso relacionados, otorgamientos ni roles o " +
+        "invitaciones pendientes que lo tengan como alcance (409 space_has_dependents). Con withContents=true borra en una " +
+        "transacción el espacio, sus descendientes, las puertas que dan a ellos y lo que otros módulos tienen de ellos " +
+        "(D-52); exige el rol administrador con alcance de la organización o de la propiedad (403). Los dispositivos se " +
+        "desasignan y los eventos se conservan. La raíz se elimina solo con su propiedad (409 space_root_managed).")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     [ProblemResponse(StatusCodes.Status409Conflict)]
-    public async Task<IResult> Delete(Guid id, CancellationToken ct)
+    public async Task<IResult> Delete(Guid id, [FromQuery] bool? withContents, CancellationToken ct)
     {
         if (await VisibleAsync(id, ct) is not { } space)
         {
@@ -149,7 +154,29 @@ public sealed class SpacesController(ISpaceService spaces, ICurrentPermissions p
             return denied;
         }
 
-        return SpacesResults.ToHttp(await spaces.DeleteAsync(id, ct), _ => Results.NoContent());
+        return withContents == true
+            ? SpacesResults.ToHttp(await spaces.DeleteWithContentsAsync(id, ct), _ => Results.NoContent())
+            : SpacesResults.ToHttp(await spaces.DeleteAsync(id, ct), _ => Results.NoContent());
+    }
+
+    [HttpGet("spaces/{id:guid}/deletion-preview")]
+    [RequirePermission(Permissions.SpacesManage)]
+    [EndpointName("getSpaceDeletionPreview")]
+    [EndpointSummary("Vista previa del borrado con contenido")]
+    [EndpointDescription("Cuántos espacios, puntos de acceso, otorgamientos, autorizaciones, ocupaciones (afectadas y que " +
+        "dejan de existir), reservas, asignaciones de rol, invitaciones pendientes y dispositivos afectaría borrar el espacio " +
+        "con su contenido, sin datos personales y sin cambiar nada (D-52). Mismas condiciones que el borrado con contenido.")]
+    [ProducesResponseType<SpaceDeletionPreviewDto>(StatusCodes.Status200OK)]
+    [ProblemResponse(StatusCodes.Status404NotFound)]
+    [ProblemResponse(StatusCodes.Status409Conflict)]
+    public async Task<IResult> DeletionPreview(Guid id, CancellationToken ct)
+    {
+        if (await VisibleAsync(id, ct) is not { } space)
+        {
+            return NotFoundProblem();
+        }
+
+        return scope.DenyManage(space) ?? SpacesResults.ToHttp(await spaces.PreviewDeletionAsync(id, ct), Results.Ok);
     }
 
     [HttpGet("spaces/{id:guid}/access-path")]

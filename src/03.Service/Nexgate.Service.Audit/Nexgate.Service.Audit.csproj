@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.14" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nexgate.Test.Api" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nexgate.Service.Audit.Contracts\Nexgate.Service.Audit.Contracts.csproj" />
+    <ProjectReference Include="..\Nexgate.Service.Identity.Contracts\Nexgate.Service.Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\04.Data\Nexgate.Data.Audit\Nexgate.Data.Audit.csproj" />
+    <ProjectReference Include="..\..\05.Domain\Nexgate.Domain.Audit\Nexgate.Domain.Audit.csproj" />
+    <ProjectReference Include="..\..\06.Common\Nexgate.Common.BuildingBlocks\Nexgate.Common.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+</Project>

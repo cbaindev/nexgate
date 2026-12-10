@@ -1,5 +1,6 @@
 using Nexgate.Common.BuildingBlocks.Persistence;
 using Nexgate.Service.Access;
+using Nexgate.Service.Audit;
 using Nexgate.Service.Devices;
 using Nexgate.Service.Events;
 using Nexgate.Service.Identity;
@@ -28,6 +29,7 @@ public static class ModuleExtensions
         services.AddAccessService();
         services.AddDevicesService();
         services.AddEventsService();
+        services.AddAuditService();
         services.AddNexgateAuthentication();
         services.AddNexgateRateLimiting();
         return services;

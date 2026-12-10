@@ -358,6 +358,30 @@ internal sealed class DevicePolicyService(
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(points, Canonical))));
 }
 
+/// <summary>
+/// Borrado de espacios con contenido (D-52): los dispositivos de los puntos que se borran se conservan en la propiedad, sin
+/// esos puntos.
+/// </summary>
+internal sealed class DeviceSpaceDeletion(IDeviceStore store, TimeProvider clock) : ISpaceDeletionParticipant
+{
+    public async Task<IReadOnlyDictionary<string, int>> CountAsync(SpaceDeletionSet set, CancellationToken cancellationToken) =>
+        new Dictionary<string, int>
+        {
+            [SpaceDeletionCounts.Devices] = (await store.ControllingAnyAsync(set.AccessPointIds, cancellationToken)).Count
+        };
+
+    public async Task DeleteAsync(SpaceDeletionSet set, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        foreach (var device in await store.ControllingAnyAsync(set.AccessPointIds, cancellationToken))
+        {
+            device.AssignAccessPoints(device.AccessPoints.Select(p => p.AccessPointId).Except(set.AccessPointIds).ToList(), now);
+        }
+
+        await store.SaveChangesAsync(cancellationToken);
+    }
+}
+
 /// <summary>Un punto de acceso asignado a un dispositivo no se elimina.</summary>
 internal sealed class DeviceAccessPointUsage(IDeviceStore store) : IAccessPointUsage
 {
@@ -393,6 +417,7 @@ public static class DevicesServiceCollectionExtensions
         services.AddScoped<IDeviceAuthenticator, DeviceAuthenticator>();
         services.AddScoped<IDevicePolicyService, DevicePolicyService>();
         services.AddScoped<IAccessPointUsage, DeviceAccessPointUsage>();
+        services.AddScoped<ISpaceDeletionParticipant, DeviceSpaceDeletion>();
         services.AddScoped<ISiteUsage, DevicesSiteUsage>();
         return services;
     }

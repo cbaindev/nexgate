@@ -1,3 +1,4 @@
+using Nexgate.Common.BuildingBlocks.Audit;
 using Microsoft.EntityFrameworkCore;
 using Nexgate.Common.BuildingBlocks.Persistence;
 using Nexgate.Common.BuildingBlocks.Tenancy;
@@ -34,6 +35,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
         modelBuilder.Entity<UserAccount>(account =>
         {
             account.ToTable("user_account");
+            account.HasPersonalData();
             account.HasKey(a => a.Id);
             account.Property(a => a.Id).HasColumnName("id").ValueGeneratedNever();
             account.Property(a => a.Email).HasColumnName("email").HasMaxLength(320).IsRequired();
@@ -89,11 +91,11 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
             invitation.HasKey(i => i.Id);
             invitation.Property(i => i.Id).HasColumnName("id").ValueGeneratedNever();
             invitation.IsTenantOwned();
-            invitation.Property(i => i.NormalizedEmail).HasColumnName("normalized_email").HasMaxLength(320).IsRequired();
+            invitation.Property(i => i.NormalizedEmail).HasColumnName("normalized_email").HasMaxLength(320).IsRequired().IsPersonalData();
             invitation.Property(i => i.Role).HasColumnName("role").HasConversion(LowerEnum<Role>()).HasMaxLength(30).IsRequired();
             invitation.Property(i => i.ScopeType).HasColumnName("scope_type").HasConversion(LowerEnum<ScopeType>()).HasMaxLength(20).IsRequired();
             invitation.Property(i => i.ScopeId).HasColumnName("scope_id");
-            invitation.Property(i => i.TokenHash).HasColumnName("token_hash").IsRequired();
+            invitation.Property(i => i.TokenHash).HasColumnName("token_hash").IsRequired().IsPersonalData();
             invitation.Property(i => i.ExpiresAt).HasColumnName("expires_at");
             invitation.Property(i => i.AcceptedAt).HasColumnName("accepted_at");
             invitation.Property(i => i.AcceptedBy).HasColumnName("accepted_by");
@@ -108,6 +110,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
         modelBuilder.Entity<RefreshSession>(session =>
         {
             session.ToTable("refresh_session");
+            session.IsNotAudited();
             session.HasKey(s => s.Id);
             session.Property(s => s.Id).HasColumnName("id").ValueGeneratedNever();
             session.Property(s => s.UserId).HasColumnName("user_id");
@@ -123,6 +126,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
         modelBuilder.Entity<RefreshToken>(token =>
         {
             token.ToTable("refresh_token");
+            token.IsNotAudited();
             token.HasKey(t => t.Id);
             token.Property(t => t.Id).HasColumnName("id").ValueGeneratedNever();
             token.Property(t => t.SessionId).HasColumnName("session_id");

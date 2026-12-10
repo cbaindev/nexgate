@@ -1,3 +1,5 @@
+using Nexgate.Service.Spaces.Contracts;
+
 namespace Nexgate.Domain.Spaces;
 
 /// <summary>
@@ -37,15 +39,22 @@ public sealed class AccessPoint
 
     public FailMode FailMode { get; private set; }
 
-    /// <summary>Peso entre los elementos que cuelgan del espacio al que da acceso (D-49), de 1 a 99.</summary>
-    public int SortWeight { get; private set; }
+    /// <summary>Categoría del árbol (D-50), que ordena al punto entre lo que cuelga del espacio al que da acceso.</summary>
+    public Guid CategoryId { get; private set; }
+
+    /// <summary>Posición opcional de 1 a 99 dentro de la categoría.</summary>
+    public int? SortPosition { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>Peso con el que se ordena: el de su categoría.</summary>
+    public int WeightIn(IReadOnlyDictionary<Guid, int> categoryWeights) =>
+        categoryWeights.GetValueOrDefault(CategoryId, SpaceCategoryLimits.MaxWeight + 1);
+
     public static AccessPoint Create(Guid siteId, string name, AccessPointType type, Space to, Space? from, FailMode failMode, DateTimeOffset now,
-        int? weight = null)
+        Guid categoryId, int? position = null)
     {
         if (siteId == Guid.Empty)
         {
@@ -53,12 +62,16 @@ public sealed class AccessPoint
         }
 
         var point = new AccessPoint(Guid.CreateVersion7(now), siteId, now);
-        point.Update(name, type, to, from, failMode, now, weight ?? SortWeights.Default(type));
+        point.Update(name, type, to, from, failMode, now, categoryId, position);
         return point;
     }
 
-    /// <summary>Cambia todos los atributos salvo la propiedad. Sin peso, se conserva el actual aunque cambie el tipo (D-49).</summary>
-    public void Update(string name, AccessPointType type, Space to, Space? from, FailMode failMode, DateTimeOffset now, int? weight = null)
+    /// <summary>
+    /// Cambia todos los atributos salvo la propiedad. Sin categoría, se conserva la actual aunque cambie el tipo; la posición
+    /// se reemplaza siempre (D-50).
+    /// </summary>
+    public void Update(string name, AccessPointType type, Space to, Space? from, FailMode failMode, DateTimeOffset now,
+        Guid? categoryId = null, int? position = null)
     {
         var validName = Space.RequiredName(name);
         if (!Enum.IsDefined(type))
@@ -86,13 +99,34 @@ public sealed class AccessPoint
             throw new DomainValidationException(nameof(FromSpaceId), "El espacio de origen no puede ser el mismo al que da acceso.");
         }
 
-        var sortWeight = SortWeights.Resolve(weight, SortWeight);
+        var sortPosition = TreeOrder.CheckPosition(position);
+        if (categoryId is null && CategoryId == Guid.Empty)
+        {
+            throw new DomainValidationException(nameof(CategoryId), "La categoría es obligatoria.");
+        }
+
         Name = validName;
         Type = type;
-        SortWeight = sortWeight;
+        CategoryId = categoryId ?? CategoryId;
+        SortPosition = sortPosition;
         ToSpaceId = to.Id;
         FromSpaceId = from?.Id;
         FailMode = failMode;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// Pasa a entrarse desde <paramref name="from"/>: cuando se borra con contenido el espacio desde el que se entraba, el
+    /// punto se conserva y se entra desde el padre de ese espacio (D-52).
+    /// </summary>
+    public void EnterFrom(Space from, DateTimeOffset now)
+    {
+        if (from.SiteId != SiteId || from.Id == ToSpaceId)
+        {
+            throw new DomainValidationException(nameof(FromSpaceId), "El espacio de origen no puede ser el mismo al que da acceso.");
+        }
+
+        FromSpaceId = from.Id;
         UpdatedAt = now;
     }
 }

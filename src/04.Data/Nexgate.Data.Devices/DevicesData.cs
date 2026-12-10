@@ -1,3 +1,4 @@
+using Nexgate.Common.BuildingBlocks.Audit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Nexgate.Common.BuildingBlocks.Persistence;
@@ -35,7 +36,7 @@ public sealed class DevicesDbContext(DbContextOptions<DevicesDbContext> options,
             device.Property(d => d.Status).HasColumnName("status")
                 .HasConversion(s => DeviceStatuses.ToName(s), s => DeviceStatuses.Parse(s))
                 .HasMaxLength(20).IsRequired();
-            device.Property(d => d.ClaimCodeHash).HasColumnName("claim_code_hash");
+            device.Property(d => d.ClaimCodeHash).HasColumnName("claim_code_hash").IsPersonalData();
             device.Property(d => d.ClaimExpiresAt).HasColumnName("claim_expires_at");
             device.Property(d => d.CertificateThumbprint).HasColumnName("certificate_thumbprint").HasMaxLength(64);
             device.Property(d => d.CertificateExpiresAt).HasColumnName("certificate_expires_at");
@@ -68,6 +69,7 @@ public sealed class DevicesDbContext(DbContextOptions<DevicesDbContext> options,
         modelBuilder.Entity<DevicePolicyState>(state =>
         {
             state.ToTable("device_policy");
+            state.IsNotAudited();
             state.HasKey(s => s.DeviceId);
             state.Property(s => s.DeviceId).HasColumnName("device_id").ValueGeneratedNever();
             state.IsTenantOwned();
@@ -97,6 +99,9 @@ public interface IDeviceStore
     Task<bool> AnyAssignedElsewhereAsync(IReadOnlyCollection<Guid> accessPointIds, Guid deviceId, CancellationToken cancellationToken);
 
     Task<bool> AccessPointAssignedAsync(Guid accessPointId, CancellationToken cancellationToken);
+
+    /// <summary>Dispositivos que controlan alguno de esos puntos, con sus puntos y seguimiento de cambios.</summary>
+    Task<IReadOnlyList<Device>> ControllingAnyAsync(IReadOnlyCollection<Guid> accessPointIds, CancellationToken cancellationToken);
 
     /// <summary>Versiones de política vigentes por dispositivo.</summary>
     Task<IReadOnlyDictionary<Guid, int>> PolicyVersionsAsync(IReadOnlyCollection<Guid> deviceIds, CancellationToken cancellationToken);
@@ -157,6 +162,13 @@ internal sealed class DeviceStore(DevicesDbContext db) : IDeviceStore
 
     public Task<bool> AnyAssignedElsewhereAsync(IReadOnlyCollection<Guid> accessPointIds, Guid deviceId, CancellationToken cancellationToken) =>
         db.DeviceAccessPoints.AnyAsync(p => accessPointIds.Contains(p.AccessPointId) && p.DeviceId != deviceId, cancellationToken);
+
+    public async Task<IReadOnlyList<Device>> ControllingAnyAsync(IReadOnlyCollection<Guid> accessPointIds, CancellationToken cancellationToken)
+    {
+        var ids = accessPointIds.ToList();
+        return await db.Devices.Include(d => d.AccessPoints).Where(d => d.AccessPoints.Any(p => ids.Contains(p.AccessPointId)))
+            .ToListAsync(cancellationToken);
+    }
 
     public Task<bool> AccessPointAssignedAsync(Guid accessPointId, CancellationToken cancellationToken) =>
         db.DeviceAccessPoints.AnyAsync(p => p.AccessPointId == accessPointId, cancellationToken);

@@ -16,21 +16,21 @@ describe('Navegación por permisos', () => {
     signedInAs('administrator')
     renderApp()
 
-    expect(await navigationNames()).toEqual(['Inicio', 'Propiedades', 'Miembros'])
+    expect(await navigationNames()).toEqual(['Inicio', 'Propiedades', 'Miembros', 'Categorías del árbol', 'Registro de operaciones'])
   })
 
-  it('el guardia no ve miembros', async () => {
+  it('el guardia no ve miembros, pero sí las categorías del árbol (lee espacios)', async () => {
     signedInAs('guard')
     renderApp()
 
-    expect(await navigationNames()).toEqual(['Inicio', 'Propiedades'])
+    expect(await navigationNames()).toEqual(['Inicio', 'Propiedades', 'Categorías del árbol', 'Registro de operaciones'])
   })
 
-  it('el residente ve solo el inicio y las propiedades', async () => {
+  it('el residente ve el inicio, las propiedades y sus operaciones', async () => {
     signedInAs('resident')
     renderApp()
 
-    expect(await navigationNames()).toEqual(['Inicio', 'Propiedades'])
+    expect(await navigationNames()).toEqual(['Inicio', 'Propiedades', 'Registro de operaciones'])
   })
 
   it('el operador de plataforma ve plataforma', async () => {
@@ -47,14 +47,6 @@ describe('Navegación por permisos', () => {
 
     expect(await screen.findByText('No tenés permiso para ver esta sección.')).toBeInTheDocument()
     expect(fake.requests.filter((r) => !r.endsWith('/sites'))).toEqual([])
-  })
-
-  it('una sección sin pantallas todavía dice que llega en un próximo cambio', async () => {
-    signedInAs('administrator', true)
-    renderApp('/plataforma')
-
-    expect(await screen.findByText('Esta sección llega en un próximo cambio.')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Plataforma' })).toBeInTheDocument()
   })
 
   it('una dirección inexistente muestra "página no encontrada"', async () => {

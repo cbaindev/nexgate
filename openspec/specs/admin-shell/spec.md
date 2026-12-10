@@ -265,7 +265,7 @@ The web application SHALL show the spaces of the chosen site as a tree that star
 - **THEN** the space disappears from the tree, and nothing is deleted if the administrator cancels
 
 #### Scenario: Space that cannot be deleted
-- **WHEN** an administrator deletes a space that has children or access points
+- **WHEN** a user who manages spaces without the administrator role of the organization or the site deletes a space that has children or access points
 - **THEN** the application shows the message of the server and the space stays in the tree
 
 #### Scenario: Site without a root
@@ -768,7 +768,7 @@ The web application SHALL show each access point of the site in the space tree u
 - **THEN** the application shows its details without any action to modify or delete
 
 ### Requirement: One catalog of space and door types
-The web application SHALL offer, when adding inside a space, a single list with the types of space and the types of access point, grouped, and SHALL ask, for an access point, its name, the space it is entered from (optional) and its fail mode with no value chosen beforehand, leading to the space where it is added.
+The web application SHALL offer, when adding inside a space, a single list with the types of space, car park and parking included, and the types of access point, grouped, and SHALL ask, for an access point, its name, the space it is entered from (optional) and its fail mode with no value chosen beforehand, leading to the space where it is added, and SHALL explain that it protects the entrance to that space and to everything it contains.
 
 #### Scenario: Add a door inside a unit
 - **WHEN** an administrator adds inside unit 5B the type door, with a name, the hallway as origin and fail-secure mode
@@ -782,25 +782,113 @@ The web application SHALL offer, when adding inside a space, a single list with 
 - **WHEN** an administrator chooses a door type in the list
 - **THEN** no fail mode is chosen beforehand, and the form explains what happens to the door without power in each mode
 
+#### Scenario: Gate of a car park
+- **WHEN** an administrator adds a gate inside the car park "Estacionamiento"
+- **THEN** the form says that the gate protects the entrance to "Estacionamiento" and to everything it contains
+
+#### Scenario: Car park and parking in the list
+- **WHEN** an administrator opens the list of types inside a space
+- **THEN** the list offers "Estacionamiento" and "Cochera" as different space types
+
 ### Requirement: Space tree ordered by weight
-The web application SHALL show, under each space of the tree, its child spaces and the access points that lead to it in a single list ordered by weight and then by name. It SHALL show a "weight in the tree" field in the forms of spaces and access points, except for the root, filled on creation with the default weight of the chosen type, and following the type while the user has not edited it.
+The web application SHALL show, under each space of the tree, its child spaces and the access points that lead to it in a single list ordered by the weight of their category, then by position, then by name. The forms of spaces and access points, except for the root, SHALL offer a category selector, set on creation to the default category of the chosen type and following the type until the user chooses one, and an optional position under "advanced".
 
 #### Scenario: Entrance before the elevator and the buildings
-- **WHEN** the root of a site has the entrance door with weight 1, the elevator with weight 2 and a building with weight 3
+- **WHEN** the root of a site has the entrance door of the category Acceso, the elevator of the category Circulación and a building of the category Sector
 - **THEN** the tree shows under the root the entrance, then the elevator, then the building with its own children inside it
 
 #### Scenario: Change the weight of an element
-- **WHEN** an administrator edits the elevator and sets weight 1
+- **WHEN** an administrator edits the elevator and chooses the category Acceso
 - **THEN** the tree shows the elevator and the entrance ordered by name, both before the building, without reloading the page
 
 #### Scenario: Weight follows the type
-- **WHEN** an administrator adding inside a building chooses floor and then common area without touching the weight
-- **THEN** the weight field shows 4 and then 5
+- **WHEN** an administrator adding inside a building chooses floor and then common area without touching the category
+- **THEN** the category selector shows Nivel and then Común
 
 #### Scenario: Weight chosen by hand
-- **WHEN** an administrator sets weight 1 and then changes the type
-- **THEN** the weight field keeps 1
+- **WHEN** an administrator chooses the category Sector and then changes the type
+- **THEN** the category selector keeps Sector
+
+#### Scenario: Position inside the category
+- **WHEN** an administrator gives position 1 to "Segundo subsuelo" under a car park that also has "Primer subsuelo" without position
+- **THEN** the tree shows "Segundo subsuelo" before "Primer subsuelo"
 
 #### Scenario: Root without weight field
 - **WHEN** an administrator edits the root of the site
-- **THEN** the form does not show the weight field
+- **THEN** the form shows neither the category selector nor the position
+
+### Requirement: Tree categories screen
+The web application SHALL offer, from the organization card of the home page, a "tree categories" screen with the name, weight and number of elements of each category, ordered by weight and then by name. Users who manage spaces over the whole organization SHALL be able to create categories and change their name and weight, and delete those created by the organization that no element uses; other users SHALL see the list read-only.
+
+#### Scenario: Change the weight of a category
+- **WHEN** an administrator of the organization sets the weight of Común to 2 and then opens the spaces of a site
+- **THEN** the common areas appear before the floors under each building
+
+#### Scenario: Create and use a category
+- **WHEN** an administrator creates the category "Servicios" with weight 7
+- **THEN** it appears in the list and can be chosen in the forms of spaces and doors
+
+#### Scenario: Category that cannot be deleted
+- **WHEN** an administrator looks at a default category or one used by some element
+- **THEN** the screen offers no deletion and explains why
+
+#### Scenario: Site administrator
+- **WHEN** a user who manages spaces only in one site opens the screen
+- **THEN** the application shows the categories without any action to create, modify or delete
+
+### Requirement: Operation log screen
+The web application SHALL offer, in the organization area, the screen "Registro de operaciones" to every member of the active organization, SHALL show administrators all the operations of the organization and any other member only its own under the title "Tus operaciones", with filters by user, period, site, element type and action, and SHALL show for each entry the previous and new values of its changed fields.
+
+#### Scenario: Administrator filters by user
+- **WHEN** an administrator opens the operation log and filters by a guard and the last week
+- **THEN** the screen lists the operations of that guard with instant, site, element, action and result, from the newest
+
+#### Scenario: Detail of a change
+- **WHEN** the administrator opens the entry of the rename of "Cocheras"
+- **THEN** the screen shows the name before "Cocheras" and after "Estacionamiento"
+
+#### Scenario: Correction of a person
+- **WHEN** the administrator opens the entry of the correction of a person record
+- **THEN** the screen lists the names of the changed fields without values
+
+#### Scenario: Own operations
+- **WHEN** a guard opens the operation log
+- **THEN** the screen is titled "Tus operaciones", lists only the operations of the guard and offers no filter by user
+
+#### Scenario: Retention
+- **WHEN** an administrator changes the retention to 730 days
+- **THEN** the screen shows the new retention, and a value outside 30 to 3650 days is marked next to the field
+
+### Requirement: System log screen
+The web application SHALL show the platform section to platform operators with the screen "Log de sistema", which lists the system entries with level, instant, process, category, message and reference code, filters them by level, period and reference code, and shows the exception of an entry in its detail.
+
+#### Scenario: Find an error by its reference code
+- **WHEN** a platform operator pastes in the filter the reference code that a user copied from "Ocurrió un error inesperado"
+- **THEN** the screen lists the entries of that request and the detail shows the exception
+
+#### Scenario: Filter by level
+- **WHEN** a platform operator filters by the level error
+- **THEN** the screen lists only errors
+
+#### Scenario: Not a platform operator
+- **WHEN** an administrator of an organization opens the system log by address
+- **THEN** the application shows that the user has no permission for that section and requests no data of it
+
+### Requirement: Space deletion warning
+The web application SHALL show, when an administrator of the organization or of the site deletes a space that is not empty, a warning with what the deletion removes according to the deletion preview, SHALL enable the deletion only after the administrator types the name of the space, and SHALL then delete the space with its contents.
+
+#### Scenario: Warning with the contents
+- **WHEN** an administrator deletes the car park, which has a gate, a basement, parking 1 and a grant
+- **THEN** the dialog warns that 3 spaces, 1 door and 1 permission will be deleted, that devices are unassigned and events are kept, and that this cannot be undone
+
+#### Scenario: Confirm by typing the name
+- **WHEN** the administrator types a name different from "Estacionamiento"
+- **THEN** the delete button stays disabled, and typing "Estacionamiento" enables it
+
+#### Scenario: Branch removed from the tree
+- **WHEN** the administrator confirms
+- **THEN** the car park and everything inside it disappear from the tree without reloading, and its parent is chosen
+
+#### Scenario: Empty space
+- **WHEN** an administrator deletes a leaf space without access points or permissions
+- **THEN** the application asks for the simple confirmation, as before

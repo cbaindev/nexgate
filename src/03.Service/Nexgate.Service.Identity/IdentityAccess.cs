@@ -54,6 +54,48 @@ internal sealed class IdentitySpaceUsage(IAccessQueries queries, TimeProvider cl
         queries.IsSpaceScopeInUseAsync(spaceId, clock.GetUtcNow(), cancellationToken);
 }
 
+/// <summary>
+/// Borrado de espacios con contenido (D-52): las asignaciones de rol y las invitaciones con alcance en esos espacios. La
+/// vista previa cuenta las invitaciones pendientes (ni aceptadas ni vencidas); se borran todas las de esos alcances.
+/// </summary>
+internal sealed class IdentitySpaceDeletion(IAccessQueries queries, TimeProvider clock) : ISpaceDeletionParticipant
+{
+    public async Task<IReadOnlyDictionary<string, int>> CountAsync(SpaceDeletionSet set, CancellationToken cancellationToken)
+    {
+        var scopes = await queries.SpaceScopesAsync(set.SpaceIds, cancellationToken);
+        var now = clock.GetUtcNow();
+        return new Dictionary<string, int>
+        {
+            [SpaceDeletionCounts.RoleAssignments] = scopes.Assignments.Count,
+            [SpaceDeletionCounts.Invitations] = scopes.Invitations.Count(i => i.AcceptedAt is null && i.ExpiresAt > now)
+        };
+    }
+
+    public async Task DeleteAsync(SpaceDeletionSet set, CancellationToken cancellationToken) =>
+        await queries.RemoveAsync(await queries.SpaceScopesAsync(set.SpaceIds, cancellationToken), cancellationToken);
+}
+
+/// <summary>
+/// Borrar con contenido exige una asignación vigente del rol administrador con alcance de la organización activa o de la
+/// propiedad (design de cascade-space-deletion, decisión 3); los permisos efectivos no alcanzan.
+/// </summary>
+internal sealed class IdentitySpaceDeletionAuthority(IAccessQueries queries, RequestContext request, TimeProvider clock)
+    : ISpaceDeletionAuthority
+{
+    public async Task<bool> MayDeleteWithContentsAsync(Guid siteId, CancellationToken cancellationToken)
+    {
+        if (request is not { UserId: { } userId, OrganizationId: { } organizationId }
+            || await queries.FindMembershipAssignmentsAsync(userId, organizationId, cancellationToken) is not { } assignments)
+        {
+            return false;
+        }
+
+        var now = clock.GetUtcNow();
+        return assignments.Any(a => a.Role == Role.Administrator && a.IsValidAt(now)
+            && (a.ScopeType == ScopeType.Organization || (a.ScopeType == ScopeType.Site && a.ScopeId == siteId)));
+    }
+}
+
 /// <summary>Roles e invitaciones pendientes con alcance en una propiedad o en sus espacios, para no eliminarla (D-38).</summary>
 internal sealed class IdentitySiteUsage(IAccessQueries queries, ISpaceDirectory spaces, TimeProvider clock) : ISiteUsage
 {

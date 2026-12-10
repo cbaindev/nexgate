@@ -314,6 +314,12 @@ public sealed class Unit
         _occupancies.Remove(occupancy);
     }
 
+    /// <summary>
+    /// Quita los espacios ocupados de esos espacios, aunque sean todos (borrado de espacios con contenido, D-52): sin
+    /// espacios, quien llama elimina la ocupación.
+    /// </summary>
+    public void RemoveSpaces(IReadOnlyCollection<Guid> spaceIds) => _occupancies.RemoveAll(o => spaceIds.Contains(o.SpaceId));
+
     /// <summary>Si ese espacio ocupado es el único de la ocupación.</summary>
     public bool IsLastOccupancy(Guid occupancyId) => _occupancies.Count == 1 && _occupancies[0].Id == occupancyId;
 

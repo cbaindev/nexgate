@@ -66,6 +66,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar el registro de operaciones
+         * @description De la más reciente a la más antigua, con filtros opcionales por usuario, propiedad, tipo de elemento, acción y rango [from, to). Con audit.read de organización se ven las de todos; si no, solo las del llamador (ownOnly). Páginas de hasta 200 (50 por defecto); nextCursor pide la siguiente.
+         */
+        get: operations["listOperations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver la retención del registro de operaciones
+         * @description Días que se conserva el registro de operaciones de la organización (365 por defecto).
+         */
+        get: operations["getAuditRetention"];
+        /**
+         * Cambiar la retención del registro de operaciones
+         * @description Entre 30 y 3650 días. Lo vencido se borra en la purga diaria.
+         */
+        put: operations["updateAuditRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -806,6 +850,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/system-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar el log de sistema
+         * @description Advertencias y errores de la API y de los procesos de fondo, del más reciente al más antiguo, con filtros por nivel, rango [from, to) y código de referencia (correlationId). Solo para el operador de plataforma.
+         */
+        get: operations["listSystemLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reservations/{id}": {
         parameters: {
             query?: never;
@@ -1023,7 +1087,7 @@ export interface paths {
         };
         /**
          * Listar los puntos de acceso de una propiedad
-         * @description Ordenados por nombre. Con alcance de espacio, solo los que dan acceso a ese espacio o a sus descendientes.
+         * @description Ordenados por el peso de su categoría, la posición y el nombre. Con alcance de espacio, solo los que dan acceso a ese espacio o a sus descendientes.
          */
         get: operations["listAccessPoints"];
         put?: never;
@@ -1188,7 +1252,7 @@ export interface paths {
         };
         /**
          * Listar los espacios de una propiedad
-         * @description En orden de árbol: cada espacio después de su padre y los hermanos por nombre. Con alcance de espacio, solo ese espacio y sus descendientes.
+         * @description En orden de árbol: cada espacio después de su padre y los hermanos por el peso de su categoría, la posición y el nombre. Con alcance de espacio, solo ese espacio y sus descendientes.
          */
         get: operations["listSpaces"];
         put?: never;
@@ -1227,6 +1291,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/space-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las categorías del árbol
+         * @description Ordenadas por peso y nombre, con la cantidad de espacios y puertas que usan cada una. La primera lectura de una organización crea las categorías por omisión.
+         */
+        get: operations["listSpaceCategories"];
+        put?: never;
+        /**
+         * Crear una categoría del árbol
+         * @description Requiere gestionar espacios en toda la organización.
+         */
+        post: operations["createSpaceCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/space-categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Modificar una categoría del árbol
+         * @description Cambia nombre y peso, también de las categorías por omisión. Requiere gestionar espacios en toda la organización.
+         */
+        put: operations["updateSpaceCategory"];
+        post?: never;
+        /**
+         * Eliminar una categoría del árbol
+         * @description Solo una categoría propia que no usa ningún espacio ni puerta. Requiere gestionar espacios en toda la organización.
+         */
+        delete: operations["deleteSpaceCategory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/spaces/{id}": {
         parameters: {
             query?: never;
@@ -1247,7 +1359,7 @@ export interface paths {
         post?: never;
         /**
          * Eliminar un espacio
-         * @description Solo sin espacios hijos, puntos de acceso relacionados ni roles o invitaciones pendientes que lo tengan como alcance. La raíz se elimina solo con su propiedad (409 space_root_managed).
+         * @description Sin withContents, solo sin espacios hijos, puntos de acceso relacionados, otorgamientos ni roles o invitaciones pendientes que lo tengan como alcance (409 space_has_dependents). Con withContents=true borra en una transacción el espacio, sus descendientes, las puertas que dan a ellos y lo que otros módulos tienen de ellos (D-52); exige el rol administrador con alcance de la organización o de la propiedad (403). Los dispositivos se desasignan y los eventos se conservan. La raíz se elimina solo con su propiedad (409 space_root_managed).
          */
         delete: operations["deleteSpace"];
         options?: never;
@@ -1267,6 +1379,26 @@ export interface paths {
          * @description Puntos de acceso que dan acceso al espacio o a sus ancestros, desde la raíz y, a igual profundidad, por nombre. Con alcance de espacio, el camino se devuelve completo.
          */
         get: operations["getAccessPath"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/spaces/{id}/deletion-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vista previa del borrado con contenido
+         * @description Cuántos espacios, puntos de acceso, otorgamientos, autorizaciones, ocupaciones (afectadas y que dejan de existir), reservas, asignaciones de rol, invitaciones pendientes y dispositivos afectaría borrar el espacio con su contenido, sin datos personales y sin cambiar nada (D-52). Mismas condiciones que el borrado con contenido.
+         */
+        get: operations["getSpaceDeletionPreview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1420,35 +1552,38 @@ export interface components {
             type: string;
         };
         AccessPointDto: {
+            /** Format: uuid */
+            categoryId: string;
             failMode: string;
             /** Format: uuid */
             fromSpaceId: null | string;
             /** Format: uuid */
             id: string;
             name: string;
+            /** Format: int32 */
+            position: null | number;
             /** Format: uuid */
             siteId: string;
             /** Format: uuid */
             toSpaceId: string;
             type: string;
-            /**
-             * Format: int32
-             * @default 1
-             */
+            /** Format: int32 */
             weight: number;
         };
         AccessPointRequest: {
+            /** Format: uuid */
+            categoryId: null | string;
             /** @enum {null|string} */
             failMode: "fail_safe" | "fail_secure" | null;
             /** Format: uuid */
             fromSpaceId: null | string;
             name: null | string;
+            /** Format: int32 */
+            position: null | number;
             /** Format: uuid */
             toSpaceId: null | string;
             /** @enum {null|string} */
             type: "door" | "gate" | "barrier" | "turnstile" | "elevator" | null;
-            /** Format: int32 */
-            weight: null | number;
         };
         AddMemberRequest: {
             /** @enum {null|string} */
@@ -1491,6 +1626,23 @@ export interface components {
             validFrom: null | string;
             /** Format: date-time */
             validUntil: null | string;
+        };
+        AuditChangeDto: {
+            entityId: null | string;
+            entityName: null | string;
+            entityType: string;
+            fields: components["schemas"]["AuditFieldDto"][];
+            kind: string;
+        };
+        AuditFieldDto: {
+            after: null | string;
+            before: null | string;
+            name: string;
+            personal: boolean;
+        };
+        AuditRetentionDto: {
+            /** Format: int32 */
+            operationDays: number;
         };
         ChangeRoleRequest: {
             /** @enum {null|string} */
@@ -1586,14 +1738,16 @@ export interface components {
             type: "building" | "gated_community" | "company" | "house" | null;
         };
         CreateSpaceRequest: {
+            /** Format: uuid */
+            categoryId: null | string;
             isCommon: null | boolean;
             name: null | string;
             /** Format: uuid */
             parentId: null | string;
-            /** @enum {null|string} */
-            type: "site" | "building" | "floor" | "unit" | "common_area" | "parking" | "lot" | "zone" | null;
             /** Format: int32 */
-            weight: null | number;
+            position: null | number;
+            /** @enum {null|string} */
+            type: "site" | "building" | "floor" | "unit" | "common_area" | "car_park" | "parking" | "lot" | "zone" | null;
         };
         CreateSubjectRequest: {
             alias: null | string;
@@ -1809,6 +1963,29 @@ export interface components {
             /** Format: date-time */
             validUntil: null | string;
         };
+        OperationEntryDto: {
+            action: string;
+            /** Format: date-time */
+            at: string;
+            changes: components["schemas"]["AuditChangeDto"][];
+            correlationId: null | string;
+            entityId: null | string;
+            entityName: null | string;
+            entityType: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            result: number;
+            /** Format: uuid */
+            siteId: null | string;
+            /** Format: uuid */
+            userId: null | string;
+        };
+        OperationPageDto: {
+            items: components["schemas"]["OperationEntryDto"][];
+            nextCursor: null | string;
+            ownOnly: boolean;
+        };
         OrganizationDto: {
             /** Format: uuid */
             id: string;
@@ -2009,8 +2186,47 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        SpaceCategoryDto: {
+            defaultKey: null | string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int32 */
+            usageCount: number;
+            /** Format: int32 */
+            weight: number;
+        };
+        SpaceCategoryRequest: {
+            name: null | string;
+            /** Format: int32 */
+            weight: null | number;
+        };
+        SpaceDeletionPreviewDto: {
+            /** Format: int32 */
+            accessPoints: number;
+            /** Format: int32 */
+            affectedOccupancies: number;
+            /** Format: int32 */
+            authorizations: number;
+            /** Format: int32 */
+            devices: number;
+            /** Format: int32 */
+            grants: number;
+            /** Format: int32 */
+            invitations: number;
+            /** Format: int32 */
+            removedOccupancies: number;
+            /** Format: int32 */
+            reservations: number;
+            /** Format: int32 */
+            roleAssignments: number;
+            /** Format: int32 */
+            spaces: number;
+        };
         SpaceDto: {
             ancestorIds: string[];
+            /** Format: uuid */
+            categoryId?: null | string;
             /** Format: int32 */
             depth: number;
             /** Format: uuid */
@@ -2019,6 +2235,8 @@ export interface components {
             name: string;
             /** Format: uuid */
             parentId: null | string;
+            /** Format: int32 */
+            position?: null | number;
             /** Format: time */
             reservationClosesAt?: null | string;
             /** Format: int32 */
@@ -2076,6 +2294,24 @@ export interface components {
             spaceIds: string[];
             /** Format: uuid */
             unitId: string;
+        };
+        SystemEntryDto: {
+            /** Format: date-time */
+            at: string;
+            category: string;
+            correlationId: null | string;
+            exception: null | string;
+            /** Format: uuid */
+            id: string;
+            level: string;
+            message: string;
+            /** Format: uuid */
+            organizationId: null | string;
+            process: string;
+        };
+        SystemPageDto: {
+            items: components["schemas"]["SystemEntryDto"][];
+            nextCursor: null | string;
         };
         TokenResponse: {
             accessToken: string;
@@ -2137,6 +2373,10 @@ export interface components {
             /** Format: date-time */
             validUntil: null | string;
         };
+        UpdateAuditRetentionRequest: {
+            /** Format: int32 */
+            operationDays: null | number;
+        };
         UpdateCredentialRequest: {
             /** Format: date-time */
             validFrom: null | string;
@@ -2149,12 +2389,14 @@ export interface components {
             timeZone: null | string;
         };
         UpdateSpaceRequest: {
+            /** Format: uuid */
+            categoryId: null | string;
             isCommon: null | boolean;
             name: null | string;
-            /** @enum {null|string} */
-            type: "site" | "building" | "floor" | "unit" | "common_area" | "parking" | "lot" | "zone" | null;
             /** Format: int32 */
-            weight: null | number;
+            position: null | number;
+            /** @enum {null|string} */
+            type: "site" | "building" | "floor" | "unit" | "common_area" | "car_park" | "parking" | "lot" | "zone" | null;
         };
         UpdateSubjectRequest: {
             alias: null | string;
@@ -2473,6 +2715,169 @@ export interface operations {
             };
             /** @description El recurso no existe o no es visible para el usuario. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Error inesperado; el identificador de correlación sirve para buscarlo en los logs. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listOperations: {
+        parameters: {
+            query?: {
+                action?: string;
+                cursor?: string;
+                entityType?: string;
+                from?: string;
+                limit?: number;
+                siteId?: string;
+                to?: string;
+                userId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operación correcta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationPageDto"];
+                };
+            };
+            /** @description Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Error inesperado; el identificador de correlación sirve para buscarlo en los logs. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getAuditRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operación correcta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditRetentionDto"];
+                };
+            };
+            /** @description Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Error inesperado; el identificador de correlación sirve para buscarlo en los logs. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    updateAuditRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAuditRetentionRequest"];
+            };
+        };
+        responses: {
+            /** @description Operación correcta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditRetentionDto"];
+                };
+            };
+            /** @description Solicitud inválida: el detalle de cada campo viene en errors. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied). */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5177,6 +5582,60 @@ export interface operations {
             };
         };
     };
+    listSystemLog: {
+        parameters: {
+            query?: {
+                correlationId?: string;
+                cursor?: string;
+                from?: string;
+                level?: string;
+                limit?: number;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operación correcta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemPageDto"];
+                };
+            };
+            /** @description Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Error inesperado; el identificador de correlación sirve para buscarlo en los logs. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     getReservation: {
         parameters: {
             query?: never;
@@ -7425,6 +7884,267 @@ export interface operations {
             };
         };
     };
+    listSpaceCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operación correcta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpaceCategoryDto"][];
+                };
+            };
+            /** @description Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Error inesperado; el identificador de correlación sirve para buscarlo en los logs. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    createSpaceCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpaceCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Recurso creado. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpaceCategoryDto"];
+                };
+            };
+            /** @description Solicitud inválida: el detalle de cada campo viene en errors. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflicto con el estado actual; el código indica cuál. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Error inesperado; el identificador de correlación sirve para buscarlo en los logs. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    updateSpaceCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpaceCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Operación correcta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpaceCategoryDto"];
+                };
+            };
+            /** @description Solicitud inválida: el detalle de cada campo viene en errors. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description El recurso no existe o no es visible para el usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflicto con el estado actual; el código indica cuál. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Error inesperado; el identificador de correlación sirve para buscarlo en los logs. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    deleteSpaceCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operación correcta, sin contenido. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description El recurso no existe o no es visible para el usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflicto con el estado actual; el código indica cuál. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Error inesperado; el identificador de correlación sirve para buscarlo en los logs. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     getSpace: {
         parameters: {
             query?: never;
@@ -7565,7 +8285,9 @@ export interface operations {
     };
     deleteSpace: {
         parameters: {
-            query?: never;
+            query?: {
+                withContents?: boolean;
+            };
             header?: never;
             path: {
                 id: string;
@@ -7668,6 +8390,73 @@ export interface operations {
             };
             /** @description El recurso no existe o no es visible para el usuario. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Error inesperado; el identificador de correlación sirve para buscarlo en los logs. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getSpaceDeletionPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operación correcta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpaceDeletionPreviewDto"];
+                };
+            };
+            /** @description Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description El recurso no existe o no es visible para el usuario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflicto con el estado actual; el código indica cuál. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -239,7 +239,12 @@ public class SpacesApiTests
         Assert.Equal([0, 3, 4, 4, 3], list.Select(s => s.GetProperty("weight").GetInt32()));
     }
 
-    // --- Peso (D-49) ---
+    // --- Categoría y posición (D-50) ---
+
+    /// <summary>Categorías de la organización por nombre.</summary>
+    public static async Task<Dictionary<string, Guid>> CategoriesAsync(HttpClient client) =>
+        (await Json(await client.GetAsync("/api/v1/space-categories"))).EnumerateArray()
+        .ToDictionary(c => c.GetProperty("name").GetString()!, c => c.GetProperty("id").GetGuid());
 
     [Fact]
     public async Task Siblings_are_ordered_by_weight_and_then_by_name()
@@ -250,55 +255,101 @@ public class SpacesApiTests
         var root = await RootAsync(admin, site);
         var building = await SpaceAsync(admin, site, root, "building", "Torre");
         var floor2 = await SpaceAsync(admin, site, building, "floor", "Piso 2");
-        var terrace = await Json(await PostSpaceAsync(admin, site,
-            new { name = "Terraza", type = "common_area", parentId = building, isCommon = true, weight = 2 }));
+        var terrace = await SpaceAsync(admin, site, building, "common_area", "Terraza");
         var floor1 = await SpaceAsync(admin, site, building, "floor", "Piso 1");
+        var categories = await CategoriesAsync(admin);
+
+        var before = (await Json(await admin.GetAsync($"/api/v1/sites/{site}/spaces"))).EnumerateArray().ToList();
+        await admin.PutAsJsonAsync($"/api/v1/space-categories/{categories["Común"]}", new { name = "Común", weight = 2 });
+        var after = (await Json(await admin.GetAsync($"/api/v1/sites/{site}/spaces"))).EnumerateArray().ToList();
+
+        // Nivel (4) antes que Común (5); con Común en 2, la terraza pasa adelante sin modificar los espacios.
+        Assert.Equal([root, building, floor1, floor2, terrace], before.Select(s => s.GetProperty("id").GetGuid()));
+        Assert.Equal([root, building, terrace, floor1, floor2], after.Select(s => s.GetProperty("id").GetGuid()));
+        Assert.Equal(2, after.Single(s => s.GetProperty("id").GetGuid() == terrace).GetProperty("weight").GetInt32());
+    }
+
+    [Fact]
+    public async Task The_position_orders_inside_the_category()
+    {
+        using var factory = new NexgateFactory();
+        using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
+        var site = await SiteAsync(admin);
+        var root = await RootAsync(admin, site);
+        var carPark = await SpaceAsync(admin, site, root, "car_park", "Estacionamiento");
+        var roof = await SpaceAsync(admin, site, carPark, "floor", "Azotea");
+        var second = await Json(await PostSpaceAsync(admin, site,
+            new { name = "Segundo subsuelo", type = "floor", parentId = carPark, position = 2 }));
+        var first = await Json(await PostSpaceAsync(admin, site,
+            new { name = "Primer subsuelo", type = "floor", parentId = carPark, position = 1 }));
+        var parking = await SpaceAsync(admin, site, first.GetProperty("id").GetGuid(), "parking", "Cochera 1");
 
         var list = (await Json(await admin.GetAsync($"/api/v1/sites/{site}/spaces"))).EnumerateArray().ToList();
 
-        Assert.Equal(2, terrace.GetProperty("weight").GetInt32());
-        Assert.Equal([root, building, terrace.GetProperty("id").GetGuid(), floor1, floor2], list.Select(s => s.GetProperty("id").GetGuid()));
+        Assert.Equal([root, carPark, first.GetProperty("id").GetGuid(), parking, second.GetProperty("id").GetGuid(), roof],
+            list.Select(s => s.GetProperty("id").GetGuid()));
+        Assert.Equal(1, first.GetProperty("position").GetInt32());
+        Assert.Equal("car_park", list[1].GetProperty("type").GetString());
     }
 
     [Fact]
-    public async Task The_weight_is_kept_on_update_without_a_weight()
+    public async Task The_category_is_the_default_of_the_type_explicit_or_kept_and_the_position_is_replaced()
     {
         using var factory = new NexgateFactory();
         using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
         var site = await SiteAsync(admin);
         var root = await RootAsync(admin, site);
-        var space = await SpaceAsync(admin, site, root, "building", "Torre");
+        var categories = await CategoriesAsync(admin);
 
-        var weighted = await admin.PutAsJsonAsync($"/api/v1/spaces/{space}", new { name = "Torre", type = "building", weight = 7 });
-        var retyped = await admin.PutAsJsonAsync($"/api/v1/spaces/{space}", new { name = "Torre", type = "zone" });
+        var floor = await Json(await PostSpaceAsync(admin, site, new { name = "Piso", type = "floor", parentId = root }));
+        var explicitOne = await Json(await PostSpaceAsync(admin, site,
+            new { name = "Torre", type = "building", parentId = root, categoryId = categories["Acceso"], position = 2 }));
+        var id = explicitOne.GetProperty("id").GetGuid();
+        var retyped = await Json(await admin.PutAsJsonAsync($"/api/v1/spaces/{id}", new { name = "Torre", type = "unit" }));
 
-        Assert.Equal(7, (await Json(weighted)).GetProperty("weight").GetInt32());
-        Assert.Equal(7, (await Json(retyped)).GetProperty("weight").GetInt32());
+        Assert.Equal((categories["Nivel"], 4), (floor.GetProperty("categoryId").GetGuid(), floor.GetProperty("weight").GetInt32()));
+        Assert.Equal(JsonValueKind.Null, floor.GetProperty("position").ValueKind);
+        Assert.Equal((categories["Acceso"], 1, 2), (explicitOne.GetProperty("categoryId").GetGuid(),
+            explicitOne.GetProperty("weight").GetInt32(), explicitOne.GetProperty("position").GetInt32()));
+        Assert.Equal(categories["Acceso"], retyped.GetProperty("categoryId").GetGuid());
+        Assert.Equal(JsonValueKind.Null, retyped.GetProperty("position").ValueKind);
     }
 
     [Fact]
-    public async Task A_weight_out_of_range_is_rejected()
+    public async Task An_invalid_category_or_position_is_rejected()
     {
         using var factory = new NexgateFactory();
+        using var other = factory.CreateClientFor(await factory.CreateOrganizationAsync());
+        await SiteAsync(other, "Ajeno");
+        var foreignCategory = (await CategoriesAsync(other))["Sector"];
         using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
         var site = await SiteAsync(admin);
         var root = await RootAsync(admin, site);
         var space = await SpaceAsync(admin, site, root, "building", "Torre");
+        var sector = (await CategoriesAsync(admin))["Sector"];
 
-        var responses = new[]
+        var foreign = await PostSpaceAsync(admin, site, new { name = "Piso", type = "floor", parentId = root, categoryId = foreignCategory });
+        var missing = await PostSpaceAsync(admin, site, new { name = "Piso", type = "floor", parentId = root, categoryId = Guid.NewGuid() });
+        var positions = new[]
         {
-            await PostSpaceAsync(admin, site, new { name = "Piso", type = "floor", parentId = root, weight = 0 }),
-            await PostSpaceAsync(admin, site, new { name = "Piso", type = "floor", parentId = root, weight = 100 }),
-            await admin.PutAsJsonAsync($"/api/v1/spaces/{space}", new { name = "Torre", type = "building", weight = 0 }),
-            await admin.PutAsJsonAsync($"/api/v1/spaces/{root}", new { name = "Edificio", type = "site", weight = 1 })
+            await PostSpaceAsync(admin, site, new { name = "Piso", type = "floor", parentId = root, position = 0 }),
+            await admin.PutAsJsonAsync($"/api/v1/spaces/{space}", new { name = "Torre", type = "building", position = 100 })
         };
+        var rootCategory = await admin.PutAsJsonAsync($"/api/v1/spaces/{root}", new { name = "Edificio", type = "site", categoryId = sector });
+        var rootPosition = await admin.PutAsJsonAsync($"/api/v1/spaces/{root}", new { name = "Edificio", type = "site", position = 1 });
 
-        foreach (var response in responses)
+        Assert.Equal(HttpStatusCode.BadRequest, foreign.StatusCode);
+        var foreignErrors = (await Json(foreign)).GetProperty("errors");
+        Assert.Equal((await Json(missing)).GetProperty("errors").ToString(), foreignErrors.ToString());
+        Assert.True(foreignErrors.TryGetProperty("CategoryId", out _));
+        foreach (var response in positions.Append(rootPosition))
         {
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-            Assert.True((await Json(response)).GetProperty("errors").TryGetProperty("Weight", out _));
+            Assert.True((await Json(response)).GetProperty("errors").TryGetProperty("Position", out _));
         }
 
+        Assert.Equal(HttpStatusCode.BadRequest, rootCategory.StatusCode);
+        Assert.True((await Json(rootCategory)).GetProperty("errors").TryGetProperty("CategoryId", out _));
         var list = (await Json(await admin.GetAsync($"/api/v1/sites/{site}/spaces"))).EnumerateArray().ToList();
         Assert.Equal([0, 3], list.Select(s => s.GetProperty("weight").GetInt32()));
     }

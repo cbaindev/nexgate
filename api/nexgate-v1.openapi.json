@@ -434,6 +434,258 @@
         ]
       }
     },
+    "/api/v1/audit/operations": {
+      "get": {
+        "tags": [
+          "Audit"
+        ],
+        "summary": "Listar el registro de operaciones",
+        "description": "De la más reciente a la más antigua, con filtros opcionales por usuario, propiedad, tipo de elemento, acción y rango [from, to). Con audit.read de organización se ven las de todos; si no, solo las del llamador (ownOnly). Páginas de hasta 200 (50 por defecto); nextCursor pide la siguiente.",
+        "operationId": "listOperations",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "siteId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "entityType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperado; el identificador de correlación sirve para buscarlo en los logs.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/audit/retention": {
+      "get": {
+        "tags": [
+          "Audit"
+        ],
+        "summary": "Ver la retención del registro de operaciones",
+        "description": "Días que se conserva el registro de operaciones de la organización (365 por defecto).",
+        "operationId": "getAuditRetention",
+        "responses": {
+          "200": {
+            "description": "Operación correcta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditRetentionDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperado; el identificador de correlación sirve para buscarlo en los logs.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Audit"
+        ],
+        "summary": "Cambiar la retención del registro de operaciones",
+        "description": "Entre 30 y 3650 días. Lo vencido se borra en la purga diaria.",
+        "operationId": "updateAuditRetention",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAuditRetentionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditRetentionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Solicitud inválida: el detalle de cada campo viene en errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperado; el identificador de correlación sirve para buscarlo en los logs.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/auth/logout": {
       "post": {
         "tags": [
@@ -3950,6 +4202,110 @@
         ]
       }
     },
+    "/api/v1/platform/system-log": {
+      "get": {
+        "tags": [
+          "Platform"
+        ],
+        "summary": "Listar el log de sistema",
+        "description": "Advertencias y errores de la API y de los procesos de fondo, del más reciente al más antiguo, con filtros por nivel, rango [from, to) y código de referencia (correlationId). Solo para el operador de plataforma.",
+        "operationId": "listSystemLog",
+        "parameters": [
+          {
+            "name": "level",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "correlationId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemPageDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperado; el identificador de correlación sirve para buscarlo en los logs.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/reservations/{id}": {
       "get": {
         "tags": [
@@ -5325,7 +5681,7 @@
           "AccessPoints"
         ],
         "summary": "Listar los puntos de acceso de una propiedad",
-        "description": "Ordenados por nombre. Con alcance de espacio, solo los que dan acceso a ese espacio o a sus descendientes.",
+        "description": "Ordenados por el peso de su categoría, la posición y el nombre. Con alcance de espacio, solo los que dan acceso a ese espacio o a sus descendientes.",
         "operationId": "listAccessPoints",
         "parameters": [
           {
@@ -6653,7 +7009,7 @@
           "Spaces"
         ],
         "summary": "Listar los espacios de una propiedad",
-        "description": "En orden de árbol: cada espacio después de su padre y los hermanos por nombre. Con alcance de espacio, solo ese espacio y sus descendientes.",
+        "description": "En orden de árbol: cada espacio después de su padre y los hermanos por el peso de su categoría, la posición y el nombre. Con alcance de espacio, solo ese espacio y sus descendientes.",
         "operationId": "listSpaces",
         "parameters": [
           {
@@ -7021,6 +7377,338 @@
         ]
       }
     },
+    "/api/v1/space-categories": {
+      "get": {
+        "tags": [
+          "SpaceCategories"
+        ],
+        "summary": "Listar las categorías del árbol",
+        "description": "Ordenadas por peso y nombre, con la cantidad de espacios y puertas que usan cada una. La primera lectura de una organización crea las categorías por omisión.",
+        "operationId": "listSpaceCategories",
+        "responses": {
+          "200": {
+            "description": "Operación correcta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SpaceCategoryDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperado; el identificador de correlación sirve para buscarlo en los logs.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "SpaceCategories"
+        ],
+        "summary": "Crear una categoría del árbol",
+        "description": "Requiere gestionar espacios en toda la organización.",
+        "operationId": "createSpaceCategory",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceCategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Recurso creado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceCategoryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Solicitud inválida: el detalle de cada campo viene en errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual; el código indica cuál.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperado; el identificador de correlación sirve para buscarlo en los logs.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/space-categories/{id}": {
+      "put": {
+        "tags": [
+          "SpaceCategories"
+        ],
+        "summary": "Modificar una categoría del árbol",
+        "description": "Cambia nombre y peso, también de las categorías por omisión. Requiere gestionar espacios en toda la organización.",
+        "operationId": "updateSpaceCategory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceCategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceCategoryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Solicitud inválida: el detalle de cada campo viene en errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe o no es visible para el usuario.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual; el código indica cuál.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperado; el identificador de correlación sirve para buscarlo en los logs.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "SpaceCategories"
+        ],
+        "summary": "Eliminar una categoría del árbol",
+        "description": "Solo una categoría propia que no usa ningún espacio ni puerta. Requiere gestionar espacios en toda la organización.",
+        "operationId": "deleteSpaceCategory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Operación correcta, sin contenido."
+          },
+          "401": {
+            "description": "Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe o no es visible para el usuario.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual; el código indica cuál.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperado; el identificador de correlación sirve para buscarlo en los logs.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/spaces/{id}": {
       "get": {
         "tags": [
@@ -7209,7 +7897,7 @@
           "Spaces"
         ],
         "summary": "Eliminar un espacio",
-        "description": "Solo sin espacios hijos, puntos de acceso relacionados ni roles o invitaciones pendientes que lo tengan como alcance. La raíz se elimina solo con su propiedad (409 space_root_managed).",
+        "description": "Sin withContents, solo sin espacios hijos, puntos de acceso relacionados, otorgamientos ni roles o invitaciones pendientes que lo tengan como alcance (409 space_has_dependents). Con withContents=true borra en una transacción el espacio, sus descendientes, las puertas que dan a ellos y lo que otros módulos tienen de ellos (D-52); exige el rol administrador con alcance de la organización o de la propiedad (403). Los dispositivos se desasignan y los eventos se conservan. La raíz se elimina solo con su propiedad (409 space_root_managed).",
         "operationId": "deleteSpace",
         "parameters": [
           {
@@ -7219,6 +7907,13 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "withContents",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -7339,6 +8034,94 @@
           },
           "404": {
             "description": "El recurso no existe o no es visible para el usuario.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperado; el identificador de correlación sirve para buscarlo en los logs.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/spaces/{id}/deletion-preview": {
+      "get": {
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Vista previa del borrado con contenido",
+        "description": "Cuántos espacios, puntos de acceso, otorgamientos, autorizaciones, ocupaciones (afectadas y que dejan de existir), reservas, asignaciones de rol, invitaciones pendientes y dispositivos afectaría borrar el espacio con su contenido, sin datos personales y sin cambiar nada (D-52). Mismas condiciones que el borrado con contenido.",
+        "operationId": "getSpaceDeletionPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceDeletionPreviewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token de acceso, es inválido o venció (authentication_required), o las credenciales no son válidas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin organización activa (organization_context_required) o sin permiso para la operación (permission_denied).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe o no es visible para el usuario.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual; el código indica cuál.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8166,7 +8949,10 @@
           "type",
           "toSpaceId",
           "fromSpaceId",
-          "failMode"
+          "failMode",
+          "weight",
+          "categoryId",
+          "position"
         ],
         "type": "object",
         "properties": {
@@ -8200,8 +8986,18 @@
           },
           "weight": {
             "type": "integer",
-            "format": "int32",
-            "default": 1
+            "format": "int32"
+          },
+          "categoryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -8212,7 +9008,8 @@
           "toSpaceId",
           "fromSpaceId",
           "failMode",
-          "weight"
+          "categoryId",
+          "position"
         ],
         "type": "object",
         "properties": {
@@ -8261,7 +9058,14 @@
               "string"
             ]
           },
-          "weight": {
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "position": {
             "type": [
               "null",
               "integer"
@@ -8475,6 +9279,83 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "AuditChangeDto": {
+        "required": [
+          "entityType",
+          "entityId",
+          "kind",
+          "entityName",
+          "fields"
+        ],
+        "type": "object",
+        "properties": {
+          "entityType": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "entityName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditFieldDto"
+            }
+          }
+        }
+      },
+      "AuditFieldDto": {
+        "required": [
+          "name",
+          "before",
+          "after",
+          "personal"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "after": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "personal": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AuditRetentionDto": {
+        "required": [
+          "operationDays"
+        ],
+        "type": "object",
+        "properties": {
+          "operationDays": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -8884,7 +9765,8 @@
           "type",
           "parentId",
           "isCommon",
-          "weight"
+          "categoryId",
+          "position"
         ],
         "type": "object",
         "properties": {
@@ -8903,6 +9785,7 @@
               "floor",
               "unit",
               "common_area",
+              "car_park",
               "parking",
               "lot",
               "zone"
@@ -8925,7 +9808,14 @@
               "boolean"
             ]
           },
-          "weight": {
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "position": {
             "type": [
               "null",
               "integer"
@@ -9787,6 +10677,105 @@
           }
         }
       },
+      "OperationEntryDto": {
+        "required": [
+          "id",
+          "at",
+          "userId",
+          "siteId",
+          "entityType",
+          "entityId",
+          "entityName",
+          "action",
+          "result",
+          "correlationId",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "siteId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "entityType": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "entityName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "action": {
+            "type": "string"
+          },
+          "result": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "correlationId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditChangeDto"
+            }
+          }
+        }
+      },
+      "OperationPageDto": {
+        "required": [
+          "items",
+          "nextCursor",
+          "ownOnly"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperationEntryDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownOnly": {
+            "type": "boolean"
+          }
+        }
+      },
       "OrganizationDto": {
         "required": [
           "id",
@@ -10623,6 +11612,120 @@
           }
         }
       },
+      "SpaceCategoryDto": {
+        "required": [
+          "id",
+          "name",
+          "weight",
+          "defaultKey",
+          "usageCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "weight": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "defaultKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "usageCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SpaceCategoryRequest": {
+        "required": [
+          "name",
+          "weight"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "weight": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "SpaceDeletionPreviewDto": {
+        "required": [
+          "spaces",
+          "accessPoints",
+          "grants",
+          "authorizations",
+          "affectedOccupancies",
+          "removedOccupancies",
+          "reservations",
+          "roleAssignments",
+          "invitations",
+          "devices"
+        ],
+        "type": "object",
+        "properties": {
+          "spaces": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "accessPoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "grants": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "authorizations": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "affectedOccupancies": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "removedOccupancies": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reservations": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "roleAssignments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "invitations": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "devices": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "SpaceDto": {
         "required": [
           "id",
@@ -10712,6 +11815,20 @@
             "type": "integer",
             "format": "int32",
             "default": 0
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "position": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -10877,6 +11994,82 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "SystemEntryDto": {
+        "required": [
+          "id",
+          "at",
+          "level",
+          "process",
+          "category",
+          "message",
+          "exception",
+          "correlationId",
+          "organizationId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "level": {
+            "type": "string"
+          },
+          "process": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "exception": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "correlationId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "organizationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "SystemPageDto": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SystemEntryDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -11101,6 +12294,21 @@
           }
         }
       },
+      "UpdateAuditRetentionRequest": {
+        "required": [
+          "operationDays"
+        ],
+        "type": "object",
+        "properties": {
+          "operationDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "UpdateCredentialRequest": {
         "required": [
           "validFrom",
@@ -11163,7 +12371,8 @@
           "name",
           "type",
           "isCommon",
-          "weight"
+          "categoryId",
+          "position"
         ],
         "type": "object",
         "properties": {
@@ -11182,6 +12391,7 @@
               "floor",
               "unit",
               "common_area",
+              "car_park",
               "parking",
               "lot",
               "zone"
@@ -11197,7 +12407,14 @@
               "boolean"
             ]
           },
-          "weight": {
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "position": {
             "type": [
               "null",
               "integer"

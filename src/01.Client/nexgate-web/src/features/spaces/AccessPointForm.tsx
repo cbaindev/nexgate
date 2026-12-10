@@ -13,7 +13,7 @@ import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/compon
 import { cn } from '@/lib/utils'
 import { useSession } from '@/session/session'
 import { type AccessPoint, type AccessPointType, accessPointTypes, canManageSpace, type FailMode, failModes, type SpaceTree } from './model'
-import { useWeight, WeightField, type WeightState } from './WeightField'
+import { CategoryField, type CategoryState, useCategory } from './CategoryField'
 
 /** Alta de una puerta que da acceso al espacio donde se agrega (D-48), o edición de una existente. */
 export type AccessPointEditing = { mode: 'create'; toSpaceId: string; type: AccessPointType } | { mode: 'edit'; point: AccessPoint }
@@ -43,7 +43,7 @@ export function AccessPointForm({
   tree,
   editing,
   typeField,
-  weight: sharedWeight,
+  category: sharedCategory,
   onDone,
 }: {
   site: Site
@@ -51,8 +51,8 @@ export function AccessPointForm({
   editing: AccessPointEditing
   /** En el alta desde un espacio, el selector único de tipos de espacio y de puerta reemplaza al de puerta (D-48). */
   typeField?: ReactNode
-  /** Con el selector único, el peso lo guarda quien lo muestra, para no perderlo al pasar de espacio a puerta (D-49). */
-  weight?: WeightState
+  /** Con el selector único, la categoría la guarda quien lo muestra, para no perderla al pasar de espacio a puerta (D-50). */
+  category?: CategoryState
   onDone: (saved: AccessPoint | null) => void
 }) {
   const { t } = useTranslation()
@@ -69,15 +69,15 @@ export function AccessPointForm({
   const fixedTarget = editing.mode === 'create' ? tree.byId.get(editing.toSpaceId) : undefined
   // Con el selector único, el tipo lo decide quien lo muestra.
   const effectiveType = typeField && editing.mode === 'create' ? editing.type : type
-  const ownWeight = useWeight(effectiveType, existing?.weight)
-  const weight = sharedWeight ?? ownWeight
+  const ownCategory = useCategory(effectiveType, existing ?? undefined)
+  const category = sharedCategory ?? ownCategory
   const [fromSpaceId, setFromSpaceId] = useState(existing?.fromSpaceId ?? '')
   const [failMode, setFailMode] = useState<FailMode | ''>((existing?.failMode as FailMode | undefined) ?? '')
   const [missing, setMissing] = useState<Record<string, boolean>>({})
 
   const save = useMutation({
     mutationFn: async () => {
-      const body = { name: name.trim(), type: effectiveType, toSpaceId, fromSpaceId: fromSpaceId || null, failMode: failMode as FailMode, weight: weight.weight }
+      const body = { name: name.trim(), type: effectiveType, toSpaceId, fromSpaceId: fromSpaceId || null, failMode: failMode as FailMode, ...category.body }
       return existing
         ? unwrap(await api.PUT('/api/v1/access-points/{id}', { params: { path: { id: existing.id } }, body }))
         : unwrap(await api.POST('/api/v1/sites/{siteId}/access-points', { params: { path: { siteId: site.id } }, body }))
@@ -93,8 +93,10 @@ export function AccessPointForm({
   const toError = missing.to ? t('spaces.points.toRequired') : error?.fieldError('toSpaceId')
   const fromError = error?.fieldError('fromSpaceId')
   const failModeError = missing.failMode ? t('spaces.points.failModeRequired') : error?.fieldError('failMode')
-  const weightError = error?.fieldError('weight')
-  const general = save.error && !nameError && !toError && !fromError && !failModeError && !weightError ? describeError(save.error, t) : null
+  const categoryError = error?.fieldError('categoryId')
+  const positionError = error?.fieldError('position')
+  const general =
+    save.error && !nameError && !toError && !fromError && !failModeError && !categoryError && !positionError ? describeError(save.error, t) : null
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -139,11 +141,14 @@ export function AccessPointForm({
             </Select>
           </div>
         )}
-        <WeightField id="point-weight" state={weight} error={weightError} />
+        <CategoryField id="point" state={category} categoryError={categoryError} positionError={positionError} />
         {fixedTarget ? (
-          <p className="text-sm">
-            <span className="text-muted-foreground">{t('spaces.points.to')}:</span> <span className="font-medium">{tree.path(fixedTarget.id)}</span>
-          </p>
+          <div className="space-y-1">
+            <p className="text-sm">
+              <span className="text-muted-foreground">{t('spaces.points.to')}:</span> <span className="font-medium">{tree.path(fixedTarget.id)}</span>
+            </p>
+            <p className="text-sm text-muted-foreground">{t('spaces.points.protects', { space: fixedTarget.name })}</p>
+          </div>
         ) : (
         <div className="space-y-2">
           <Label htmlFor="point-to">{t('spaces.points.to')}</Label>

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\03.Service\Nexgate.Service.Audit.Contracts\Nexgate.Service.Audit.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

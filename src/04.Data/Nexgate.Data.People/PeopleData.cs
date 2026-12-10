@@ -1,3 +1,4 @@
+using Nexgate.Common.BuildingBlocks.Audit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Nexgate.Common.BuildingBlocks.Persistence;
@@ -28,6 +29,8 @@ public sealed class PeopleDbContext(DbContextOptions<PeopleDbContext> options, I
         modelBuilder.Entity<Person>(person =>
         {
             person.ToTable("person");
+            // La ficha va cifrada: los nombres de los campos cambiados los anota PersonRegistry en el diario.
+            person.IsNotAudited();
             person.HasKey(p => p.Id);
             person.Property(p => p.Id).HasColumnName("id").ValueGeneratedNever();
             person.Property(p => p.KeyHash).HasColumnName("key_hash").IsRequired();
@@ -59,6 +62,7 @@ public sealed class PeopleDbContext(DbContextOptions<PeopleDbContext> options, I
         modelBuilder.Entity<PersonAudit>(audit =>
         {
             audit.ToTable("audit");
+            audit.IsNotAudited();
             audit.HasKey(a => a.Id);
             audit.Property(a => a.Id).HasColumnName("id").ValueGeneratedNever();
             audit.Property(a => a.PersonId).HasColumnName("person_id");

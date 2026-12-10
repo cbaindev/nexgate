@@ -5,7 +5,7 @@ import { Label, Select } from '@/components/ui/form'
 import { type AccessPoint, type AccessPointType, accessPointTypes, childSpaceTypes, type Space, type SpaceTree, type SpaceType } from './model'
 import { AccessPointForm } from './AccessPointForm'
 import { SpaceForm, suggestedChildType } from './SpaceForm'
-import { useWeight } from './WeightField'
+import { useCategory } from './CategoryField'
 
 /** Lo agregado dentro de un espacio: un espacio hijo o una puerta que da acceso a él. */
 export type AddedInside = { kind: 'space'; space: Space } | { kind: 'point'; point: AccessPoint }
@@ -31,8 +31,8 @@ export function AddInsideForm({
   const { t } = useTranslation()
   const [choice, setChoice] = useState<Choice>(`space:${suggestedChildType(parent.type)}`)
   const [group, value] = choice.split(':') as ['space' | 'point', string]
-  // El peso sigue al tipo elegido, de espacio o de puerta, hasta que el usuario lo edite (D-49).
-  const weight = useWeight(value)
+  // La categoría sigue al tipo elegido, de espacio o de puerta, hasta que el usuario elija otra (D-50).
+  const category = useCategory(value)
 
   const typeField = (
     <div className="space-y-2">
@@ -64,7 +64,7 @@ export function AddInsideForm({
       editing={{ mode: 'child', parent }}
       initialType={value as SpaceType}
       typeField={typeField}
-      weight={weight}
+      category={category}
       onDone={(saved) => onDone(saved ? { kind: 'space', space: saved } : null)}
     />
   ) : (
@@ -74,7 +74,7 @@ export function AddInsideForm({
       tree={tree}
       editing={{ mode: 'create', toSpaceId: parent.id, type: value as AccessPointType }}
       typeField={typeField}
-      weight={weight}
+      category={category}
       onDone={(saved) => onDone(saved ? { kind: 'point', point: saved } : null)}
     />
   )

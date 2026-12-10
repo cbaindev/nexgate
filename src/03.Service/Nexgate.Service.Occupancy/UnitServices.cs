@@ -297,3 +297,78 @@ internal sealed class OccupiedSpaceUsage(IUnitStore units, IReservationStore res
     public async Task<bool> IsUsedAsync(Guid spaceId, CancellationToken cancellationToken) =>
         await units.SpaceIsOccupiedAsync(spaceId, cancellationToken) || await reservations.SpaceHasReservationsAsync(spaceId, cancellationToken);
 }
+
+/// <summary>
+/// Borrado de espacios con contenido (D-52): quita los espacios borrados de las ocupaciones, elimina las que quedan sin
+/// espacios (D-47) y las reservas de esos espacios o de esas ocupaciones, y avisa a los listeners para que quiten el
+/// acceso que daban. Todo corre en la transacción compartida del borrado.
+/// </summary>
+internal sealed class OccupancySpaceDeletion(
+    IUnitStore units,
+    IReservationStore reservations,
+    IEnumerable<IGroupAccessListener> groupListeners,
+    IEnumerable<IReservationAccessListener> reservationListeners) : ISpaceDeletionParticipant
+{
+    public async Task<IReadOnlyDictionary<string, int>> CountAsync(SpaceDeletionSet set, CancellationToken cancellationToken)
+    {
+        var (affected, removed) = await UnitsAsync(set, cancellationToken);
+        var reserved = await reservations.OfSpacesOrUnitsAsync(set.SpaceIds, removed.Select(u => u.Id).ToList(), cancellationToken);
+        return new Dictionary<string, int>
+        {
+            [SpaceDeletionCounts.AffectedOccupancies] = affected.Count,
+            [SpaceDeletionCounts.RemovedOccupancies] = removed.Count,
+            [SpaceDeletionCounts.Reservations] = reserved.Count
+        };
+    }
+
+    public async Task DeleteAsync(SpaceDeletionSet set, CancellationToken cancellationToken)
+    {
+        var (affected, removed) = await UnitsAsync(set, cancellationToken);
+        var reserved = await reservations.OfSpacesOrUnitsAsync(set.SpaceIds, removed.Select(u => u.Id).ToList(), cancellationToken);
+        foreach (var reservation in reserved)
+        {
+            reservations.Remove(reservation);
+        }
+
+        await reservations.SaveChangesAsync(cancellationToken);
+        foreach (var reservation in reserved)
+        {
+            foreach (var listener in reservationListeners)
+            {
+                await listener.ReservationAccessChangedAsync(reservation.SiteId, reservation.Id, reservation.SpaceId, [],
+                    reservation.StartsAt, reservation.EndsAt, cancellationToken);
+            }
+        }
+
+        foreach (var unit in affected)
+        {
+            unit.RemoveSpaces(set.SpaceIds);
+        }
+
+        foreach (var unit in removed)
+        {
+            units.Remove(unit);
+        }
+
+        await units.SaveChangesAsync(cancellationToken);
+        foreach (var unit in affected.Concat(removed))
+        {
+            var access = removed.Contains(unit)
+                ? []
+                : unit.Access().Select(a => new GroupAccess(a.SubjectId, a.SpaceId, a.ValidFrom, a.ValidUntil)).ToList();
+            foreach (var listener in groupListeners)
+            {
+                await listener.GroupAccessChangedAsync(unit.SiteId, unit.Id, access, cancellationToken);
+            }
+        }
+    }
+
+    /// <summary>Las ocupaciones que conservan algún espacio y las que se quedan sin ninguno.</summary>
+    private async Task<(List<Unit> Affected, List<Unit> Removed)> UnitsAsync(SpaceDeletionSet set, CancellationToken cancellationToken)
+    {
+        var occupying = await units.OccupyingAnyAsync(set.SpaceIds, cancellationToken);
+        var deleted = set.SpaceIds.ToHashSet();
+        var removed = occupying.Where(u => u.Occupancies.All(o => deleted.Contains(o.SpaceId))).ToList();
+        return (occupying.Except(removed).ToList(), removed);
+    }
+}

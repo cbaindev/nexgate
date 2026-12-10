@@ -81,6 +81,9 @@ public sealed record ScheduleWindow(int Days, int From, int To)
 
     public static string FormatTime(int minutes) => $"{minutes / 60:00}:{minutes % 60:00}";
 
+    /// <summary>Texto legible de la franja (lo usa el registro de operaciones, D-53): "monday, tuesday 08:00-17:00".</summary>
+    public override string ToString() => $"{string.Join(", ", DayNameList())} {FormatTime(From)}-{FormatTime(To)}";
+
     private static int ParseTime(string? value)
     {
         var parts = value?.Split(':');

@@ -10,10 +10,10 @@ import { FieldError, FieldHint, Input, Label, Select } from '@/components/ui/for
 import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useSession } from '@/session/session'
 import { childSpaceTypes, type Space, spacesKey, type SpaceTree, type SpaceType } from './model'
-import { useWeight, WeightField, type WeightState } from './WeightField'
+import { CategoryField, type CategoryState, useCategory } from './CategoryField'
 
 /** Tipo sugerido para un hijo según el padre (edificio → piso → unidad); se puede cambiar en el formulario. */
-const childTypeByParent: Record<string, SpaceType> = { site: 'building', building: 'floor', floor: 'unit', parking: 'zone', lot: 'zone' }
+const childTypeByParent: Record<string, SpaceType> = { site: 'building', building: 'floor', floor: 'unit', car_park: 'floor', parking: 'zone', lot: 'zone' }
 
 export function suggestedChildType(parentType: string): SpaceType {
   return childTypeByParent[parentType] ?? 'zone'
@@ -32,7 +32,7 @@ export function SpaceForm({
   editing,
   initialType,
   typeField,
-  weight: sharedWeight,
+  category: sharedCategory,
   onDone,
 }: {
   site: Site
@@ -42,8 +42,8 @@ export function SpaceForm({
   initialType?: SpaceType
   /** En el alta, el selector único de tipos de espacio y de puerta reemplaza al de espacio (D-48). */
   typeField?: ReactNode
-  /** Con el selector único, el peso lo guarda quien lo muestra, para no perderlo al pasar de espacio a puerta (D-49). */
-  weight?: WeightState
+  /** Con el selector único, la categoría la guarda quien lo muestra, para no perderla al pasar de espacio a puerta (D-50). */
+  category?: CategoryState
   onDone: (saved: Space | null) => void
 }) {
   const { t } = useTranslation()
@@ -58,15 +58,15 @@ export function SpaceForm({
   )
   // Con el selector único, el tipo lo decide quien lo muestra.
   const effectiveType = typeField && initialType ? initialType : type
-  const ownWeight = useWeight(effectiveType, existing?.weight)
-  const weight = sharedWeight ?? ownWeight
+  const ownCategory = useCategory(effectiveType, existing ?? undefined)
+  const category = sharedCategory ?? ownCategory
   const [isCommon, setIsCommon] = useState(existing?.isCommon ?? false)
   const [nameRequired, setNameRequired] = useState(false)
 
   const save = useMutation({
     mutationFn: async () =>
       existing
-        ? unwrap(await api.PUT('/api/v1/spaces/{id}', { params: { path: { id: existing.id } }, body: { name: name.trim(), type: effectiveType, isCommon, weight: isRoot ? null : weight.weight } }))
+        ? unwrap(await api.PUT('/api/v1/spaces/{id}', { params: { path: { id: existing.id } }, body: { name: name.trim(), type: effectiveType, isCommon, ...(isRoot ? { categoryId: null, position: null } : category.body) } }))
         : unwrap(
             await api.POST('/api/v1/sites/{siteId}/spaces', {
               params: { path: { siteId: site.id } },
@@ -75,7 +75,7 @@ export function SpaceForm({
                 type: effectiveType,
                 isCommon,
                 parentId: editing.mode === 'child' ? editing.parent.id : null,
-                weight: weight.weight,
+                ...category.body,
               },
             }),
           ),
@@ -88,8 +88,9 @@ export function SpaceForm({
   const error = save.error instanceof ApiError ? save.error : null
   const nameError = nameRequired ? t('spaces.nameRequired') : error?.fieldError('name')
   const typeError = error?.fieldError('type')
-  const weightError = error?.fieldError('weight')
-  const general = save.error && !nameError && !typeError && !weightError ? describeError(save.error, t) : null
+  const categoryError = error?.fieldError('categoryId')
+  const positionError = error?.fieldError('position')
+  const general = save.error && !nameError && !typeError && !categoryError && !positionError ? describeError(save.error, t) : null
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -149,7 +150,7 @@ export function SpaceForm({
           <FieldError id="space-type-error" message={typeError} />
         </div>
         )}
-        {!isRoot && <WeightField id="space-weight" state={weight} error={weightError} />}
+        {!isRoot && <CategoryField id="space" state={category} categoryError={categoryError} positionError={positionError} />}
         <div className="flex items-start gap-3 rounded-lg border p-3">
           <input
             id="space-common"

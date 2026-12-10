@@ -1,3 +1,5 @@
+using Nexgate.Common.BuildingBlocks.Correlation;
+using Nexgate.Service.Audit.Contracts;
 using System.Security.Cryptography;
 using System.Text;
 using Nexgate.Data.Identity;
@@ -27,6 +29,7 @@ internal sealed class AuthenticationService(
     ISessionStore sessions,
     IAccessTokenIssuer tokens,
     IdentityLifetimes lifetimes,
+    IOperationLog operations,
     TimeProvider clock) : IAuthenticationService
 {
     public async Task<IdentityResult<TokenPair>> SignInAsync(string? email, string? password, Guid? organizationId,
@@ -46,6 +49,7 @@ internal sealed class AuthenticationService(
         var check = passwords.Verify(login.PasswordHash, password);
         if (check == PasswordCheck.Failed || login.Status != AccountStatus.Active)
         {
+            await RecordSessionAsync(login.UserId, null, AuditActions.SignInFailed, null, 401, cancellationToken);
             return IdentityResult<TokenPair>.Fail(IdentityErrorKind.InvalidCredentials);
         }
 
@@ -76,6 +80,7 @@ internal sealed class AuthenticationService(
         await sessions.CreateAsync(session, RefreshToken.Create(session.Id, login.UserId, hash, now), cancellationToken);
 
         var access = tokens.Issue(login.UserId, active, session.Id);
+        await RecordSessionAsync(login.UserId, active, AuditActions.SignIn, session.Id, 200, cancellationToken, memberships);
         return IdentityResult<TokenPair>.Ok(new TokenPair(access.Value, access.ExpiresAt, refresh, active, session.ExpiresAt));
     }
 
@@ -124,6 +129,12 @@ internal sealed class AuthenticationService(
         }
 
         var access = tokens.Issue(current.UserId, active, current.SessionId);
+        if (organizationId is not null && active != current.ActiveOrganizationId)
+        {
+            await RecordSessionAsync(current.UserId, active, AuditActions.SwitchOrganization, current.SessionId, 200, cancellationToken,
+                memberships);
+        }
+
         return IdentityResult<TokenPair>.Ok(new TokenPair(access.Value, access.ExpiresAt, refresh, active, current.SessionExpiresAt));
     }
 
@@ -138,6 +149,25 @@ internal sealed class AuthenticationService(
         if (await lookups.FindRefreshTokenAsync(OpaqueTokens.Hash(refreshToken), cancellationToken) is { } current)
         {
             await sessions.RevokeAsync(current.UserId, current.SessionId, clock.GetUtcNow(), cancellationToken);
+            await RecordSessionAsync(current.UserId, current.ActiveOrganizationId, AuditActions.SignOut, current.SessionId, 204,
+                cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Registro de operaciones (D-53): en la organización de la sesión o, sin una elegida, en cada organización del usuario.
+    /// Nunca guarda el correo ni la contraseña.
+    /// </summary>
+    private async Task RecordSessionAsync(Guid userId, Guid? organizationId, string action, Guid? sessionId, int result,
+        CancellationToken cancellationToken, IReadOnlyList<Guid>? memberships = null)
+    {
+        var organizations = organizationId is { } one
+            ? [one]
+            : memberships ?? await accounts.ListMembershipOrganizationsAsync(userId, cancellationToken);
+        foreach (var organization in organizations)
+        {
+            await operations.RecordAsync(new OperationRecord(organization, userId, null, AuditEntityTypes.Session,
+                sessionId?.ToString(), null, action, result, CorrelationId.Current, []), cancellationToken);
         }
     }
 }

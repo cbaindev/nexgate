@@ -32,10 +32,14 @@ SPA progresiva (PWA) de Nexgate (D-29): una sola aplicación web, instalable, co
   - La sección "Espacios" muestra un solo árbol: cada puerta cuelga del espacio al que da acceso (`SpaceTreeView`), y el filtro encuentra espacios y puertas.
   - Se elige un espacio con `?espacio=` o una puerta con `?puerta=` (`AccessPointDetail`, con editar, eliminar y probar el acceso). La pestaña de puertas ya no existe: `?vista=puertas` se quita de la dirección.
   - "Agregar adentro" (`AddInsideForm`) ofrece en un solo selector agrupado los tipos de espacio y de puerta; con un tipo de puerta carga una que da acceso a ese espacio (`AccessPointForm`). Por dentro la puerta sigue siendo un punto de acceso: la API no cambia.
-- **Peso en el árbol** (cambio `order-space-tree-by-weight`, D-49): entre hermanos, espacios y puertas se ordenan juntos por peso y después por nombre (`compareByWeight`). Los formularios tienen el campo "Peso en el árbol" (`WeightField`), que sigue al tipo elegido (`defaultWeights`, la misma tabla que `SortWeights.Default` de la API) hasta que el usuario lo edita; la raíz no lo muestra.
+- **Categorías del árbol** (cambio `categorize-space-tree-order`, D-50, reemplaza el peso individual de D-49): entre hermanos, espacios y puertas se ordenan juntos por el peso de su categoría, después por la posición y por nombre (`compareByWeight`). Las categorías son de la organización y se gestionan en "Categorías del árbol" (`CategoriesPage`, solo con `spaces.manage` de organización). Los formularios tienen el selector "Categoría en el árbol" y, en "Avanzado", la posición (`CategoryField`); en el alta la categoría sigue al tipo (`defaultCategoryKeys`, la misma tabla que `SpaceCategoryDefaults.KeyOf` de la API) hasta que el usuario elige otra; la raíz no lo muestra. "Estacionamiento" (`car_park`) y "Cochera" (`parking`) son tipos distintos.
+- **Borrar un espacio con su contenido** (cambio `cascade-space-deletion`, D-52): al eliminar un espacio, `SpacesPage` pide la vista previa (`GET /spaces/{id}/deletion-preview`). Si responde y el espacio no está vacío (`isEmptyDeletion`), `SpaceDeletionDialog` advierte las cantidades y habilita "Eliminar todo" al escribir el nombre (`DELETE ?withContents=true`); con 403 (sin el rol administrador de la organización o la propiedad) o un espacio vacío queda la confirmación simple de siempre.
+- **Registro de operaciones y log de sistema** (cambio `add-system-and-audit-logs`, D-53): `src/features/audit`.
+  - "Registro de operaciones" (`OperationsPage`, `/registro-de-operaciones`) se ofrece a todo integrante. Con `audit.read` de organización lista las de todos, con filtro por usuario y la retención (editable con `audit.manage`); sin él se titula "Tus operaciones". El detalle de una entrada muestra cada campo antes y después; de un campo personal, solo el nombre.
+  - "Log de sistema" (`SystemLogPage`) es la pantalla de la sección Plataforma, solo para operadores: filtra por nivel, período y código de referencia, y el detalle muestra la excepción.
 - **Navegación por propiedad** (cambio `add-property-navigation`, D-39):
   - Dos tablas en `src/app/sections.ts`:
-    - `sections`, de la organización: inicio, propiedades, miembros y plataforma;
+    - `sections`, de la organización: inicio, propiedades, miembros, categorías del árbol, registro de operaciones y plataforma;
     - `propertySections`, de cada propiedad: espacios, ocupaciones, reservas, permisos, dispositivos y eventos, en `/propiedades/{id}/<sección>`. Una sección que cambió de nombre declara `renamedFrom` y su dirección vieja redirige (D-45).
   - `allowsInSite` decide si una sección de la propiedad se ve. Ocupaciones, reservas, permisos, dispositivos y eventos exigen el permiso sobre la propiedad entera; espacios acepta también un alcance de espacio. La misma regla arma la barra, la entrada a `/propiedades/{id}` y la página "sin permiso".
   - `src/components/property` tiene:
@@ -117,5 +121,5 @@ SPA progresiva (PWA) de Nexgate (D-29): una sola aplicación web, instalable, co
   - Se agrega a `sections.ts` con su grupo y su descripción, y se registra en `App.tsx`.
   - Empieza con `PageHeader`, muestra esqueletos al cargar y un `EmptyState` sin datos, y sus formularios van en un `Sheet`.
   - Si trabaja dentro de una propiedad, usa `useSelectedSite`, `SitePicker` y `SiteGate`.
-  - Eliminar pasa por `ConfirmDialog`.
+  - Eliminar pasa por `ConfirmDialog` (o, para lo que borra contenido, por una advertencia con confirmación por nombre como `SpaceDeletionDialog`).
   - Sus textos van a `es.json` y sus pruebas usan la API simulada de `src/test/fakeApi.ts`.

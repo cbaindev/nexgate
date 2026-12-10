@@ -14,6 +14,7 @@ internal static class SpacesResults
     {
         { Error: null } => ok(result.Value!),
         { Error.Kind: SpacesErrorKind.Validation } => Validation(result.Error.Field ?? string.Empty, result.Error.Message ?? "Valor inválido"),
+        { Error.Kind: SpacesErrorKind.Forbidden } => AccessProblems.PermissionDenied(),
         { Error.Kind: SpacesErrorKind.Conflict } => Results.Problem(
             statusCode: StatusCodes.Status409Conflict,
             title: result.Error.Message,

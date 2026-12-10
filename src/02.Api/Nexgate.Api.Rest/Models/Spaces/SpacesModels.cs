@@ -11,15 +11,17 @@ public sealed record CreateSpaceRequest(
     string? Name,
     [Required(ErrorMessage = "El tipo es obligatorio")]
     [AllowedValues(SpaceTypeNames.Site, SpaceTypeNames.Building, SpaceTypeNames.Floor, SpaceTypeNames.Unit,
-        SpaceTypeNames.CommonArea, SpaceTypeNames.Parking, SpaceTypeNames.Lot, SpaceTypeNames.Zone,
-        ErrorMessage = "Tipo de espacio inválido: site, building, floor, unit, common_area, parking, lot o zone")]
+        SpaceTypeNames.CommonArea, SpaceTypeNames.CarPark, SpaceTypeNames.Parking, SpaceTypeNames.Lot, SpaceTypeNames.Zone,
+        ErrorMessage = "Tipo de espacio inválido: site, building, floor, unit, common_area, car_park, parking, lot o zone")]
     string? Type,
     // Obligatorio (la raíz nace con la propiedad, D-38), pero se verifica en el controller después del alcance: quien no
     // puede gestionar la propiedad entera recibe 403 antes que un 400.
     Guid? ParentId,
     bool? IsCommon,
-    /// <summary>Peso entre hermanos en el árbol (D-49): 1 a 99, o 0 en la raíz. Sin valor, el del tipo al crear y el actual al modificar.</summary>
-    int? Weight);
+    /// <summary>Categoría del árbol (D-50). Sin valor, la del tipo al crear y la actual al modificar; la raíz no tiene.</summary>
+    Guid? CategoryId,
+    /// <summary>Posición de 1 a 99 dentro de la categoría; reemplaza la actual al modificar (sin valor, no tiene).</summary>
+    int? Position);
 
 public sealed record UpdateSpaceRequest(
     [Required(ErrorMessage = "El nombre es obligatorio")]
@@ -27,12 +29,14 @@ public sealed record UpdateSpaceRequest(
     string? Name,
     [Required(ErrorMessage = "El tipo es obligatorio")]
     [AllowedValues(SpaceTypeNames.Site, SpaceTypeNames.Building, SpaceTypeNames.Floor, SpaceTypeNames.Unit,
-        SpaceTypeNames.CommonArea, SpaceTypeNames.Parking, SpaceTypeNames.Lot, SpaceTypeNames.Zone,
-        ErrorMessage = "Tipo de espacio inválido: site, building, floor, unit, common_area, parking, lot o zone")]
+        SpaceTypeNames.CommonArea, SpaceTypeNames.CarPark, SpaceTypeNames.Parking, SpaceTypeNames.Lot, SpaceTypeNames.Zone,
+        ErrorMessage = "Tipo de espacio inválido: site, building, floor, unit, common_area, car_park, parking, lot o zone")]
     string? Type,
     bool? IsCommon,
-    /// <summary>Peso entre hermanos en el árbol (D-49): 1 a 99, o 0 en la raíz. Sin valor, el del tipo al crear y el actual al modificar.</summary>
-    int? Weight);
+    /// <summary>Categoría del árbol (D-50). Sin valor, la del tipo al crear y la actual al modificar; la raíz no tiene.</summary>
+    Guid? CategoryId,
+    /// <summary>Posición de 1 a 99 dentro de la categoría; reemplaza la actual al modificar (sin valor, no tiene).</summary>
+    int? Position);
 
 /// <summary>
 /// Reserva de un espacio común (D-43): si la requiere, a quién alcanza y sus reglas de tiempo (D-46). Con reserva, la
@@ -67,5 +71,16 @@ public sealed record AccessPointRequest(
     [AllowedValues(FailModeNames.FailSafe, FailModeNames.FailSecure,
         ErrorMessage = "Modo de fallo inválido: fail_safe o fail_secure")]
     string? FailMode,
-    /// <summary>Peso entre hermanos en el árbol (D-49): 1 a 99, o 0 en la raíz. Sin valor, el del tipo al crear y el actual al modificar.</summary>
+    /// <summary>Categoría del árbol (D-50). Sin valor, la del tipo al crear y la actual al modificar; la raíz no tiene.</summary>
+    Guid? CategoryId,
+    /// <summary>Posición de 1 a 99 dentro de la categoría; reemplaza la actual al modificar (sin valor, no tiene).</summary>
+    int? Position);
+
+/// <summary>Alta y modificación de una categoría del árbol (D-50).</summary>
+public sealed record SpaceCategoryRequest(
+    [Required(ErrorMessage = "El nombre es obligatorio")]
+    [StringLength(SpaceCategoryLimits.NameMaxLength, ErrorMessage = "El nombre no puede superar 60 caracteres")]
+    string? Name,
+    [Required(ErrorMessage = "El peso es obligatorio")]
+    [Range(SpaceCategoryLimits.MinWeight, SpaceCategoryLimits.MaxWeight, ErrorMessage = "El peso va de 1 a 99")]
     int? Weight);

@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { defaultWeights } from '@/features/spaces/model'
+import { defaultCategoryKeys } from '@/features/spaces/model'
 import { hasPermissionOnSpace, type Session } from '@/session/session'
 import { orgA, type Role } from './fakeApi'
 import { location, renderApp } from './render'
@@ -245,13 +245,13 @@ describe('Árbol de espacios', () => {
     const { user } = renderApp(`/propiedades/${site.id}/espacios?espacio=${unit6a.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Eliminar 6A' }))
-    let dialog = screen.getByRole('alertdialog', { name: '¿Eliminar 6A?' })
+    let dialog = await screen.findByRole('alertdialog', { name: '¿Eliminar 6A?' })
     expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toHaveFocus()
     await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
     expect(fake.spaces.some((s) => s.id === unit6a.id)).toBe(true)
 
     await user.click(screen.getByRole('button', { name: 'Eliminar 6A' }))
-    dialog = screen.getByRole('alertdialog', { name: '¿Eliminar 6A?' })
+    dialog = await screen.findByRole('alertdialog', { name: '¿Eliminar 6A?' })
     await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }))
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
@@ -259,17 +259,64 @@ describe('Árbol de espacios', () => {
     expect(await detail('Piso 6')).toBeInTheDocument()
   })
 
-  it('un espacio con hijos no se elimina y el mensaje del servidor queda en el diálogo', async () => {
+  it('sin el rol administrador de la organización o la propiedad, un espacio con hijos no se elimina y el mensaje del servidor queda en el diálogo', async () => {
+    signedInAs('administrator')
+    fake.deleteWithContents = false
+    const { site, floor5 } = towers()
+    const { user } = renderApp(`/propiedades/${site.id}/espacios?espacio=${floor5.id}`)
+
+    await user.click(await screen.findByRole('button', { name: 'Eliminar Piso 5' }))
+    const dialog = await screen.findByRole('alertdialog', { name: '¿Eliminar Piso 5?' })
+    await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }))
+
+    expect(await within(dialog).findByText('El espacio tiene espacios o puertas adentro.')).toBeInTheDocument()
+    expect(fake.spaces.some((s) => s.id === floor5.id)).toBe(true)
+  })
+
+  it('al administrador le advierte qué se pierde y elimina con todo recién al escribir el nombre', async () => {
+    signedInAs('administrator')
+    const { site, root } = towers()
+    const parking = fake.addSpace(site.id, 'Estacionamiento', 'parking', root)
+    fake.addAccessPoint('Portón del estacionamiento', parking, root, 'gate')
+    const basement = fake.addSpace(site.id, '1er subsuelo', 'floor', parking)
+    const parking1 = fake.addSpace(site.id, 'Cochera 1', 'parking', basement)
+    fake.addGrant(fake.addSubject(site.id, 'Mecánico'), parking1, { targetType: 'space' })
+    const { user } = renderApp(`/propiedades/${site.id}/espacios?espacio=${parking.id}`)
+
+    await user.click(await screen.findByRole('button', { name: 'Eliminar Estacionamiento' }))
+    const dialog = await screen.findByRole('alertdialog', { name: '¿Eliminar Estacionamiento con todo su contenido?' })
+    const items = within(within(dialog).getByRole('list', { name: 'Lo que se elimina' })).getAllByRole('listitem')
+    expect(items.map((item) => item.textContent)).toEqual(['3 espacios', '1 puerta', '1 permiso'])
+    expect(dialog).toHaveTextContent('Los dispositivos de esas puertas se desasignan y los eventos se conservan. No se puede deshacer.')
+    expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toHaveFocus()
+
+    const confirm = within(dialog).getByRole('button', { name: 'Eliminar todo' })
+    await user.type(within(dialog).getByLabelText('Para confirmar, escribí Estacionamiento'), 'Estacionamient')
+    expect(confirm).toBeDisabled()
+    await user.type(within(dialog).getByLabelText('Para confirmar, escribí Estacionamiento'), 'o')
+    expect(confirm).toBeEnabled()
+    await user.click(confirm)
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(fake.requests).toContain(`DELETE /spaces/${parking.id}?withContents=true`)
+    expect(fake.spaces.some((s) => [parking.id, basement.id, parking1.id].includes(s.id))).toBe(false)
+    expect(fake.grants).toHaveLength(0)
+    expect(within(await tree()).queryByRole('button', { name: /Cochera 1/ })).not.toBeInTheDocument()
+    expect(await detail('Torre Norte')).toBeInTheDocument()
+  })
+
+  it('cancelar la advertencia no elimina nada', async () => {
     signedInAs('administrator')
     const { site, floor5 } = towers()
     const { user } = renderApp(`/propiedades/${site.id}/espacios?espacio=${floor5.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Eliminar Piso 5' }))
-    const dialog = screen.getByRole('alertdialog')
-    await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }))
+    const dialog = await screen.findByRole('alertdialog', { name: '¿Eliminar Piso 5 con todo su contenido?' })
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
 
-    expect(await within(dialog).findByText('El espacio tiene espacios o puertas adentro.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
     expect(fake.spaces.some((s) => s.id === floor5.id)).toBe(true)
+    expect(fake.requests.some((r) => r.includes('withContents'))).toBe(false)
   })
 
   it('el guardia ve el árbol, el detalle y el camino sin acciones', async () => {
@@ -501,7 +548,10 @@ function childrenOf(parent: HTMLElement): string[] {
   return Array.from(group.children).map((li) => Array.from(li.querySelectorAll(':scope > div > button')).at(-1)!.textContent ?? '')
 }
 
-describe('Peso en el árbol (D-49)', () => {
+describe('Orden del árbol por categorías (D-50)', () => {
+  const category = () => screen.getByLabelText('Categoría en el árbol')
+  const selected = () => (category() as HTMLSelectElement).selectedOptions[0]?.textContent
+
   it('bajo la raíz van la entrada, el ascensor y después los edificios, cada uno con lo suyo adentro', async () => {
     signedInAs('administrator')
     const { site, root } = towers()
@@ -513,7 +563,7 @@ describe('Peso en el árbol (D-49)', () => {
     expect(childrenOf(await node('Edificio Torre A'))).toEqual(['Hall Torre A', 'Piso 5', 'Piso 6'])
   })
 
-  it('cambiar el peso de un elemento lo reordena sin recargar', async () => {
+  it('cambiar la categoría de un elemento lo reordena sin recargar', async () => {
     signedInAs('administrator')
     const { site, root } = towers()
     const elevator = fake.addAccessPoint('Ascensor', root, null, 'elevator')
@@ -521,83 +571,95 @@ describe('Peso en el árbol (D-49)', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Editar Ascensor' }))
     const form = screen.getByRole('form', { name: 'Editar puerta' })
-    const weight = within(form).getByLabelText('Peso en el árbol')
-    expect(weight).toHaveValue(2)
-    await user.clear(weight)
-    await user.type(weight, '1')
+    await waitFor(() => expect(selected()).toBe('Circulación · 2'))
+    await user.selectOptions(category(), 'Acceso · 1')
     await user.click(within(form).getByRole('button', { name: 'Guardar' }))
 
     await waitFor(async () =>
       expect(childrenOf(await node('Propiedad Torre Norte')).slice(0, 3)).toEqual(['Ascensor', 'Portón principal', 'Torre A']),
     )
-    expect(fake.accessPoints.find((p) => p.id === elevator.id)?.weight).toBe(1)
+    expect(fake.accessPoints.find((p) => p.id === elevator.id)?.categoryId).toBe('cat-access')
   })
 
-  it('el peso sigue al tipo elegido hasta que se edita, también al pasar de espacio a puerta', async () => {
+  it('la categoría sigue al tipo hasta que se elige otra, también al pasar de espacio a puerta', async () => {
     signedInAs('administrator')
     const { site, a } = towers()
     const { user } = renderApp(`/propiedades/${site.id}/espacios?espacio=${a.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Agregar adentro' }))
-    // Al pasar de espacio a puerta cambia el formulario: el selector se busca de nuevo cada vez.
+    // Al pasar de espacio a puerta cambia el formulario: los campos se buscan de nuevo cada vez.
     const type = () => screen.getByLabelText('Tipo')
-    expect(screen.getByLabelText('Peso en el árbol')).toHaveValue(4)
+    await waitFor(() => expect(selected()).toBe('Nivel · 4'))
     await user.selectOptions(type(), 'space:common_area')
-    expect(screen.getByLabelText('Peso en el árbol')).toHaveValue(5)
+    expect(selected()).toBe('Común · 5')
     await user.selectOptions(type(), 'point:elevator')
-    expect(screen.getByLabelText('Peso en el árbol')).toHaveValue(2)
+    expect(selected()).toBe('Circulación · 2')
 
-    await user.clear(screen.getByLabelText('Peso en el árbol'))
-    await user.type(screen.getByLabelText('Peso en el árbol'), '1')
+    await user.selectOptions(category(), 'Sector · 3')
     await user.selectOptions(type(), 'space:floor')
-    expect(screen.getByLabelText('Peso en el árbol')).toHaveValue(1)
+    expect(selected()).toBe('Sector · 3')
 
     const form = screen.getByRole('form', { name: 'Nuevo espacio' })
     await user.type(within(form).getByLabelText('Nombre'), 'Subsuelo')
     await user.click(within(form).getByRole('button', { name: 'Guardar' }))
 
     expect(await detail('Subsuelo')).toBeInTheDocument()
-    expect(fake.spaces.find((s) => s.name === 'Subsuelo')).toMatchObject({ type: 'floor', weight: 1 })
-    // Mismo peso que el hall (1): entre ellos, por nombre.
+    expect(fake.spaces.find((s) => s.name === 'Subsuelo')).toMatchObject({ type: 'floor', categoryId: 'cat-sector' })
+    // Sector (3) antes que los pisos (Nivel, 4); el hall (Acceso, 1) primero.
     expect(childrenOf(await node('Edificio Torre A'))).toEqual(['Hall Torre A', 'Subsuelo', 'Piso 5', 'Piso 6'])
   })
 
-  it('un peso fuera de rango muestra el mensaje junto al campo', async () => {
+  it('la posición ordena dentro de la categoría', async () => {
+    signedInAs('administrator')
+    const { site, floor6 } = towers()
+    const { user } = renderApp(`/propiedades/${site.id}/espacios?espacio=${floor6.id}`)
+
+    await user.click(await screen.findByRole('button', { name: 'Editar Piso 6' }))
+    const form = screen.getByRole('form', { name: 'Editar espacio' })
+    await user.click(within(form).getByText('Avanzado'))
+    await user.type(within(form).getByLabelText('Posición dentro de la categoría'), '1')
+    await user.click(within(form).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(async () => expect(childrenOf(await node('Edificio Torre A'))).toEqual(['Hall Torre A', 'Piso 6', 'Piso 5']))
+    expect(fake.spaces.find((s) => s.id === floor6.id)?.position).toBe(1)
+  })
+
+  it('una posición fuera de rango muestra el mensaje junto al campo', async () => {
     signedInAs('administrator')
     const { site, b } = towers()
     const { user } = renderApp(`/propiedades/${site.id}/espacios?espacio=${b.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Editar Torre B' }))
     const form = screen.getByRole('form', { name: 'Editar espacio' })
-    const weight = within(form).getByLabelText('Peso en el árbol')
-    expect(weight).toHaveValue(3)
-    await user.clear(weight)
-    await user.type(weight, '100')
+    await user.click(within(form).getByText('Avanzado'))
+    const position = within(form).getByLabelText('Posición dentro de la categoría')
+    await user.type(position, '100')
     await user.click(within(form).getByRole('button', { name: 'Guardar' }))
 
-    expect(await within(form).findByText('El peso va de 1 a 99.')).toBeInTheDocument()
-    expect(weight).toHaveAttribute('aria-invalid', 'true')
+    expect(await within(form).findByText('La posición va de 1 a 99.')).toBeInTheDocument()
+    expect(position).toHaveAttribute('aria-invalid', 'true')
   })
 
-  it('los pesos por omisión son los de la tabla fija de la API (SortWeights.Default)', () => {
-    expect(defaultWeights).toEqual({
-      site: 0,
-      door: 1,
-      gate: 1,
-      barrier: 1,
-      turnstile: 1,
-      elevator: 2,
-      building: 3,
-      lot: 3,
-      floor: 4,
-      parking: 4,
-      unit: 5,
-      common_area: 5,
-      zone: 6,
+  it('las categorías por omisión de cada tipo son las de la tabla fija de la API (SpaceCategoryDefaults.KeyOf)', () => {
+    expect(defaultCategoryKeys).toEqual({
+      site: null,
+      door: 'access',
+      gate: 'access',
+      barrier: 'access',
+      turnstile: 'access',
+      elevator: 'circulation',
+      building: 'sector',
+      lot: 'sector',
+      car_park: 'sector',
+      zone: 'sector',
+      floor: 'level',
+      common_area: 'common',
+      unit: 'unit',
+      parking: 'unit',
     })
   })
 
-  it('la raíz no muestra el peso', async () => {
+  it('la raíz no muestra la categoría ni la posición', async () => {
     signedInAs('administrator')
     const { site, root } = towers()
     const { user } = renderApp(`/propiedades/${site.id}/espacios?espacio=${root.id}`)
@@ -605,7 +667,23 @@ describe('Peso en el árbol (D-49)', () => {
     await user.click(await screen.findByRole('button', { name: 'Editar Torre Norte' }))
 
     const form = screen.getByRole('form', { name: 'Editar espacio' })
-    expect(within(form).queryByLabelText('Peso en el árbol')).not.toBeInTheDocument()
+    expect(within(form).queryByLabelText('Categoría en el árbol')).not.toBeInTheDocument()
+    expect(within(form).queryByText('Avanzado')).not.toBeInTheDocument()
+  })
+
+  it('estacionamiento y cochera son tipos distintos y el portón aclara qué protege', async () => {
+    signedInAs('administrator')
+    const { site, root } = towers()
+    const carPark = fake.addSpace(site.id, 'Estacionamiento', 'car_park', root)
+    const { user } = renderApp(`/propiedades/${site.id}/espacios?espacio=${carPark.id}`)
+
+    await user.click(await screen.findByRole('button', { name: 'Agregar adentro' }))
+    const type = () => screen.getByLabelText('Tipo')
+    expect(within(type()).getByRole('option', { name: 'Estacionamiento' })).toHaveValue('space:car_park')
+    expect(within(type()).getByRole('option', { name: 'Cochera' })).toHaveValue('space:parking')
+    await user.selectOptions(type(), 'point:gate')
+
+    expect(screen.getByText('Esta puerta protege la entrada a «Estacionamiento» y a todo lo que contiene.')).toBeInTheDocument()
   })
 })
 

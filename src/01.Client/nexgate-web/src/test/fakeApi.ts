@@ -7,28 +7,40 @@ type Site = components['schemas']['SiteDto']
 type Permission = components['schemas']['PermissionResponse']
 type Space = components['schemas']['SpaceDto']
 type AccessPoint = components['schemas']['AccessPointDto']
-type AccessPointBody = Omit<AccessPoint, 'id' | 'siteId' | 'weight'> & { weight?: number | null }
-
-/** Peso por omisión del tipo (D-49), como `SortWeights.Default` de la API. */
-const apiDefaultWeights: Record<string, number> = {
-  site: 0,
-  door: 1,
-  gate: 1,
-  barrier: 1,
-  turnstile: 1,
-  elevator: 2,
-  building: 3,
-  lot: 3,
-  floor: 4,
-  parking: 4,
-  unit: 5,
-  common_area: 5,
-  zone: 6,
+type AccessPointBody = Omit<AccessPoint, 'id' | 'siteId' | 'weight' | 'categoryId' | 'position'> & {
+  categoryId?: string | null
+  position?: number | null
 }
-const weightOf = (type: string) => apiDefaultWeights[type] ?? 6
-const byWeightAndName = (a: AccessPoint, b: AccessPoint) => a.weight - b.weight || a.name.localeCompare(b.name, 'es', { numeric: true })
-const weightOutOfRange = (weight: number | null | undefined) => weight != null && (weight < 1 || weight > 99)
-const weightProblem = () => problem(400, 'Datos inválidos', 'validation', { errors: { Weight: ['El peso va de 1 a 99.'] } })
+type SpaceCategory = components['schemas']['SpaceCategoryDto']
+type StoredCategory = Omit<SpaceCategory, 'usageCount'>
+
+/**
+ * Categoría por omisión de cada tipo (D-50), como `SpaceCategoryDefaults.KeyOf` de la API. Se repite acá y no se importa
+ * de `features/spaces/model` para no cargar los íconos en cada prueba.
+ */
+const apiDefaultCategoryKeys: Record<string, string | null> = {
+  site: null,
+  door: 'access',
+  gate: 'access',
+  barrier: 'access',
+  turnstile: 'access',
+  elevator: 'circulation',
+  building: 'sector',
+  lot: 'sector',
+  car_park: 'sector',
+  zone: 'sector',
+  floor: 'level',
+  common_area: 'common',
+  unit: 'unit',
+  parking: 'unit',
+}
+/** Las seis categorías por omisión, con identificadores fijos para las pruebas (`cat-<clave>`). */
+const defaultCategories = (): StoredCategory[] =>
+  ([['access', 'Acceso', 1], ['circulation', 'Circulación', 2], ['sector', 'Sector', 3], ['level', 'Nivel', 4], ['common', 'Común', 5], ['unit', 'Unidad', 6]] as const).map(
+    ([key, name, weight]) => ({ id: `cat-${key}`, name, weight, defaultKey: key }),
+  )
+const noPosition = 100
+const positionOutOfRange = (position: number | null | undefined) => position != null && (position < 1 || position > 99)
 type Subject = components['schemas']['SubjectDto']
 export type PersonRecord = components['schemas']['PersonRecordDto']
 /** Persona del padrón simulado (global: no depende de la organización activa). */
@@ -103,12 +115,15 @@ const minutes = (time: string) => {
   return h! * 60 + m!
 }
 
+type OperationEntry = components['schemas']['OperationEntryDto']
+type SystemEntry = components['schemas']['SystemEntryDto']
+
 export type Role = 'administrator' | 'guard' | 'resident'
 
 /** Permisos por rol, como el catálogo de Identity. */
 const permissionsByRole: Record<Role, string[]> = {
   administrator: [
-    'access.manage', 'access.read', 'devices.manage', 'devices.read', 'events.read', 'members.manage', 'members.read',
+    'access.manage', 'access.read', 'audit.manage', 'audit.read', 'devices.manage', 'devices.read', 'events.read', 'members.manage', 'members.read',
     'organization.read', 'people.manage', 'people.read', 'sites.manage', 'sites.read', 'spaces.manage', 'spaces.read',
   ],
   guard: ['access.read', 'devices.read', 'events.read', 'organization.read', 'sites.read', 'spaces.read'],
@@ -155,11 +170,23 @@ export class FakeApi {
   refreshBodies: unknown[] = []
   logoutCount = 0
   requests: string[] = []
+  /** Registro de operaciones de cada organización (add-system-and-audit-logs), del más reciente al más antiguo. */
+  operations: Record<string, OperationEntry[]> = {}
+  /** Retención del registro de cada organización (365 días por defecto). */
+  retention: Record<string, number> = {}
+  /** Log de sistema de la plataforma. */
+  systemEntries: SystemEntry[] = []
   failNext: { path: string; status: number; body?: Record<string, unknown> } | null = null
   /** Si está, el listado de propiedades espera a que se resuelva (para ver el estado de carga). */
   sitesGate: Promise<void> | null = null
   spaces: Space[] = []
   accessPoints: AccessPoint[] = []
+  categories: StoredCategory[] = defaultCategories()
+  /**
+   * Si el usuario de la sesión tiene el rol administrador de la organización o de la propiedad (cascade-space-deletion):
+   * sin él, la vista previa y el borrado con contenido responden 403.
+   */
+  deleteWithContents = true
   /** Puertas que controla algún dispositivo: no se pueden eliminar. */
   deviceAccessPoints = new Set<string>()
   subjects: Subject[] = []
@@ -203,6 +230,42 @@ export class FakeApi {
     }
     this.members[organizationId] = [...this.membersOf(organizationId), member]
     return member
+  }
+
+  /** El espacio con sus descendientes y las puertas que se borran con él (como SpaceService.PlanAsync). */
+  deletionSet(space: Space): { spaceIds: Set<string>; pointIds: Set<string> } {
+    const spaceIds = new Set(this.spaces.filter((s) => s.id === space.id || s.ancestorIds.includes(space.id)).map((s) => s.id))
+    const pointIds = new Set(
+      this.accessPoints
+        .filter((a) => spaceIds.has(a.toSpaceId) || (a.fromSpaceId !== null && spaceIds.has(a.fromSpaceId) && a.toSpaceId === space.parentId))
+        .map((a) => a.id),
+    )
+    return { spaceIds, pointIds }
+  }
+
+  deletionPreview(space: Space) {
+    const { spaceIds, pointIds } = this.deletionSet(space)
+    return {
+      spaces: spaceIds.size,
+      accessPoints: pointIds.size,
+      grants: this.grants.filter((g) => spaceIds.has(g.targetId) || pointIds.has(g.targetId)).length,
+      authorizations: 0,
+      affectedOccupancies: 0,
+      removedOccupancies: 0,
+      reservations: 0,
+      roleAssignments: 0,
+      invitations: 0,
+      devices: [...pointIds].filter((id) => this.deviceAccessPoints.has(id)).length,
+    }
+  }
+
+  /** La raíz no se borra con contenido (409) y sin el rol administrador de la organización o la propiedad, 403. */
+  deletionDenied(space: Space) {
+    if (space.parentId === null) return problem(409, 'La raíz se elimina solo junto con su propiedad.', 'space_root_managed')
+    if (!this.deleteWithContents || this.roles[this.activeOrganization ?? ''] !== 'administrator') {
+      return problem(403, 'Solo un administrador de la organización o de la propiedad elimina un espacio con su contenido.', 'permission_denied')
+    }
+    return null
   }
 
   /** Miembros de la organización, con el usuario de la sesión como administrador. */
@@ -408,9 +471,68 @@ export class FakeApi {
         this.spaces = this.spaces.filter((s) => s.siteId !== site.id)
         return new HttpResponse(null, { status: 204 })
       }),
+      http.get('*/api/v1/space-categories', ({ request }) => {
+        if (!this.authorized(request)) {
+          return problem(401, 'Se requiere autenticación', 'authentication_required')
+        }
+
+        const usage = (id: string) => [...this.spaces, ...this.accessPoints].filter((x) => x.categoryId === id).length
+        return HttpResponse.json(
+          [...this.categories]
+            .sort((a, b) => a.weight - b.weight || a.name.localeCompare(b.name, 'es'))
+            .map((c) => ({ ...c, usageCount: usage(c.id) })),
+        )
+      }),
+      http.post('*/api/v1/space-categories', async ({ request }) => {
+        if (!this.authorized(request)) {
+          return problem(401, 'Se requiere autenticación', 'authentication_required')
+        }
+
+        const body = (await request.json()) as { name: string; weight: number }
+        const invalid = this.invalidCategory(body)
+        if (invalid) {
+          return invalid
+        }
+
+        const category: StoredCategory = { id: crypto.randomUUID(), name: body.name.trim(), weight: body.weight, defaultKey: null }
+        this.categories.push(category)
+        return HttpResponse.json({ ...category, usageCount: 0 }, { status: 201 })
+      }),
+      http.put('*/api/v1/space-categories/:id', async ({ request, params }) => {
+        const category = this.categories.find((c) => c.id === params.id)
+        if (!this.authorized(request) || !category) {
+          return problem(404, 'No encontrado', 'not_found')
+        }
+
+        const body = (await request.json()) as { name: string; weight: number }
+        const invalid = this.invalidCategory(body, category.id)
+        if (invalid) {
+          return invalid
+        }
+
+        Object.assign(category, { name: body.name.trim(), weight: body.weight })
+        return HttpResponse.json({ ...category, usageCount: 0 })
+      }),
+      http.delete('*/api/v1/space-categories/:id', ({ request, params }) => {
+        const category = this.categories.find((c) => c.id === params.id)
+        if (!this.authorized(request) || !category) {
+          return problem(404, 'No encontrado', 'not_found')
+        }
+
+        if (category.defaultKey) {
+          return problem(409, 'Las categorías por omisión no se borran: de ellas sale la categoría de cada tipo.', 'space_category_default')
+        }
+
+        if ([...this.spaces, ...this.accessPoints].some((x) => x.categoryId === category.id)) {
+          return problem(409, 'La categoría la usan espacios o puertas: pasalos antes a otra categoría.', 'space_category_in_use')
+        }
+
+        this.categories = this.categories.filter((c) => c.id !== category.id)
+        return new HttpResponse(null, { status: 204 })
+      }),
       http.get('*/api/v1/sites/:siteId/spaces', ({ request, params }) => {
         this.requests.push(`GET /sites/${params.siteId as string}/spaces`)
-        return this.guard(request, params.siteId as string) ?? HttpResponse.json(this.spaces.filter((s) => s.siteId === params.siteId))
+        return this.guard(request, params.siteId as string) ?? HttpResponse.json(this.spaces.filter((s) => s.siteId === params.siteId).map((s) => this.weighed(s)))
       }),
       http.post('*/api/v1/sites/:siteId/spaces', async ({ request, params }) => {
         const siteId = params.siteId as string
@@ -419,13 +541,21 @@ export class FakeApi {
           return denied
         }
 
-        const body = (await request.json()) as { name: string; type: string; parentId: string | null; isCommon: boolean; weight?: number | null }
+        const body = (await request.json()) as {
+          name: string
+          type: string
+          parentId: string | null
+          isCommon: boolean
+          categoryId?: string | null
+          position?: number | null
+        }
         if (!body.name?.trim()) {
           return problem(400, 'Datos inválidos', 'validation', { errors: { Name: ['El nombre es obligatorio.'] } })
         }
 
-        if (weightOutOfRange(body.weight)) {
-          return weightProblem()
+        const invalidOrder = this.invalidOrder(body.categoryId, body.position)
+        if (invalidOrder) {
+          return invalidOrder
         }
 
         const parent = body.parentId ? this.spaces.find((s) => s.id === body.parentId && s.siteId === siteId) : null
@@ -439,8 +569,8 @@ export class FakeApi {
         }
 
         const space = this.addSpace(siteId, body.name, body.type, parent, body.isCommon)
-        if (body.weight != null) space.weight = body.weight
-        return HttpResponse.json(space, { status: 201 })
+        Object.assign(space, { categoryId: body.categoryId ?? space.categoryId, position: body.position ?? null })
+        return HttpResponse.json(this.weighed(space), { status: 201 })
       }),
       http.put('*/api/v1/spaces/:id', async ({ request, params }) => {
         const space = this.spaces.find((s) => s.id === params.id)
@@ -449,13 +579,18 @@ export class FakeApi {
           return denied ?? problem(404, 'No encontrado', 'not_found')
         }
 
-        const body = (await request.json()) as { name: string; type: string; isCommon: boolean; weight?: number | null }
+        const body = (await request.json()) as { name: string; type: string; isCommon: boolean; categoryId?: string | null; position?: number | null }
         if (!body.name?.trim()) {
           return problem(400, 'Datos inválidos', 'validation', { errors: { Name: ['El nombre es obligatorio.'] } })
         }
 
-        if (space.parentId === null ? body.weight != null && body.weight !== 0 : weightOutOfRange(body.weight)) {
-          return weightProblem()
+        if (space.parentId === null && (body.categoryId != null || body.position != null)) {
+          return problem(400, 'Datos inválidos', 'validation', { errors: { CategoryId: ['La raíz de la propiedad no tiene categoría.'] } })
+        }
+
+        const invalidOrder = this.invalidOrder(body.categoryId, body.position)
+        if (invalidOrder) {
+          return invalidOrder
         }
 
         if (space.parentId === null && body.name.trim() !== space.name) {
@@ -468,9 +603,15 @@ export class FakeApi {
           return problem(409, 'Ya hay un espacio con ese nombre en el mismo lugar.', 'space_name_taken')
         }
 
-        Object.assign(space, { name: body.name, type: body.type, isCommon: body.isCommon, weight: body.weight ?? space.weight })
+        Object.assign(space, {
+          name: body.name,
+          type: body.type,
+          isCommon: body.isCommon,
+          categoryId: space.parentId === null ? null : (body.categoryId ?? space.categoryId),
+          position: body.position ?? null,
+        })
         if (!body.isCommon) Object.assign(space, noReservation)
-        return HttpResponse.json(space)
+        return HttpResponse.json(this.weighed(space))
       }),
       http.put('*/api/v1/spaces/:id/reservation', async ({ request, params }) => {
         const space = this.spaces.find((s) => s.id === params.id)
@@ -513,6 +654,16 @@ export class FakeApi {
         })
         return HttpResponse.json(space)
       }),
+      http.get('*/api/v1/spaces/:id/deletion-preview', ({ request, params }) => {
+        this.requests.push(`GET /spaces/${params.id as string}/deletion-preview`)
+        const space = this.spaces.find((s) => s.id === params.id)
+        const denied = this.guard(request, space?.siteId)
+        if (denied || !space) {
+          return denied ?? problem(404, 'No encontrado', 'not_found')
+        }
+
+        return this.deletionDenied(space) ?? HttpResponse.json(this.deletionPreview(space))
+      }),
       http.delete('*/api/v1/spaces/:id', ({ request, params }) => {
         const space = this.spaces.find((s) => s.id === params.id)
         const denied = this.guard(request, space?.siteId)
@@ -522,6 +673,20 @@ export class FakeApi {
 
         if (space.parentId === null) {
           return problem(409, 'La raíz se elimina solo junto con su propiedad.', 'space_root_managed')
+        }
+
+        if (new URL(request.url).searchParams.get('withContents') === 'true') {
+          const refused = this.deletionDenied(space)
+          if (refused) return refused
+          const { spaceIds, pointIds } = this.deletionSet(space)
+          this.requests.push(`DELETE /spaces/${space.id}?withContents=true`)
+          this.grants = this.grants.filter((g) => !spaceIds.has(g.targetId) && !pointIds.has(g.targetId))
+          for (const id of pointIds) this.deviceAccessPoints.delete(id)
+          this.accessPoints = this.accessPoints
+            .filter((a) => !pointIds.has(a.id))
+            .map((a) => (a.fromSpaceId && spaceIds.has(a.fromSpaceId) ? { ...a, fromSpaceId: space.parentId } : a))
+          this.spaces = this.spaces.filter((s) => !spaceIds.has(s.id))
+          return new HttpResponse(null, { status: 204 })
         }
 
         const used =
@@ -554,7 +719,17 @@ export class FakeApi {
       http.get('*/api/v1/sites/:siteId/access-points', ({ request, params }) => {
         return (
           this.guard(request, params.siteId as string) ??
-          HttpResponse.json(this.accessPoints.filter((a) => a.siteId === params.siteId).sort(byWeightAndName))
+          HttpResponse.json(
+            this.accessPoints
+              .filter((a) => a.siteId === params.siteId)
+              .map((a) => this.weighed(a))
+              .sort(
+                (a, b) =>
+                  a.weight - b.weight ||
+                  (a.position ?? noPosition) - (b.position ?? noPosition) ||
+                  a.name.localeCompare(b.name, 'es', { numeric: true }),
+              ),
+          )
         )
       }),
       http.post('*/api/v1/sites/:siteId/access-points', async ({ request, params }) => {
@@ -570,9 +745,16 @@ export class FakeApi {
           return invalid
         }
 
-        const point: AccessPoint = { id: crypto.randomUUID(), siteId, ...body, weight: body.weight ?? weightOf(body.type) }
+        const point: AccessPoint = {
+          id: crypto.randomUUID(),
+          siteId,
+          ...body,
+          categoryId: body.categoryId ?? this.categoryOf(body.type),
+          position: body.position ?? null,
+          weight: 0,
+        }
         this.accessPoints.push(point)
-        return HttpResponse.json(point, { status: 201 })
+        return HttpResponse.json(this.weighed(point), { status: 201 })
       }),
       http.put('*/api/v1/access-points/:id', async ({ request, params }) => {
         const point = this.accessPoints.find((a) => a.id === params.id)
@@ -587,8 +769,8 @@ export class FakeApi {
           return invalid
         }
 
-        Object.assign(point, { ...body, weight: body.weight ?? point.weight })
-        return HttpResponse.json(point)
+        Object.assign(point, { ...body, categoryId: body.categoryId ?? point.categoryId, position: body.position ?? null })
+        return HttpResponse.json(this.weighed(point))
       }),
       http.delete('*/api/v1/access-points/:id', ({ request, params }) => {
         const point = this.accessPoints.find((a) => a.id === params.id)
@@ -608,6 +790,7 @@ export class FakeApi {
       ...this.groupHandlers(),
       ...this.reservationHandlers(),
       ...this.memberHandlers(),
+      ...this.auditHandlers(),
       ...this.deviceAndEventHandlers(),
     ]
   }
@@ -1216,6 +1399,89 @@ export class FakeApi {
     return reservation
   }
 
+  /** Una operación registrada en la organización activa (o la indicada). */
+  addOperation(entry: Partial<OperationEntry> & Pick<OperationEntry, 'action' | 'entityType'>, organizationId = this.activeOrganization ?? orgA.id) {
+    const full: OperationEntry = {
+      id: crypto.randomUUID(),
+      at: new Date().toISOString(),
+      userId: '99999999-9999-4999-8999-999999999999',
+      siteId: null,
+      entityId: null,
+      entityName: null,
+      result: 200,
+      correlationId: null,
+      changes: [],
+      ...entry,
+    }
+    this.operations[organizationId] = [full, ...(this.operations[organizationId] ?? [])]
+    return full
+  }
+
+  /** Registro de operaciones, retención y log de sistema, como Audit. */
+  private auditHandlers() {
+    const unauthorized = () => problem(401, 'Se requiere autenticación', 'authentication_required')
+    const forbidden = () => problem(403, 'No tenés permiso para esta operación', 'permission_denied')
+    const can = (permission: string) =>
+      !!this.activeOrganization && (permissionsByRole[this.roles[this.activeOrganization]!] ?? []).includes(permission)
+    const window = (at: string, from: string | null, to: string | null) => (!from || at >= from) && (!to || at < to)
+    const page = <T extends { id: string }>(items: T[], url: URL) => {
+      const limit = Number(url.searchParams.get('limit') ?? 50)
+      const start = Number(url.searchParams.get('cursor') ?? 0)
+      const slice = items.slice(start, start + limit)
+      return { items: slice, nextCursor: start + limit < items.length ? String(start + limit) : null }
+    }
+    return [
+      http.get('*/api/v1/audit/operations', ({ request }) => {
+        if (!this.authorized(request) || !this.activeOrganization) return unauthorized()
+        const url = new URL(request.url)
+        this.requests.push(`GET /audit/operations${url.search}`)
+        const ownOnly = !can('audit.read')
+        const userId = ownOnly ? '99999999-9999-4999-8999-999999999999' : url.searchParams.get('userId')
+        const filter = (key: 'siteId' | 'entityType' | 'action', e: OperationEntry) =>
+          !url.searchParams.get(key) || e[key] === url.searchParams.get(key)
+        const items = (this.operations[this.activeOrganization] ?? []).filter(
+          (e) =>
+            (!userId || e.userId === userId) &&
+            filter('siteId', e) &&
+            filter('entityType', e) &&
+            filter('action', e) &&
+            window(e.at, url.searchParams.get('from'), url.searchParams.get('to')),
+        )
+        return HttpResponse.json({ ...page(items, url), ownOnly })
+      }),
+      http.get('*/api/v1/audit/retention', ({ request }) => {
+        if (!this.authorized(request) || !this.activeOrganization) return unauthorized()
+        if (!can('audit.read')) return forbidden()
+        return HttpResponse.json({ operationDays: this.retention[this.activeOrganization] ?? 365 })
+      }),
+      http.put('*/api/v1/audit/retention', async ({ request }) => {
+        if (!this.authorized(request) || !this.activeOrganization) return unauthorized()
+        if (!can('audit.manage')) return forbidden()
+        const body = (await request.json()) as { operationDays: number }
+        if (!(body.operationDays >= 30 && body.operationDays <= 3650)) {
+          return problem(400, 'Error de validación', 'validation_error', { errors: { OperationDays: ['La retención va de 30 a 3650 días.'] } })
+        }
+        this.retention[this.activeOrganization] = body.operationDays
+        return HttpResponse.json({ operationDays: body.operationDays })
+      }),
+      http.get('*/api/v1/platform/system-log', ({ request }) => {
+        if (!this.authorized(request)) return unauthorized()
+        if (!this.platformOperator) return forbidden()
+        const url = new URL(request.url)
+        this.requests.push(`GET /platform/system-log${url.search}`)
+        const level = url.searchParams.get('level')
+        const correlationId = url.searchParams.get('correlationId')
+        const items = this.systemEntries.filter(
+          (e) =>
+            (!level || e.level === level) &&
+            (!correlationId || e.correlationId === correlationId) &&
+            window(e.at, url.searchParams.get('from'), url.searchParams.get('to')),
+        )
+        return HttpResponse.json(page(items, url))
+      }),
+    ]
+  }
+
   /** Miembros, invitaciones y roles (add-members-screen), como Identity. */
   private memberHandlers() {
     const unauthorized = () => problem(401, 'Se requiere autenticación', 'authentication_required')
@@ -1599,6 +1865,20 @@ export class FakeApi {
     return site ? null : problem(404, 'No encontrado', 'not_found')
   }
 
+  private invalidCategory(body: { name: string; weight: number }, except?: string) {
+    const errors: Record<string, string[]> = {}
+    if (!body.name?.trim()) errors.Name = ['El nombre es obligatorio.']
+    if (!Number.isInteger(body.weight) || body.weight < 1 || body.weight > 99) errors.Weight = ['El peso va de 1 a 99.']
+    if (Object.keys(errors).length > 0) {
+      return problem(400, 'Datos inválidos', 'validation', { errors })
+    }
+
+    const wanted = body.name.trim().toLowerCase()
+    return this.categories.some((c) => c.id !== except && c.name.toLowerCase() === wanted)
+      ? problem(409, 'Ya existe una categoría con ese nombre.', 'space_category_name_conflict')
+      : null
+  }
+
   private siblingNamed(siteId: string, parentId: string | null, name: string, except?: string) {
     const wanted = name.trim().toLowerCase()
     return this.spaces.some((s) => s.siteId === siteId && s.parentId === parentId && s.id !== except && s.name.toLowerCase() === wanted)
@@ -1609,7 +1889,8 @@ export class FakeApi {
     if (!body.name?.trim()) errors.Name = ['El nombre es obligatorio.']
     if (!body.failMode) errors.FailMode = ['Elegí qué hace la puerta sin energía.']
     if (!this.spaces.some((s) => s.id === body.toSpaceId && s.siteId === siteId)) errors.ToSpaceId = ['Elegí a qué espacio da.']
-    if (weightOutOfRange(body.weight)) errors.Weight = ['El peso va de 1 a 99.']
+    if (body.categoryId != null && !this.categories.some((c) => c.id === body.categoryId)) errors.CategoryId = ['La categoría no existe en la organización.']
+    if (positionOutOfRange(body.position)) errors.Position = ['La posición va de 1 a 99.']
     if (Object.keys(errors).length > 0) {
       return problem(400, 'Datos inválidos', 'validation', { errors })
     }
@@ -1633,14 +1914,48 @@ export class FakeApi {
       ...noReservation,
       depth: parent ? parent.depth + 1 : 0,
       ancestorIds: parent ? [...parent.ancestorIds, parent.id] : [],
-      weight: parent ? weightOf(type) : 0,
+      weight: 0,
+      categoryId: parent ? this.categoryOf(type) : null,
+      position: null,
     }
     this.spaces.push(space)
     return space
   }
 
+  /** Identificador de la categoría por omisión de un tipo (D-50). */
+  categoryOf(type: string): string {
+    const key = apiDefaultCategoryKeys[type] ?? 'sector'
+    return this.categories.find((c) => c.defaultKey === key)!.id
+  }
+
+  /** El elemento con el peso de su categoría, como lo calcula la API; la raíz pesa 0. */
+  weighed<T extends { categoryId?: string | null; weight: number }>(item: T): T {
+    const weight = item.categoryId ? (this.categories.find((c) => c.id === item.categoryId)?.weight ?? 100) : 0
+    item.weight = weight
+    return { ...item }
+  }
+
+  private invalidOrder(categoryId: string | null | undefined, position: number | null | undefined) {
+    const errors: Record<string, string[]> = {}
+    if (categoryId != null && !this.categories.some((c) => c.id === categoryId)) errors.CategoryId = ['La categoría no existe en la organización.']
+    if (positionOutOfRange(position)) errors.Position = ['La posición va de 1 a 99.']
+    return Object.keys(errors).length > 0 ? problem(400, 'Datos inválidos', 'validation', { errors }) : null
+  }
+
   addAccessPoint(name: string, to: Space, from: Space | null = null, type = 'door', failMode = 'fail_secure'): AccessPoint {
-    const point: AccessPoint = { id: crypto.randomUUID(), siteId: to.siteId, name, type, toSpaceId: to.id, fromSpaceId: from?.id ?? null, failMode, weight: weightOf(type) }
+    const point: AccessPoint = {
+      id: crypto.randomUUID(),
+      siteId: to.siteId,
+      name,
+      type,
+      toSpaceId: to.id,
+      fromSpaceId: from?.id ?? null,
+      failMode,
+      categoryId: this.categoryOf(type),
+      position: null,
+      weight: 0,
+    }
+    this.weighed(point)
     this.accessPoints.push(point)
     return point
   }

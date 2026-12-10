@@ -55,6 +55,7 @@ public static class WebDefaultsExtensions
         app.UseAuthentication();
         app.UseMiddleware<RequestContextMiddleware>();
         app.UseMiddleware<TelemetryEnrichmentMiddleware>();
+        app.UseMiddleware<OperationAuditMiddleware>();
         app.UseRateLimiter();
         return app;
     }

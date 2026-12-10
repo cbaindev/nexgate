@@ -4,12 +4,14 @@ using Nexgate.Api.Rest.Extensions.OpenApi;
 using Nexgate.Common.BuildingBlocks.Persistence;
 using Nexgate.Common.BuildingBlocks.Health;
 using Nexgate.Common.BuildingBlocks.Telemetry;
+using Nexgate.Service.Audit;
 using Npgsql;
 using OpenTelemetry.Trace;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddNexgateTelemetry("nexgate-host", tracing => tracing.AddAspNetCoreInstrumentation());
+builder.Logging.AddNexgateSystemLog("api");
 builder.Services.AddNexgateWebDefaults();
 builder.AddDeviceEndpoint();
 

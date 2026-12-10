@@ -30,6 +30,10 @@ namespace Nexgate.Data.Spaces.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -58,9 +62,9 @@ namespace Nexgate.Data.Spaces.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("site_id");
 
-                    b.Property<int>("SortWeight")
+                    b.Property<int?>("SortPosition")
                         .HasColumnType("integer")
-                        .HasColumnName("sort_weight");
+                        .HasColumnName("sort_position");
 
                     b.Property<Guid>("ToSpaceId")
                         .HasColumnType("uuid")
@@ -78,6 +82,9 @@ namespace Nexgate.Data.Spaces.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_access_point_category_id");
+
                     b.HasIndex("OrganizationId")
                         .HasDatabaseName("ix_access_point_organization_id");
 
@@ -89,7 +96,7 @@ namespace Nexgate.Data.Spaces.Migrations
                         {
                             t.HasCheckConstraint("ck_access_point_from_differs", "from_space_id IS NULL OR from_space_id <> to_space_id");
 
-                            t.HasCheckConstraint("ck_access_point_sort_weight", "sort_weight BETWEEN 1 AND 99");
+                            t.HasCheckConstraint("ck_access_point_sort_position", "sort_position IS NULL OR sort_position BETWEEN 1 AND 99");
                         });
 
                     b.HasAnnotation("Nexgate:TenantOwned", true);
@@ -100,6 +107,10 @@ namespace Nexgate.Data.Spaces.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -158,9 +169,9 @@ namespace Nexgate.Data.Spaces.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("site_id");
 
-                    b.Property<int>("SortWeight")
+                    b.Property<int?>("SortPosition")
                         .HasColumnType("integer")
-                        .HasColumnName("sort_weight");
+                        .HasColumnName("sort_position");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -176,6 +187,9 @@ namespace Nexgate.Data.Spaces.Migrations
 
                     b.HasAlternateKey("SiteId", "Id")
                         .HasName("ak_space_site_id");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_space_category_id");
 
                     b.HasIndex("OrganizationId")
                         .HasDatabaseName("ix_space_organization_id");
@@ -194,11 +208,66 @@ namespace Nexgate.Data.Spaces.Migrations
 
                     b.ToTable("space", "spaces", t =>
                         {
+                            t.HasCheckConstraint("ck_space_category", "(parent_id IS NULL) = (category_id IS NULL)");
+
                             t.HasCheckConstraint("ck_space_depth", "nlevel(path) <= 11");
 
                             t.HasCheckConstraint("ck_space_root_is_site", "(parent_id IS NULL) = (type = 'site')");
 
-                            t.HasCheckConstraint("ck_space_sort_weight", "(parent_id IS NULL AND sort_weight = 0) OR (parent_id IS NOT NULL AND sort_weight BETWEEN 1 AND 99)");
+                            t.HasCheckConstraint("ck_space_sort_position", "sort_position IS NULL OR (parent_id IS NOT NULL AND sort_position BETWEEN 1 AND 99)");
+                        });
+
+                    b.HasAnnotation("Nexgate:TenantOwned", true);
+                });
+
+            modelBuilder.Entity("Nexgate.Domain.Spaces.SpaceCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DefaultKey")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("default_key");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Weight")
+                        .HasColumnType("integer")
+                        .HasColumnName("weight");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_space_category_organization_id");
+
+                    b.HasIndex("OrganizationId", "DefaultKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_space_category_default_key")
+                        .HasFilter("default_key IS NOT NULL");
+
+                    b.ToTable("space_category", "spaces", t =>
+                        {
+                            t.HasCheckConstraint("ck_space_category_default_key", "default_key IS NULL OR default_key IN ('access', 'circulation', 'sector', 'level', 'common', 'unit')");
+
+                            t.HasCheckConstraint("ck_space_category_weight", "weight BETWEEN 1 AND 99");
                         });
 
                     b.HasAnnotation("Nexgate:TenantOwned", true);
@@ -206,6 +275,13 @@ namespace Nexgate.Data.Spaces.Migrations
 
             modelBuilder.Entity("Nexgate.Domain.Spaces.AccessPoint", b =>
                 {
+                    b.HasOne("Nexgate.Domain.Spaces.SpaceCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_access_point_category");
+
                     b.HasOne("Nexgate.Domain.Spaces.Space", null)
                         .WithMany()
                         .HasForeignKey("SiteId", "FromSpaceId")
@@ -224,6 +300,12 @@ namespace Nexgate.Data.Spaces.Migrations
 
             modelBuilder.Entity("Nexgate.Domain.Spaces.Space", b =>
                 {
+                    b.HasOne("Nexgate.Domain.Spaces.SpaceCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_space_category");
+
                     b.HasOne("Nexgate.Domain.Spaces.Space", null)
                         .WithMany()
                         .HasForeignKey("SiteId", "ParentId")

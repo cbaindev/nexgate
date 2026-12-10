@@ -39,6 +39,9 @@ const AccessPage = lazy(() => import('@/features/access/AccessPage').then((m) =>
 const DevicesPage = lazy(() => import('@/features/devices/DevicesPage').then((m) => ({ default: m.DevicesPage })))
 const EventsPage = lazy(() => import('@/features/events/EventsPage').then((m) => ({ default: m.EventsPage })))
 const MembersPage = lazy(() => import('@/features/members/MembersPage').then((m) => ({ default: m.MembersPage })))
+const CategoriesPage = lazy(() => import('@/features/spaces/CategoriesPage').then((m) => ({ default: m.CategoriesPage })))
+const OperationsPage = lazy(() => import('@/features/audit/OperationsPage').then((m) => ({ default: m.OperationsPage })))
+const SystemLogPage = lazy(() => import('@/features/audit/SystemLogPage').then((m) => ({ default: m.SystemLogPage })))
 const AcceptInvitationPage = lazy(() =>
   import('@/features/invitations/AcceptInvitationPage').then((m) => ({ default: m.AcceptInvitationPage })),
 )
@@ -46,6 +49,9 @@ const AcceptInvitationPage = lazy(() =>
 const screens: Record<string, () => ReactNode> = {
   sites: () => <SitesPage />,
   members: () => <MembersPage />,
+  categories: () => <CategoriesPage />,
+  operations: () => <OperationsPage />,
+  platform: () => <SystemLogPage />,
 }
 
 const propertyScreens: Record<PropertySection['id'], () => ReactNode> = {

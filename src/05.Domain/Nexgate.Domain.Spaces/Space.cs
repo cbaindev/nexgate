@@ -30,7 +30,6 @@ public sealed class Space
         Type = type;
         Name = name;
         IsCommon = isCommon;
-        SortWeight = parentId is null ? SortWeights.Root : SortWeights.Default(type);
         CreatedAt = now;
         UpdatedAt = now;
     }
@@ -52,8 +51,11 @@ public sealed class Space
 
     public bool IsCommon { get; private set; }
 
-    /// <summary>Peso entre hermanos (D-49): 0 en la raíz, de 1 a 99 en el resto.</summary>
-    public int SortWeight { get; private set; }
+    /// <summary>Categoría del árbol (D-50), que con su peso ordena a los hermanos; nula solo en la raíz.</summary>
+    public Guid? CategoryId { get; private set; }
+
+    /// <summary>Posición opcional de 1 a 99 dentro de la categoría; sin posición va después de los que tienen.</summary>
+    public int? SortPosition { get; private set; }
 
     /// <summary>El espacio común requiere reserva (D-43).</summary>
     public bool ReservationRequired { get; private set; }
@@ -106,7 +108,7 @@ public sealed class Space
 
     /// <summary>Crea un espacio debajo de <paramref name="parent"/>, del mismo sitio.</summary>
     public static Space Create(Guid siteId, Space parent, SpaceType type, string name, bool isCommon, DateTimeOffset now,
-        int? weight = null)
+        Guid categoryId, int? position = null)
     {
         CheckSite(siteId);
         CheckType(type, isRoot: false);
@@ -120,35 +122,34 @@ public sealed class Space
             throw new DomainValidationException(nameof(ParentId), $"El árbol no puede tener más de {SpaceLimits.MaxDepth} niveles debajo de la raíz.");
         }
 
-        var sortWeight = SortWeights.Resolve(weight, SortWeights.Default(type));
+        var sortPosition = TreeOrder.CheckPosition(position);
         var id = Guid.CreateVersion7(now);
         return new Space(id, siteId, parent.Id, parent.Path + "." + Label(id), type, RequiredName(name), isCommon, now)
         {
-            SortWeight = sortWeight
+            CategoryId = categoryId,
+            SortPosition = sortPosition
         };
     }
 
     /// <summary>
-    /// Cambia nombre, tipo, marca de área común y peso. De la raíz solo cambia la marca: nombre y tipo son de la propiedad y
-    /// su peso es siempre 0. Sin peso, se conserva el actual aunque cambie el tipo (D-49).
+    /// Cambia nombre, tipo, marca de área común, categoría y posición. De la raíz solo cambia la marca: nombre y tipo son de
+    /// la propiedad, y no tiene categoría ni posición. Sin categoría, se conserva la actual aunque cambie el tipo; la
+    /// posición se reemplaza siempre (D-50).
     /// </summary>
-    public void Update(string name, SpaceType type, bool isCommon, DateTimeOffset now, int? weight = null)
+    public void Update(string name, SpaceType type, bool isCommon, DateTimeOffset now, Guid? categoryId = null, int? position = null)
     {
         CheckType(type, IsRoot);
-        int sortWeight;
-        if (IsRoot)
+        if (IsRoot && categoryId is not null)
         {
-            if (weight is { } rootWeight && rootWeight != SortWeights.Root)
-            {
-                throw new DomainValidationException("Weight", "La raíz de la propiedad tiene siempre peso 0.");
-            }
+            throw new DomainValidationException(nameof(CategoryId), "La raíz de la propiedad no tiene categoría: va siempre primera.");
+        }
 
-            sortWeight = SortWeights.Root;
-        }
-        else
+        if (IsRoot && position is not null)
         {
-            sortWeight = SortWeights.Resolve(weight, SortWeight);
+            throw new DomainValidationException("Position", "La raíz de la propiedad no tiene posición: va siempre primera.");
         }
+
+        var sortPosition = TreeOrder.CheckPosition(position);
 
         var newName = RequiredName(name);
         if (IsRoot && newName != Name)
@@ -159,7 +160,8 @@ public sealed class Space
         Name = newName;
         Type = type;
         IsCommon = isCommon;
-        SortWeight = sortWeight;
+        CategoryId = IsRoot ? null : categoryId ?? CategoryId;
+        SortPosition = sortPosition;
         if (!isCommon)
         {
             // Solo un espacio común requiere reserva.
@@ -261,14 +263,19 @@ public sealed class Space
         UpdatedAt = now;
     }
 
+    /// <summary>Peso con el que se ordena: 0 en la raíz y, en el resto, el de su categoría.</summary>
+    public int WeightIn(IReadOnlyDictionary<Guid, int> categoryWeights) =>
+        CategoryId is { } id ? categoryWeights.GetValueOrDefault(id, SpaceCategoryLimits.MaxWeight + 1) : TreeOrder.RootWeight;
+
     /// <summary>Etiqueta <c>ltree</c> de un espacio: su identificador en hexadecimal sin guiones.</summary>
     public static string Label(Guid id) => id.ToString("N");
 
     /// <summary>
-    /// Orden de árbol: cada espacio después de su padre y los hermanos por peso y después por nombre (sin distinguir
-    /// mayúsculas), D-49.
+    /// Orden de árbol: cada espacio después de su padre y los hermanos por el peso de su categoría, después por posición
+    /// (sin posición, al final) y por nombre sin distinguir mayúsculas (D-50). <paramref name="categoryWeights"/> tiene el
+    /// peso de cada categoría de la organización.
     /// </summary>
-    public static IReadOnlyList<Space> InTreeOrder(IEnumerable<Space> spaces)
+    public static IReadOnlyList<Space> InTreeOrder(IEnumerable<Space> spaces, IReadOnlyDictionary<Guid, int> categoryWeights)
     {
         var all = spaces.ToList();
         var children = all.ToLookup(s => s.ParentId);
@@ -277,7 +284,8 @@ public sealed class Space
         void Visit(Guid? parentId)
         {
             foreach (var child in children[parentId]
-                         .OrderBy(s => s.SortWeight)
+                         .OrderBy(s => s.WeightIn(categoryWeights))
+                         .ThenBy(s => s.SortPosition ?? TreeOrder.NoPosition)
                          .ThenBy(s => s.Name, StringComparer.InvariantCultureIgnoreCase)
                          .ThenBy(s => s.Id))
             {

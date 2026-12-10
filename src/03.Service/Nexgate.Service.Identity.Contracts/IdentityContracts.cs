@@ -38,6 +38,12 @@ public static class Permissions
 
     /// <summary>Consultar los eventos de acceso.</summary>
     public const string EventsRead = "events.read";
+
+    /// <summary>Leer el registro de operaciones de toda la organización (sin él, cada usuario ve solo las suyas).</summary>
+    public const string AuditRead = "audit.read";
+
+    /// <summary>Cambiar la retención del registro de operaciones.</summary>
+    public const string AuditManage = "audit.manage";
 }
 
 /// <summary>Valores públicos de los roles (D-05).</summary>

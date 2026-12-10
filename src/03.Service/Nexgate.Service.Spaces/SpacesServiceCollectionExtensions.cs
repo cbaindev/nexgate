@@ -13,16 +13,29 @@ internal sealed class SiteReferences(ISiteDirectory sites) : ISiteReferences
 }
 
 /// <summary>Espacios y puntos de acceso para otros módulos (pasa por RLS).</summary>
-internal sealed class SpaceDirectory(ISpaceStore spaces, IAccessPointStore points, AccessPathQuery paths) : ISpaceDirectory
+internal sealed class SpaceDirectory(ISpaceStore spaces, IAccessPointStore points, AccessPathQuery paths, ISpaceCategoryStore categories)
+    : ISpaceDirectory
 {
     public async Task<SpaceDto?> GetSpaceAsync(Guid spaceId, CancellationToken cancellationToken) =>
-        await spaces.FindAsync(spaceId, cancellationToken) is { } space ? SpacesMapping.ToDto(space) : null;
+        await spaces.FindAsync(spaceId, cancellationToken) is { } space ? SpacesMapping.ToDto(space, await WeightsAsync(cancellationToken)) : null;
 
-    public async Task<IReadOnlyList<SpaceDto>> GetSpacesAsync(IReadOnlyCollection<Guid> spaceIds, CancellationToken cancellationToken) =>
-        spaceIds.Count == 0 ? [] : (await spaces.FindManyAsync(spaceIds, cancellationToken)).Select(SpacesMapping.ToDto).ToList();
+    public async Task<IReadOnlyList<SpaceDto>> GetSpacesAsync(IReadOnlyCollection<Guid> spaceIds, CancellationToken cancellationToken)
+    {
+        if (spaceIds.Count == 0)
+        {
+            return [];
+        }
+
+        var weights = await WeightsAsync(cancellationToken);
+        return (await spaces.FindManyAsync(spaceIds, cancellationToken)).Select(s => SpacesMapping.ToDto(s, weights)).ToList();
+    }
 
     public async Task<AccessPointDto?> GetAccessPointAsync(Guid accessPointId, CancellationToken cancellationToken) =>
-        await points.FindAsync(accessPointId, cancellationToken) is { } point ? SpacesMapping.ToDto(point) : null;
+        await points.FindAsync(accessPointId, cancellationToken) is { } point ? SpacesMapping.ToDto(point, await WeightsAsync(cancellationToken)) : null;
+
+    // Solo lee: para otros módulos no se crean las categorías por omisión.
+    private async Task<IReadOnlyDictionary<Guid, int>> WeightsAsync(CancellationToken cancellationToken) =>
+        (await categories.ListAsync(cancellationToken)).ToDictionary(c => c.Id, c => c.Weight);
 
     public async Task<IReadOnlyList<Guid>> GetSiteSpaceIdsAsync(Guid siteId, CancellationToken cancellationToken) =>
         (await spaces.ListBySiteAsync(siteId, cancellationToken)).Select(s => s.Id).ToList();
@@ -53,6 +66,8 @@ public static class SpacesServiceCollectionExtensions
         services.AddSpacesData();
         services.AddScoped<ISiteReferences, SiteReferences>();
         services.AddScoped<AccessPathQuery>();
+        services.AddScoped<TreeCategories>();
+        services.AddScoped<ISpaceCategoryService, SpaceCategoryService>();
         services.AddScoped<ISpaceService, SpaceService>();
         services.AddScoped<IAccessPointService, AccessPointService>();
         services.AddScoped<ISpaceDirectory, SpaceDirectory>();

@@ -1,4 +1,4 @@
-import { Building2, CalendarCheck, CalendarClock, DoorOpen, KeyRound, LayoutDashboard, type LucideIcon, Router, ShieldCheck, Users } from 'lucide-react'
+import { Building2, CalendarCheck, CalendarClock, DoorOpen, History, KeyRound, LayoutDashboard, ListOrdered, type LucideIcon, Router, ShieldCheck, Users } from 'lucide-react'
 import { hasPermissionOnSite, type Session } from '@/session/session'
 
 /** Qué hace falta para ver una sección: un permiso (con cualquier alcance) o ser operador de plataforma. */
@@ -35,7 +35,10 @@ export const sections: Section[] = [
   { id: 'home', group: 'main', descriptionKey: 'sections.descriptions.home', path: '/', labelKey: 'sections.home', icon: LayoutDashboard, requirement: null, built: true },
   { id: 'sites', group: 'operation', descriptionKey: 'sections.descriptions.sites', path: '/propiedades', labelKey: 'sections.sites', icon: Building2, requirement: { permission: 'sites.read' }, built: true },
   { id: 'members', group: 'administration', descriptionKey: 'sections.descriptions.members', path: '/miembros', labelKey: 'sections.members', icon: Users, requirement: { permission: 'members.read' }, built: true },
-  { id: 'platform', group: 'administration', descriptionKey: 'sections.descriptions.platform', path: '/plataforma', labelKey: 'sections.platform', icon: ShieldCheck, requirement: { platformOperator: true }, built: false },
+  { id: 'categories', group: 'administration', descriptionKey: 'sections.descriptions.categories', path: '/categorias-del-arbol', labelKey: 'sections.categories', icon: ListOrdered, requirement: { permission: 'spaces.read' }, built: true },
+  // Todo integrante ve sus propias operaciones; con audit.read, las de toda la organización (D-53).
+  { id: 'operations', group: 'administration', descriptionKey: 'sections.descriptions.operations', path: '/registro-de-operaciones', labelKey: 'sections.operations', icon: History, requirement: { permission: 'organization.read' }, built: true },
+  { id: 'platform', group: 'administration', descriptionKey: 'sections.descriptions.platform', path: '/plataforma', labelKey: 'sections.platform', icon: ShieldCheck, requirement: { platformOperator: true }, built: true },
 ]
 
 export interface PropertySection {

@@ -1,3 +1,4 @@
+using Nexgate.Common.BuildingBlocks.Audit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Nexgate.Common.BuildingBlocks.Persistence;
@@ -22,6 +23,7 @@ public sealed class EventsDbContext(DbContextOptions<EventsDbContext> options, I
         modelBuilder.Entity<AccessEvent>(e =>
         {
             e.ToTable("access_event");
+            e.IsNotAudited();
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
             e.IsTenantOwned();

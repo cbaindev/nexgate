@@ -13,6 +13,7 @@ import {
   Construction,
   Trees,
   Columns3,
+  SquareParking,
 } from 'lucide-react'
 import type { components } from '@/api/schema'
 import { hasPermissionOnSpace, type Session } from '@/session/session'
@@ -20,9 +21,30 @@ import { hasPermissionOnSpace, type Session } from '@/session/session'
 export type Space = components['schemas']['SpaceDto']
 export type AccessPoint = components['schemas']['AccessPointDto']
 export type AccessPathEntry = components['schemas']['AccessPathEntryDto']
+export type SpaceCategory = components['schemas']['SpaceCategoryDto']
+export type SpaceDeletionPreview = components['schemas']['SpaceDeletionPreviewDto']
+
+/** Lo que el borrado con contenido quita además del espacio, en el orden de la advertencia (D-52). */
+export const deletionCounts = [
+  'spaces',
+  'accessPoints',
+  'grants',
+  'authorizations',
+  'removedOccupancies',
+  'affectedOccupancies',
+  'reservations',
+  'roleAssignments',
+  'invitations',
+  'devices',
+] as const satisfies readonly (keyof SpaceDeletionPreview)[]
+
+/** Un espacio solo, sin nada adentro ni nada que dependa de él: se elimina con la confirmación simple. */
+export function isEmptyDeletion(preview: SpaceDeletionPreview): boolean {
+  return deletionCounts.every((key) => (key === 'spaces' ? preview[key] <= 1 : preview[key] === 0))
+}
 
 /** Tipos de espacio de la API: la raíz es siempre `site`; los demás, de los hijos. */
-export const childSpaceTypes = ['building', 'floor', 'unit', 'common_area', 'parking', 'lot', 'zone'] as const
+export const childSpaceTypes = ['building', 'floor', 'unit', 'common_area', 'car_park', 'parking', 'lot', 'zone'] as const
 export type SpaceType = 'site' | (typeof childSpaceTypes)[number]
 
 export const accessPointTypes = ['door', 'gate', 'barrier', 'turnstile', 'elevator'] as const
@@ -31,32 +53,55 @@ export type AccessPointType = (typeof accessPointTypes)[number]
 export const failModes = ['fail_safe', 'fail_secure'] as const
 export type FailMode = (typeof failModes)[number]
 
+/** Claves de las categorías por omisión del árbol (D-50), que identifican a cada una aunque se renombre. */
+export const categoryKeys = ['access', 'circulation', 'sector', 'level', 'common', 'unit'] as const
+export type CategoryKey = (typeof categoryKeys)[number]
+
 /**
- * Peso por omisión de cada tipo (D-49): entre hermanos aparece primero el de menor peso. Es la misma tabla fija que usa la
- * API (`SortWeights.Default`); el usuario puede cambiar el peso de cada elemento de 1 a 99, salvo la raíz, que pesa 0.
+ * Categoría por omisión de cada tipo (D-50). Es la misma tabla fija que usa la API (`SpaceCategoryDefaults.KeyOf`); la
+ * raíz no tiene categoría. El peso de cada categoría lo define la organización.
  */
-export const defaultWeights: Record<SpaceType | AccessPointType, number> = {
-  site: 0,
-  door: 1,
-  gate: 1,
-  barrier: 1,
-  turnstile: 1,
-  elevator: 2,
-  building: 3,
-  lot: 3,
-  floor: 4,
-  parking: 4,
-  unit: 5,
-  common_area: 5,
-  zone: 6,
+export const defaultCategoryKeys: Record<SpaceType | AccessPointType, CategoryKey | null> = {
+  site: null,
+  door: 'access',
+  gate: 'access',
+  barrier: 'access',
+  turnstile: 'access',
+  elevator: 'circulation',
+  building: 'sector',
+  lot: 'sector',
+  car_park: 'sector',
+  zone: 'sector',
+  floor: 'level',
+  common_area: 'common',
+  unit: 'unit',
+  parking: 'unit',
 }
+
 export const MinWeight = 1
 export const MaxWeight = 99
+export const MinPosition = 1
+export const MaxPosition = 99
 
-/** Orden entre hermanos del árbol, espacios y puertas juntos: por peso y, a igual peso, por nombre. */
-export function compareByWeight(a: { weight: number; name: string }, b: { weight: number; name: string }): number {
-  return a.weight - b.weight || a.name.localeCompare(b.name, 'es', { numeric: true })
+/** Sin posición, un elemento va después de los que tienen dentro de su categoría. */
+const NoPosition = MaxPosition + 1
+
+type Ordered = { weight: number; position?: number | null; name: string }
+
+/**
+ * Orden entre hermanos del árbol, espacios y puertas juntos (D-50): por el peso de la categoría, después por la posición
+ * (sin posición, al final) y por nombre.
+ */
+export function compareByWeight(a: Ordered, b: Ordered): number {
+  return (
+    a.weight - b.weight ||
+    (a.position ?? NoPosition) - (b.position ?? NoPosition) ||
+    a.name.localeCompare(b.name, 'es', { numeric: true })
+  )
 }
+
+/** Clave de consulta de las categorías del árbol: son de la organización, no de una propiedad. */
+export const spaceCategoriesKey = (organizationId: string | null) => ['org', organizationId, 'space-categories'] as const
 
 /** Máximo de niveles debajo de la raíz que admite la API. */
 export const MaxDepth = 10
@@ -67,6 +112,7 @@ export const spaceIcons: Record<string, LucideIcon> = {
   floor: Layers,
   unit: House,
   common_area: Trees,
+  car_park: SquareParking,
   parking: Car,
   lot: LayoutGrid,
   zone: MapPin,

@@ -48,7 +48,7 @@ The system SHALL keep the members of a group as subjects of the same site, each 
 - **THEN** the system responds with HTTP 400, the same response in all cases
 
 ### Requirement: Occupied spaces
-The system SHALL let a group occupy one or more spaces of its site, each with an optional validity, SHALL let a space be occupied by more than one group, SHALL accept only spaces that are neither common nor the root of the site, and SHALL NOT let a space that a group occupies be deleted. Removing the last occupied space of a group SHALL delete the group with its members and delegations, unless the group is in use.
+The system SHALL let a group occupy one or more spaces of its site, each with an optional validity, SHALL let a space be occupied by more than one group, SHALL accept only spaces that are neither common nor the root of the site, and SHALL NOT let a space that a group occupies be deleted without its contents; deleting it with its contents removes it from the group. Removing the last occupied space of a group SHALL delete the group with its members and delegations, unless the group is in use.
 
 #### Scenario: Occupy a unit
 - **WHEN** an administrator adds parking 12 to the group that occupies unit 5B
@@ -71,8 +71,12 @@ The system SHALL let a group occupy one or more spaces of its site, each with an
 - **THEN** the system responds with HTTP 409 and the group and its space are kept
 
 #### Scenario: Delete an occupied space
-- **WHEN** a caller deletes a space that a group occupies
+- **WHEN** a caller deletes without its contents a space that a group occupies
 - **THEN** the system responds with HTTP 409 and the space is kept
+
+#### Scenario: Delete an occupied space with its contents
+- **WHEN** an administrator deletes with its contents parking 12, occupied by the group of 5B together with 5B
+- **THEN** the group keeps 5B and no longer lists parking 12
 
 ### Requirement: Delegated management
 The system SHALL let the holder or the co-holder delegate the management of the permissions of the group to another member with an optional validity, SHALL let them revoke it, and SHALL end a delegation when the membership of the delegate ends. The system SHALL answer who can manage a group at an instant: the holder, the co-holder and the delegates in force; and who can see the permissions of the whole group: only the holder and the co-holder.

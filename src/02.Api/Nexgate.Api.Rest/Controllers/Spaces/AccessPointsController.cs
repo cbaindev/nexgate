@@ -22,7 +22,7 @@ public sealed class AccessPointsController(IAccessPointService points, ISpaceSer
     [RequirePermission(Permissions.SpacesRead)]
     [EndpointName("listAccessPoints")]
     [EndpointSummary("Listar los puntos de acceso de una propiedad")]
-    [EndpointDescription("Ordenados por nombre. Con alcance de espacio, solo los que dan acceso a ese espacio o a sus descendientes.")]
+    [EndpointDescription("Ordenados por el peso de su categoría, la posición y el nombre. Con alcance de espacio, solo los que dan acceso a ese espacio o a sus descendientes.")]
     [ProducesResponseType<List<AccessPointDto>>(StatusCodes.Status200OK)]
     [ProblemResponse(StatusCodes.Status404NotFound)]
     public async Task<IResult> List(Guid siteId, CancellationToken ct)
@@ -127,7 +127,8 @@ public sealed class AccessPointsController(IAccessPointService points, ISpaceSer
     }
 
     private static AccessPointInput Input(AccessPointRequest request) =>
-        new(request.Name!, request.Type!, request.ToSpaceId!.Value, request.FromSpaceId, request.FailMode!, request.Weight);
+        new(request.Name!, request.Type!, request.ToSpaceId!.Value, request.FromSpaceId, request.FailMode!,
+            request.CategoryId, request.Position);
 
     private sealed record Found(AccessPointDto Point, bool Readable, bool Manageable);
 

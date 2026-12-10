@@ -166,31 +166,43 @@ public class AccessPointApiTests
 
         var list = (await Json(await admin.GetAsync($"/api/v1/sites/{b.Site}/access-points"))).EnumerateArray().ToList();
 
-        // Puertas y portones (1) antes que el ascensor (2), D-49; a igual peso, por nombre.
+        // Acceso (1) antes que Circulación (2), D-50; a igual peso, por nombre.
         Assert.Equal(["Portón", "Puerta del hall", "ascensor"], list.Select(p => p.GetProperty("name").GetString()));
         Assert.Equal([1, 1, 2], list.Select(p => p.GetProperty("weight").GetInt32()));
     }
 
     [Fact]
-    public async Task The_weight_of_an_access_point_is_set_kept_and_validated()
+    public async Task The_category_of_an_access_point_is_set_kept_and_validated()
     {
         using var factory = new NexgateFactory();
         using var admin = factory.CreateClientFor(await factory.CreateOrganizationAsync());
         var b = await BuildingAsync(admin);
+        var services = await Json(await admin.PostAsJsonAsync("/api/v1/space-categories", new { name = "Servicios", weight = 7 }));
         var point = await PointAsync(admin, b.Site, "Ascensor", b.Root, "elevator");
         var url = $"/api/v1/access-points/{point}";
 
-        var weighted = await admin.PutAsJsonAsync(url,
-            new { name = "Ascensor", type = "elevator", toSpaceId = b.Root, failMode = "fail_secure", weight = 5 });
+        var created = await Json(await admin.GetAsync(url));
+        var categorized = await admin.PutAsJsonAsync(url, new
+        {
+            name = "Ascensor", type = "elevator", toSpaceId = b.Root, failMode = "fail_secure",
+            categoryId = services.GetProperty("id").GetGuid(), position = 3
+        });
         var retyped = await admin.PutAsJsonAsync(url,
             new { name = "Ascensor", type = "door", toSpaceId = b.Root, failMode = "fail_secure" });
-        var invalid = await PostPointAsync(admin, b.Site,
-            new { name = "Otra", type = "door", toSpaceId = b.Root, failMode = "fail_secure", weight = 100 });
+        var invalidCategory = await PostPointAsync(admin, b.Site,
+            new { name = "Otra", type = "door", toSpaceId = b.Root, failMode = "fail_secure", categoryId = Guid.NewGuid() });
+        var invalidPosition = await PostPointAsync(admin, b.Site,
+            new { name = "Otra", type = "door", toSpaceId = b.Root, failMode = "fail_secure", position = 100 });
 
-        Assert.Equal(5, (await Json(weighted)).GetProperty("weight").GetInt32());
-        Assert.Equal(5, (await Json(retyped)).GetProperty("weight").GetInt32());
-        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
-        Assert.True((await Json(invalid)).GetProperty("errors").TryGetProperty("Weight", out _));
+        Assert.Equal(2, created.GetProperty("weight").GetInt32());
+        var body = await Json(categorized);
+        Assert.Equal((7, 3), (body.GetProperty("weight").GetInt32(), body.GetProperty("position").GetInt32()));
+        var kept = await Json(retyped);
+        Assert.Equal((7, JsonValueKind.Null), (kept.GetProperty("weight").GetInt32(), kept.GetProperty("position").ValueKind));
+        Assert.Equal(HttpStatusCode.BadRequest, invalidCategory.StatusCode);
+        Assert.True((await Json(invalidCategory)).GetProperty("errors").TryGetProperty("CategoryId", out _));
+        Assert.Equal(HttpStatusCode.BadRequest, invalidPosition.StatusCode);
+        Assert.True((await Json(invalidPosition)).GetProperty("errors").TryGetProperty("Position", out _));
     }
 
     [Fact]

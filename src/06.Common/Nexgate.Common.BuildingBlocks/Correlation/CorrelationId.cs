@@ -17,4 +17,16 @@ public static partial class CorrelationId
         !string.IsNullOrEmpty(value) && value.Length <= MaxLength && SafeCharacters().IsMatch(value);
 
     public static string Generate() => Guid.NewGuid().ToString("N");
+
+    private static readonly AsyncLocal<string?> CurrentValue = new();
+
+    /// <summary>
+    /// Correlación del flujo en curso (la fija el middleware de cada solicitud). La usan quienes no tienen el
+    /// <c>HttpContext</c> a mano, como el registro de operaciones y el log de sistema.
+    /// </summary>
+    public static string? Current
+    {
+        get => CurrentValue.Value;
+        set => CurrentValue.Value = value;
+    }
 }

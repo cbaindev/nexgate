@@ -19,6 +19,7 @@ public sealed class CorrelationIdMiddleware(RequestDelegate next, ILogger<Correl
         var correlationId = CorrelationId.IsValid(incoming) ? incoming : CorrelationId.Generate();
 
         context.Items[CorrelationId.ItemKey] = correlationId;
+        CorrelationId.Current = correlationId;
         context.Response.OnStarting(() =>
         {
             context.Response.Headers[CorrelationId.HeaderName] = correlationId;
